@@ -26,7 +26,7 @@ namespace Astra
         Plot selected, nearby;
         readonly List<Plot> plots=new();
         readonly List<Foe> foes=new();
-        readonly List<Transform> loot=new();
+
         readonly Vector3[] routes={forward,right,back,left};
         readonly string[] directions={"СЕВЕР","ВОСТОК","ЮГ + ЗАПАД"};
         readonly string[] names={"Огонь","Лёд","Молния"};
@@ -35,6 +35,7 @@ namespace Astra
         void Start()
         {
             match=new Match(rules);
+            talents=new Progression(rules.growth);
             if(menu)
             {
                 view.fieldOfView=49;
@@ -60,7 +61,7 @@ namespace Astra
             Cursor.visible=Free;
         }
 
-        void OnDisable(){Cursor.lockState=CursorLockMode.None; Cursor.visible=true;}
+        void OnDisable(){if(paused || talents?.Choosing==true) Time.timeScale=1; Cursor.lockState=CursorLockMode.None; Cursor.visible=true;}
         void OnApplicationFocus(bool focus){if(focus && match!=null) CursorState();}
         void Close(){selected=null; CursorState();}
         void Update()
@@ -85,7 +86,7 @@ namespace Astra
             }
             if(paused) return;
             float dt=Time.deltaTime;
-            hp.Heal(dt*.5f*Rank(1),MaxHp);
+            hp.Heal(dt*talents.Bonus(Talent.Regeneration),MaxHp);
             coreGem.Rotate(0,40*dt,0);
             flash-=dt;
             swing-=dt;
@@ -120,14 +121,7 @@ namespace Astra
                 TickTowers(dt);
                 TickEnemies(dt);
                 bool clear=foes.Count==0 && match.pending==0;
-                for(int i=loot.Count-1;i>=0;i--)
-                {
-                    if(!clear && (!hp.Alive || Distance(loot[i].position,hero.position)>rules.pickup*(1+.25f*Rank(6)))) continue;
-                    match.gold+=rules.reward;
-                    match.xp+=rules.souls;
-                    Destroy(loot[i].gameObject);
-                    loot.RemoveAt(i);
-                }
+                UpdateLoot(clear,dt);
                 match.Resolve(foes.Count);
                 if(match.Finished) Close();
                 else CheckLevel();
@@ -149,7 +143,7 @@ namespace Astra
                                   (k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0));
             animator.SetBool("Move",input!=zero);
             var dir=hero.rotation*input.normalized;
-            float length=rules.speed*dt*(1+.05f*Rank(7));
+            float length=rules.speed*dt*(1+talents.Bonus(Talent.Steps));
             if(k.shiftKey.wasPressedThisFrame && dash<=0)
             {
                 dash=rules.dashDelay;
@@ -163,16 +157,16 @@ namespace Astra
             hero.position=p;
             if(mouse!=null && mouse.leftButton.isPressed && swing<=0)
             {
-                swing=rules.attackDelay/(1+.1f*Rank(4));
+                swing=rules.attackDelay/(1+talents.Bonus(Talent.Haste));
                 animator.Play("Attack",0,0);
                 if(choice==1){Cast();return;}
                 var arc=new Vector3[13];
-                for(int i=0;i<arc.Length;i++) arc[i]=p+up+Quaternion.Euler(0,i*10-60,0)*hero.forward*rules.reach;
+                for(int i=0;i<arc.Length;i++) arc[i]=p+up+Quaternion.Euler(0,i*10-60,0)*hero.forward*talents.Range(rules.reach);
                 Trail(arc,1);
                 foreach(var f in foes)
                 {
                     var offset=f.Pos-p;
-                    if(offset.magnitude<=rules.reach && Dot(offset.normalized,hero.forward)>=.5f)
+                    if(offset.magnitude<=talents.Range(rules.reach) && Dot(offset.normalized,hero.forward)>=.5f)
                         Hurt(f,HeroDamage());
                 }
             }
@@ -215,7 +209,7 @@ namespace Astra
         {
             if(!foe.hp.Hit(damage)) return;
             match.kills++;
-            loot.Add(Instantiate(coin,foe.Pos+up*.5f,Quaternion.identity).transform);
+            Drop(foe.Pos,Random.value);
         }
 
         void TickEnemies(float dt)
@@ -247,7 +241,7 @@ namespace Astra
                     else if(immune<=0)
                     {
                         flash=.18f;
-                        if(hp.Hit(damage*(1-.05f*Rank(2))))
+                        if(hp.Hit(damage*(1-talents.Bonus(Talent.StoneSkin))))
                         {
                             revive=rules.respawn;
                             hero.gameObject.SetActive(false);
@@ -274,7 +268,7 @@ namespace Astra
                 }
                 if(aim==null){p.cooldown=.18f;continue;}
                 p.cooldown=tier.cooldown;
-                float damage=tier.damage*(1+.1f*Rank(8));
+                float damage=tier.damage*(1+talents.Bonus(Talent.Engineer));
                 Beam(p.position+up*3,aim.Pos+up,p.kind);
                 if(p.kind==0)
                 {

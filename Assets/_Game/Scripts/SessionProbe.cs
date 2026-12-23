@@ -41,6 +41,23 @@ namespace Astra
                 yield break;
             }
             yield return Capture(choice==0?"Knight":"Mage");
+            if(choice==0)
+            {
+                hp.Hit(30);
+                var start=hero.position;
+                var point=start+hero.forward*3.4f+hero.right*2;
+                Drop(point,0f);
+                yield return Capture("HealthOrb");
+                hero.position=point;
+                UpdateLoot(false,1f);
+                hero.position=start;
+                if(orbs.Count!=0 || hp.Value!=80 || match.core.Value!=rules.coreHP)
+                {
+                    Debug.LogError("ASTRA orb failed");
+                    Application.Quit(6); yield break;
+                }
+                Debug.Log("ASTRA_ORB_OK");
+            }
             if(!Build(nearby,choice,0)) { Application.Quit(3); yield break; }
             hero.position=new Vector3(0,0,6);
             Time.timeScale=6;

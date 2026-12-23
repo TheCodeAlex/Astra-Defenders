@@ -56,7 +56,11 @@ namespace Astra
             Text(429,59,422,match.phase==Phase.Waiting?$"До атаки   {Mathf.CeilToInt(match.timer)} с"+(match.wave>0?"    [Пробел] начать":""):$"Врагов   {foes.Count}     В пути   {match.pending}",17,Color.white,true);
             Panel(1024,20,234,86,Ink);
             Text(1040,25,210,$"Золото   {match.gold}",19,Gold);
-            Text(1040,60,210,$"Ур. {talents.Level}    Души {match.xp}/{talents.Cost}",17,Mint);
+            if(healUntil>Time.time) {
+                Panel(22,120,280,38,Ink);
+                Text(40,123,250,$"+{lastHeal:0.#} здоровья",18,Mint);
+            }
+            Text(1040,60,210,talents.Capped?"Ур. 25   Максимум":$"Ур. {talents.Level}    Души {match.xp}/{talents.Cost}",17,Mint);
             // Radar projects onto the camera's horizontal axes.
             Panel(1082,122,176,176,Ink);
             void DotAt(Vector3 pos,Color c,float size)
@@ -65,6 +69,7 @@ namespace Astra
                 Panel(1170+v.x*1.72f-size/2,210-v.z*1.72f-size/2,size,size,c);
             }
             foreach(var p in plots) DotAt(p.position,p.level==0?Color.gray:Gold,5);
+            foreach(var orb in orbs) DotAt(orb.position,HealthColor,7);
             foreach(var f in foes) DotAt(f.Pos,new Color(1,.32f,.22f),6);
             DotAt(zero,Mint,10); DotAt(hero.position,Color.white,7);
             DotAt(routes[match.wave%3]*45,Gold,9);

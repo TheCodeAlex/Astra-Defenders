@@ -12,6 +12,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 534213bc7e0579348b8f21cb69ecc3b6, type: 3}
   m_Name: Rules
   m_EditorClassIdentifier: Astra::Astra.Rules
+  growth:
+    firstLevel: 20
+    xpScale: 1.18
+    orbChance: 0.05
+    orbHeal: 10
+    vitality: 25
+    regeneration: 0.5
+    healer: 0.05
+    healing: 0.25
+    stoneSkin: 0.05
+    power: 0.15
+    haste: 0.1
+    precision: 0.05
+    crushing: 0.25
+    reach: 0.15
+    magnet: 0.25
+    steps: 0.05
+    engineer: 0.1
+    goldPercent: 10
+    soulPercent: 10
   heroHP: 100
   coreHP: 1000
   gold: 100

@@ -1,54 +1,33 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using static UnityEngine.Vector3;
 
 namespace Astra
 {
-    public sealed class Progression
-    {
-        public int Level {get; private set;}=1;
-        public int Cost=>Mathf.CeilToInt(20*Mathf.Pow(1.18f,Level-1));
-        public int[] ranks=new int[9];
-        public int[] options;
-        public bool Choosing=>options!=null;
-        public void Check(Match m)
-        {
-            if(Choosing || m.Finished || m.xp<Cost || Level>=25) return;
-            m.xp-=Cost;
-            Level++;
-            var pool=new List<int>();
-            for(int i=0;i<ranks.Length;i++) if(ranks[i]<4) pool.Add(i);
-            options=new int[3];
-            for(int category=0;category<3;category++)
-            {
-                var eligible=pool.FindAll(i=>i/3==category);
-                if(eligible.Count==0) eligible=pool;
-                int id=eligible[Random.Range(0,eligible.Count)];
-                options[category]=id;
-                pool.Remove(id);
-            }
-        }
-        public int Choose(int index,Match m)
-        {
-            if(!Choosing || index<0 || index>2) return -1;
-            var id=options[index];
-            options=null;
-            ranks[id]++;
-            Check(m);
-            return id;
-        }
-    }
-
     public partial class Session
     {
-        readonly Progression talents=new();
-        int Rank(int i)=>talents.ranks[i];
-        float MaxHp=>rules.heroHP+25*Rank(0);
-        float HeroDamage()=>rules.strike*(1+.15f*Rank(3))*
-            (Random.value<rules.crit+.05f*Rank(5)?rules.multiplier:1);
-        static readonly string[] Cards={"Жизненная сила","Регенерация","Каменная кожа","Мощь","Быстрые удары","Точность","Магнит душ","Лёгкие шаги","Инженер"};
-        static readonly string[] Gains={"+25 здоровья","+0,5 здоровья в секунду","−5% входящего урона","+15% урона героя","+10% скорости атак","+5 п. п. шанса крита","+25% радиуса сбора","+5% скорости бега","+10% урона башен"};
+        Progression talents;
+        float MaxHp=>rules.heroHP+talents.Bonus(Talent.Vitality);
+        float HeroDamage()=>talents.Attack(rules,Random.value);
+        static readonly string[] Cards={
+            "Жизненная сила","Регенерация","Целитель","Усиленное лечение","Каменная кожа",
+            "Мощь","Быстрые удары","Точность","Сокрушение","Длинная рука",
+            "Магнит душ","Искатель золота","Поглощение душ","Лёгкие шаги","Инженер"
+        };
+        static readonly string[] Units={
+            " здоровья"," здоровья в секунду"," п. п. к шансу сферы","% лечения от сфер","% входящего урона",
+            "% урона героя","% скорости атак"," п. п. шанса крита"," к множителю крита","% дальности атаки",
+            "% радиуса сбора","% золота с врагов","% душ с врагов","% скорости бега","% урона башен"
+        };
+
+        string Describe(Talent t)
+        {
+            float gain=rules.growth.Gain(t);
+            if(t!=Talent.Vitality && t!=Talent.Regeneration && t!=Talent.Crushing) gain*=100;
+            return (t==Talent.StoneSkin?"−":"+")+
+                gain.ToString("0.##",CultureInfo.InvariantCulture).Replace('.',',')+Units[(int)t];
+        }
 
         void CheckLevel()
         {
@@ -60,7 +39,7 @@ namespace Astra
         void Pick(int i)
         {
             var id=talents.Choose(i,match);
-            if(id==0 && hp.Alive) hp.Heal(25,MaxHp);
+            if(id==(int)Talent.Vitality) hp.Heal(rules.growth.vitality,MaxHp);
             if(!talents.Choosing) {Time.timeScale=1; CursorState();}
         }
 
@@ -74,8 +53,8 @@ namespace Astra
                 float x=90+375*i;
                 Panel(x,268,350,215,new Color(.09f,.18f,.25f));
                 Text(x,286,350,Cards[id],24,Mint,true);
-                Text(x,338,350,Gains[id],19,Color.white,true);
-                if(Button(x+20,407,310,$"[{i+1}]    Ранг   {Rank(id)} → {1+Rank(id)}"))
+                Text(x,338,350,Describe((Talent)id),17,Color.white,true);
+                if(Button(x+20,407,310,$"[{i+1}]    Ранг   {talents.ranks[id]} → {1+talents.ranks[id]}"))
                 { Pick(i); return; }
             }
         }
@@ -91,7 +70,7 @@ namespace Astra
         {
             var orb=Instantiate(coin,hero.position+up,hero.rotation);
             orb.GetComponent<Renderer>().sharedMaterial=elements[1];
-            bolts.Add(new Bolt{body=orb.transform,remaining=rules.spellReach,damage=HeroDamage()});
+            bolts.Add(new Bolt{body=orb.transform,remaining=talents.Range(rules.spellReach),damage=HeroDamage()});
         }
 
         void MoveBolts(float dt)
