@@ -111,6 +111,65 @@ namespace Astra.Tests
             Assert.AreEqual(14,Read<float>("cameraRange"),.1f);
         }
 
+        [UnityTest] public IEnumerator DodgeMotionAndEnemyRelease()
+        {
+            var hero=Read<Transform>("hero");
+            var animator=Read<Animator>("animator");
+            foreach(var state in new[]{"Guard","Left","Right","Back","Diagonal","DodgeLeft","DodgeRight","DodgeForward","DodgeBackward","Flinch","Salute"})
+                Assert.IsTrue(animator.HasState(0,Animator.StringToHash("Base Layer."+state)),state);
+            foreach(var prefab in Read<GameObject[]>("models"))
+                Assert.IsTrue(prefab.GetComponentInChildren<Animator>().runtimeAnimatorController.animationClips.Any(c=>c.name.Contains("Take Damage")),prefab.name);
+            hero.position=Vector3.forward*18;
+            hero.rotation=Quaternion.identity;
+            var enemy=Call("CreateEnemy",Breed.Spore,0,0f);
+            Get<Transform>(enemy,"body").position=hero.position+Vector3.forward;
+            Call("TickEnemies",.02f);
+            Assert.Greater(Get<float>(enemy,"strikeIn"),0);
+            var start=hero.position;
+            Call("StartDodge",Vector3.left);
+            Call("StepDodge",.08f);
+            Assert.That(start.x-hero.position.x,Is.InRange(.1f,4.99f));
+            Call("StepDodge",.19f);
+            Assert.AreEqual(5,start.x-hero.position.x,.001f);
+            Call("TickEnemies",.28f);
+            Assert.AreEqual(100,Read<Health>("hp").Value);
+            Call("TickEnemies",.8f);
+            Call("Hurt",enemy,5f);
+            Assert.AreEqual("Recoil",Get<string>(enemy,"motion"));
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator GateAndHeroPoses()
+        {
+            var portals=Read<Renderer[]>("portals");
+            Assert.IsTrue(Resources.Load<Shader>("Glade").isSupported);
+            for(int wave=0;wave<m.plans.Length;wave++)
+            {
+                m.wave=wave;
+                Call("GateLights");
+                for(int lane=0;lane<4;lane++)
+                {
+                    Assert.AreEqual((m.Plan.mask&(1<<lane))!=0,portals[lane].enabled);
+                    if(!portals[lane].enabled) continue;
+                    var tint=portals[lane].sharedMaterial.GetColor("_Tint");
+                    Assert.AreEqual(m.Plan.bossLane==lane,tint.g<.2f);
+                }
+            }
+            m.wave=0;
+            var rig=Read<Animator>("animator");
+            Call("BeginAttack");
+            yield return new WaitForSeconds(.12f);
+            Assert.IsTrue(rig.GetCurrentAnimatorStateInfo(0).IsName("Attack"));
+            yield return new WaitForSeconds(.64f);
+            Call("BeginAttack");
+            yield return new WaitForSeconds(.12f);
+            Assert.IsTrue(rig.GetCurrentAnimatorStateInfo(0).IsName("Diagonal"));
+            yield return new WaitForSeconds(.47f);
+            Call("StartDodge",Vector3.right);
+            yield return new WaitForSeconds(.09f);
+            Assert.IsTrue(rig.GetCurrentAnimatorStateInfo(0).IsName("DodgeRight"));
+        }
+
         [UnityTest] public IEnumerator HeroAttackTiming()
         {
             var hero=Read<Transform>("hero");
@@ -137,7 +196,11 @@ namespace Astra.Tests
             Call("AdvanceAttack",.06f);
             Assert.AreEqual(1,Read<IList>("bolts").Count);
             yield return null;
-            Assert.IsTrue(Read<Animator>("animator").GetCurrentAnimatorStateInfo(0).IsName("Cast"));
+            var rig=Read<Animator>("animator");
+            Assert.IsTrue(rig.GetCurrentAnimatorStateInfo(0).IsName("Cast") ||
+                          rig.GetNextAnimatorStateInfo(0).IsName("Cast"),"Cast must start on the first frame");
+            yield return new WaitForSeconds(.10f);
+            Assert.IsTrue(rig.GetCurrentAnimatorStateInfo(0).IsName("Cast"));
         }
 
         [UnityTest] public IEnumerator CombinedModifiers()
@@ -278,6 +341,10 @@ namespace Astra.Tests
             Call("TickEnemies",.1f);
             Assert.AreEqual(Vector3.back*8,tr.position);
             Assert.AreEqual(1000,m.core.Value);
+            Assert.AreEqual("Hit",Get<string>(shooter,"motion"));
+            Call("TickEffects",1f);
+            Assert.AreEqual(1000,m.core.Value,"No projectile before release");
+            Call("TickEnemies",.33f);
             Call("TickEffects",1f);
             Assert.AreEqual(992,m.core.Value);
             m.core.Hit(992);

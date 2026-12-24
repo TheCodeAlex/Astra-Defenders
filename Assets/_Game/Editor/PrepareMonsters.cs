@@ -21,6 +21,7 @@ public static class PrepareMonsters
         Make("Gloom","Fly Forward In Place","Projectile Attack",1.85f);
         Make("Grim Reaper","Fly Forward In Place","Slash Attack 01",2.6f);
         Make("Scorpion King","Walk Forward In Place","Left Strike Attack",5f,"Stomp Attack");
+        MotionLibrary.Generate();
         AssetDatabase.SaveAssets();
     }
 

@@ -49,6 +49,7 @@ namespace Astra
             GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1280*scale)/2,(Screen.height-720*scale)/2),Quaternion.identity,one*scale);
             if(Configuring) {OptionsArt();return;}
             if(menu) {MenuArt();return;}
+            CombatFeedback(scale);
             BattleArt(scale);
             SkillStatus();
             if(talents.Choosing) {ShowCards(); return;}

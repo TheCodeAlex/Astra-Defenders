@@ -52,11 +52,13 @@ namespace Astra
             Panel(336,101,156,2,Brass);Panel(788,101,156,2,Brass);
             Diamond(492,102,10,Gold);Diamond(788,102,10,Gold);
             Text(332,88,616,"ВЫБЕРИТЕ ЗАЩИТНИКА",17,Gold,true);
+            int hovered=-1;
             for(int i=0;i<2;i++)
             {
                 float x=i==0?247:711;
                 var area=new Rect(x,156,322,449);
                 bool over=area.Contains(Event.current.mousePosition);
+                if(over) hovered=i;
                 Color c=i==0?Gold:Mint;
                 if(records[i]!=null)
                 {
@@ -69,7 +71,8 @@ namespace Astra
                 Text(x,567,322,i==0?"Взмах меча  •  Ближний бой":"Посох  •  Дальний бой",15,Paper,true);
                 if(GUI.Button(area,GUIContent.none,GUIStyle.none)){choice=i;Load("Arena_01");return;}
             }
-            if(Button(402,629,228,"Настройки")) OpenOptions();
+            if(Event.current.type==EventType.Repaint) PreviewPose(hovered);
+            if(Button(402,629,228,"Настройки")) {PreviewPose(-1);OpenOptions();}
             if(Button(650,629,228,"Выход")) Application.Quit();
         }
 
@@ -110,14 +113,18 @@ namespace Astra
             foreach(var f in foes)
             {
                 if((f.Pos-hero.position).sqrMagnitude<16) crowd++;
-                if(f.Boss || f.hp.Value>=f.max || Distance(f.Pos,hero.position)>24) continue;
+                if(f.Boss || (f.hp.Value>=f.max && f.strikeIn<=0) || Distance(f.Pos,hero.position)>24) continue;
                 var screen=view.WorldToViewportPoint(f.Pos+up*(f.breed==Breed.Elite?3.2f:f.Ranged?2.55f:2.1f));
                 if(screen.z<=0) continue;
                 float px=640+(screen.x-.5f)*Screen.width/scale;
                 float py=360+(.5f-screen.y)*Screen.height/scale;
                 if(py<158 || py>620 || px>1050) continue;
                 if(Mathf.Abs(px-heroX)<48 && Mathf.Abs(py-heroY+15)<29) continue;
-                Meter(px-25,py,50,f.hp.Value/f.max,f.slows.Count>0?Mint:Coral,5);
+                Panel(px-27,py-2,54,9,Ink);
+                Meter(px-25,py,50,f.hp.Value/f.max,Coral,5);
+                if(f.slows.Count>0) Diamond(px-32,py+2,7,school[1]);
+                if(f.burnTicks>0) Diamond(px+32,py+2,7,school[0]);
+                if(f.strikeIn>0 && f.aimHero) Meter(px-25,py+8,50,1-f.strikeIn/f.StrikeDelay,Gold,3);
             }
             if(crowd>=3 && !Free && hp.Alive && anchor.z>0)
             {

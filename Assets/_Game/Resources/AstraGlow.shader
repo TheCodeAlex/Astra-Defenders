@@ -40,7 +40,7 @@ Shader "Astra/Rune"
                 clip(1-r);
                 if(_Kind<1.5)
                 {
-                    float halo=pow(1-r,2.1);
+                    float halo=pow(saturate(1-r),2.1);
                     return half4(lerp(tint,1,smoothstep(.52,.98,halo)),halo*_Tint.a);
                 }
                 float aa=max(.005,fwidth(r));
@@ -53,6 +53,14 @@ Shader "Astra/Rune"
                 float sides=cos(4*a+t*.55);
                 float pip=1-smoothstep(.085,.085+aa,abs(r-.71)+sqrt(max(0,1-sides))*.24);
                 float runes=arc*.70+sweep*dots+pip;
+                if(_Kind>4.5)
+                {
+                    float flow=sin(21*r-3*t+sin(5*a+2*t)*.85);
+                    float filaments=pow(saturate(.5+.5*flow),6);
+                    float light=saturate(edge+pip+arc+sweep*dots+.3*filaments);
+                    float4 portal=lerp(float4(.037,.015,.096,.76),float4(tint,1),.26*r+.11*pulse);
+                    return lerp(portal,float4(lerp(tint,1,pip*.85),1),light);
+                }
                 float alpha=edge+runes;
                 if(_Kind<2.5) alpha+=.20+.18*pulse+.13*r;
                 else if(_Kind<3.5) alpha=.74*alpha+.045;

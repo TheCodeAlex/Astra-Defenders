@@ -132,14 +132,14 @@ namespace Astra
                 Control(key,dt);
                 foreach(var p in plots)
                     if(Distance(p.position,hero.position)<=rules.interact) {nearby=p; break;}
-                if(nearby!=null && key.eKey.wasPressedThisFrame){selected=nearby; CursorState();}
+                if(nearby!=null && dodgeLeft<=0 && key.eKey.wasPressedThisFrame){selected=nearby; CursorState();}
                 if(match.wave>0 && key.spaceKey.wasPressedThisFrame) match.StartWave();
             }
             PreviewRange();
             MoveBolts(dt);
             TickModifiers(dt);
             AdvanceAttack(dt);
-            if(selected!=null) animator.SetBool("Move",false);
+            if(selected!=null) Locomotion(zero);
             if(match.phase==Phase.Waiting && (match.timer-=dt)<=0) match.StartWave();
             if(match.phase==Phase.Fighting)
             {
@@ -168,31 +168,30 @@ namespace Astra
             hero.rotation=Quaternion.Euler(0,yaw,0);
             var input=new Vector3((k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),0,
                                   (k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0));
-            animator.SetBool("Move",input!=zero);
             var dir=hero.rotation*input.normalized;
             float length=rules.speed*dt*(1+talents.Bonus(Talent.Steps));
-            if(k.shiftKey.wasPressedThisFrame && dash<=0)
+            if(k.shiftKey.wasPressedThisFrame && dash<=0 && !windingUp) StartDodge(input);
+            if(dodgeLeft>0)
             {
-                dash=rules.dashDelay;
-                sound.Play(Cue.Dash);
-                length=rules.dash;
-                if(dir==zero) dir=hero.forward;
-                Beam(hero.position+up,hero.position+up+dir*length,1);
+                StepDodge(dt);
+                return;
             }
-            var p=hero.position+dir*length;
-            p.x=Mathf.Clamp(p.x,-48,48); p.z=Mathf.Clamp(p.z,-48,48);
-            if(p.magnitude<2.6f) p=(p==zero?right:p.normalized)*2.6f;
-            hero.position=p;
+            Locomotion(input);
+            PlaceHero(hero.position+dir*length);
             if(mouse!=null && mouse.leftButton.isPressed) BeginAttack();
         }
 
         void BeginAttack()
         {
-            if(windingUp || swing>0 || !hp.Alive || Free) return;
+            if(windingUp || swing>0 || !hp.Alive || Free || dodgeLeft>0) return;
             swing=rules.attackDelay/(1+talents.Bonus(Talent.Haste));
             windingUp=true;
             impactDelay=Mathf.Min(choice==1?.20f:.17f,swing*.45f);
-            animator.Play(choice==1?"Cast":"Attack",0,0);
+            diagonal=choice==0 && !diagonal && Time.time-lastCut<1.4f;
+            lastCut=Time.time;
+            actionEnd=Time.time+Mathf.Min(.46f,swing);
+            stride=null;
+            animator.CrossFadeInFixedTime(choice==1?"Cast":diagonal?"Diagonal":"Attack",.045f,0,0);
         }
 
         void AdvanceAttack(float dt)
@@ -212,8 +211,11 @@ namespace Astra
             var p=hero.position;
             var arc=new Vector3[13];
             float range=talents.Range(rules.reach);
-            for(int i=0;i<arc.Length;i++) arc[i]=p+up*(power<1?.65f:1)+Quaternion.Euler(0,i*10-60,0)*hero.forward*range;
+            for(int i=0;i<arc.Length;i++)
+                arc[i]=p+up*(power<1?.65f:diagonal?1.95f-i*.13f:1)+Quaternion.Euler(0,i*10-60,0)*hero.forward*range;
             Trail(arc,power<1?2:ElementColor());
+            for(int i=0;i<arc.Length;i++) arc[i]=Lerp(p+up,arc[i],.82f)+up*.12f;
+            Trail(arc,4);
             foreach(var f in foes)
             {
                 var offset=f.Pos-p;

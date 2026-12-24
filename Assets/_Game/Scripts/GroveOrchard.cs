@@ -1,0 +1,81 @@
+using UnityEngine;
+using static UnityEngine.Vector3;
+
+namespace Astra
+{
+    sealed partial class Grove
+    {
+        // Build the canopies with the existing palette and static batch for each corner.
+        void Crown(Vector3 p,float r,int k)
+        {
+            float turn=Range(0,60);
+            Round(p,r*.24f,r,.58f*r,k,7,turn);
+            Round(p+up*.58f*r,r,r*.79f,.74f*r,k+1,7,turn);
+            Round(p+up*1.32f*r,r*.79f,r*.36f,.42f*r,k+2,7,turn);
+        }
+
+        void Orchard(int side)
+        {
+            int scheme=30+4*side;
+            // Tall silhouettes stay beyond the playable square. Low shrubs frame the paths.
+            for(int i=0;i<19;i++)
+            {
+                var p=new Vector3((i%2==0?1:-1)*Range(9,53),-.22f,Range(51,55));
+                float height=Range(4,8);
+                Round(p,.76f,.37f,height,12,7,23);
+                Round(p,1.31f,.66f,1.3f,12,7);
+                int shade=i%4==0?38:scheme;
+                for(int j=0;j<4;j++)
+                {
+                    var q=p+Rad(j*120+15*i)*(j==3?0:height*.38f);
+                    Crown(q+up*height*(j==3?.88f:.45f),height*Range(.40f,.61f),shade+(j==3?1:0));
+                }
+            }
+            for(int n=0;n<28;n++)
+            {
+                var p=new Vector3(Range(8,47),.015f,Range(9,44));
+                float scale=Range(.4f,.86f);
+                for(int j=0;j<3;j++)
+                {
+                    var q=p+Rad(j*120+n*17)*scale*.76f;
+                    Crown(q-down*.22f,scale*Range(.59f,.94f),j==1&&n%4==0?scheme:38);
+                }
+                for(int j=0;j<7;j++)
+                {
+                    var q=p+Rad(Range(0,360))*Range(.9f,2);
+                    Round(q,.028f,.018f,.27f,3,4);
+                    Round(q+up*.27f,.04f,.13f,.10f,j%2==0?28:scheme+3,5);
+                }
+            }
+            // Golden inlaid chevrons, moss and fallen leaves break up the road grid.
+            for(int j=0;j<5;j++)
+            {
+                float z=8.5f+j*7;
+                Block(new(0,.053f,z),.46f,.018f,.46f,14,45);
+                Block(new(0,.072f,z),.29f,.015f,.29f,20,45);
+                for(int s=-1;s<=1;s+=2)
+                    Block(new(.61f*s,.054f,z+.22f),.69f,.018f,.094f,19,-s*28);
+            }
+            for(int j=0;j<132;j++)
+            {
+                var p=new Vector3((j%2==0?1:-1)*Range(2.23f,4.27f),.069f,Range(6,43));
+                var a=Rad(Range(0,360))*Range(.06f,.19f);
+                var b=Cross(up,a)*.57f;
+                Quad(p+a,p+b+up*.034f,p-a,p-b,scheme+Pick(1,3));
+            }
+            for(int s=-1;s<=1;s+=2)
+            {
+                var q=new Vector3(s*4,0,43.72f);
+                for(int j=0;j<5;j++)
+                {
+                    float h=Range(.36f,2.1f);
+                    var ivy=q+right*s*(.37f+j*.14f)+up*(s<0?6.6f:5.15f);
+                    for(float v=0;v<h;v+=.29f)
+                        Round(ivy-down*v,.06f,Range(.15f,.31f),.41f,Pick(7,4),5);
+                }
+                for(int j=0;j<6;j++)
+                    Crown(new Vector3(s*Range(6,14),-.25f,Range(42,44)),Range(.48f,1.05f),j%3==0?scheme:38);
+            }
+        }
+    }
+}

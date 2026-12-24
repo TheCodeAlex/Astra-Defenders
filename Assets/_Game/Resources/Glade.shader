@@ -1,0 +1,56 @@
+Shader "Astra/Glade"
+{
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
+        Pass
+        {
+            Tags { "LightMode"="UniversalForwardOnly" }
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_fog
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _ _SHADOWS_SOFT
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            struct V {float4 p:POSITION;};
+            struct F {float4 p:SV_POSITION;float3 world:TEXCOORD0;float fog:TEXCOORD1;};
+            F Vert(V v)
+            {
+                F f;f.world=TransformObjectToWorld(v.p.xyz);
+                f.p=TransformWorldToHClip(f.world);
+                f.fog=ComputeFogFactor(f.p.z);return f;
+            }
+            float Hash(float2 p)
+            {
+                float3 t=frac(p.xyx*float3(.1031,.1030,.0973));
+                t+=dot(t,t.yzx+33.33);
+                return frac((t.x+t.y)*t.z);
+            }
+            float Noise(float2 p)
+            {
+                float2 i=floor(p),u=frac(p);
+                u=u*u*(3-2*u);
+                return lerp(lerp(Hash(i),Hash(i+float2(1,0)),u.x),
+                            lerp(Hash(i+float2(0,1)),Hash(i+1),u.x),u.y);
+            }
+            half4 Frag(F f):SV_Target
+            {
+                float2 p=f.world.xz;
+                float road=min(abs(p.x),abs(p.y));
+                float edges=smoothstep(33,50,max(abs(p.x),abs(p.y)));
+                float patches=Noise(p*.20)*.69+Noise(p*.77)*.25+Noise(p*2.7)*.06;
+                float sun=smoothstep(.35,.7,patches+.09*Noise(p*.32+_Time.y*.045)-edges*.20);
+                half3 grass=lerp(half3(.043,.185,.115),half3(.237,.43,.105),sun);
+                grass=lerp(grass,half3(.35,.29,.135),1-smoothstep(2.58,3.55+.87*patches,road));
+                Light light=GetMainLight(TransformWorldToShadowCoord(f.world));
+                grass*=lerp(half3(.43,.58,.67),half3(1,1,1),light.shadowAttenuation);
+                return half4(MixFog(grass,f.fog),1);
+            }
+            ENDHLSL
+        }
+        UsePass "Universal Render Pipeline/Lit/DepthOnly"
+        UsePass "Universal Render Pipeline/Lit/DepthNormals"
+    }
+}

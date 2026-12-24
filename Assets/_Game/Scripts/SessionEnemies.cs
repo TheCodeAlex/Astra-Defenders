@@ -17,6 +17,9 @@ namespace Astra
             public int lane,serial;
             public float max,wait,windup,slam,offset,motionTime,stuck;
             public float burnPower,burnTimer,orbitLock;
+            public float strikeIn,reactionReady,strideRate;
+            public Vector3 strikePoint;
+            public bool aimHero;
             public int burnTicks;
             public string motion;
             public bool chasing;
@@ -25,6 +28,7 @@ namespace Astra
             public Vector3 Pos=>body.position;
             public bool Boss=>breed==Breed.Boss;
             public bool Ranged=>breed==Breed.Archer;
+            public float StrikeDelay=>Ranged?.32f:Boss?.38f:.24f;
             public void Play(string state,float duration=0)
             {
                 if(motion==state && duration==0) return;
@@ -37,6 +41,7 @@ namespace Astra
         readonly Stack<Foe>[] reserve=new Stack<Foe>[6];
         readonly List<(Foe foe,float end)> dying=new();
         Foe king;
+        int spawnCount;
         NavMeshDataInstance floor;
         NavMeshData nav;
         NavMeshPath path;
@@ -114,7 +119,9 @@ namespace Astra
             f.body.gameObject.SetActive(true);
             f.anim.speed=1;
             f.anim.Rebind();
-            f.anim.Play("Move",0,0);
+            f.strikeIn=f.reactionReady=0;
+            f.strideRate=.94f+(spawnCount%7)*.02f;
+            f.anim.Play("Move",0,Mathf.Repeat(++spawnCount*.618034f,1));
             f.motion="Move";
             if(f.Boss) king=f;
             foes.Add(f);
@@ -125,8 +132,18 @@ namespace Astra
         {
             if(!f.hp.Alive || match.Finished) return;
             float applied=damage*(1-f.stats.armor);
+            ShowDamage(f,Mathf.Min(f.hp.Value,applied));
             match.dealt+=Mathf.Min(f.hp.Value,applied);
-            if(!f.hp.Hit(applied)) return;
+            if(!f.hp.Hit(applied))
+            {
+                if(f.strikeIn<=0 && f.windup<=0 && f.motionTime<=0 && Time.time>=f.reactionReady &&
+                    (f.Pos-hero.position).sqrMagnitude<24*24)
+                {
+                    f.reactionReady=Time.time+.68f;
+                    f.Play("Recoil",.21f);
+                }
+                return;
+            }
             match.kills++;
             if(f.warning) Destroy(f.warning.gameObject);
             if(king==f) king=null;
@@ -150,7 +167,9 @@ namespace Astra
             if(!hp.Alive || immune>0 || !match.core.Alive) return;
             flash=.22f;
             sound.Play(Cue.Hurt);
-            if(!hp.Hit(damage*(1-talents.Bonus(Talent.StoneSkin)))) return;
+            if(!hp.Hit(damage*(1-talents.Bonus(Talent.StoneSkin)))) {Flinch();return;}
+            dodgeLeft=actionEnd=0;
+            stride=null;
             revive=rules.respawn;
             hero.gameObject.SetActive(false);
             nearby=null; Close();
@@ -162,6 +181,7 @@ namespace Astra
             if(f.windup<=0 && f.slam<=rules.warningTime)
             {
                 f.windup=rules.warningTime;
+                f.strikeIn=0;
                 f.Play("Slam",rules.warningTime);
                 f.warning=Ring(f.Pos,rules.stompRadius,danger,.14f);
                 var countdown=Ring(f.Pos,rules.stompRadius,danger,.065f);
@@ -228,6 +248,12 @@ namespace Astra
                 f.wait-=dt;
                 f.motionTime-=dt;
                 if(f.Boss && Stomp(f,dt)) { f.anim.speed=1; continue; }
+                if(f.strikeIn>0)
+                {
+                    f.strikeIn=Mathf.Max(0,f.strikeIn-dt);
+                    if(f.strikeIn==0) LandStrike(f);
+                    continue;
+                }
                 var lane=routes[f.lane];
                 float distance=Distance(f.Pos,hero.position);
                 float leash=Distance(hero.position,lane*Mathf.Clamp(Dot(hero.position,lane),0,45));
@@ -243,7 +269,7 @@ namespace Astra
                 {
                     if(f.motionTime<=0) f.Play("Move");
                     float speed=Mathf.Max(.4f,1-slow);
-                    f.anim.speed=speed;
+                    f.anim.speed=f.motion=="Move"?speed*f.strideRate:1;
                     float progress=Dot(f.Pos,lane);
                     if(!f.chasing && progress>7)
                     {
@@ -257,12 +283,25 @@ namespace Astra
                     f.wait=f.stats.interval;
                     f.anim.speed=1;
                     f.Play("Hit",.7f);
-                    float damage=rules.EnemyDamage(f.stats.damage,match.wave);
-                    if(f.Ranged) EnemyShot(f.Pos+up*1.6f,point+up,damage,f.chasing);
-                    else if(f.chasing) HitHero(damage);
-                    else match.core.Hit(damage);
+                    f.strikeIn=f.StrikeDelay;
+                    f.aimHero=f.chasing;
+                    f.strikePoint=point;
+                    if(f.chasing) Trail(new[]{f.Pos+up*.48f,point+up*.27f},3);
                 }
                 else if(f.motionTime<=0) f.Play("Idle");
+            }
+        }
+
+        void LandStrike(Foe f)
+        {
+            float damage=rules.EnemyDamage(f.stats.damage,match.wave);
+            if(f.Ranged) EnemyShot(f.Pos+up*1.6f,f.strikePoint+up,damage,f.aimHero);
+            else if(!f.aimHero) match.core.Hit(damage);
+            else if(hp.Alive && (hero.position-f.strikePoint).sqrMagnitude<1.6f*1.6f &&
+                    Distance(f.Pos,hero.position)<(f.Boss?2.45f:1.9f))
+            {
+                HitHero(damage);
+                Sparks(hero.position,3,6,2.4f);
             }
         }
 

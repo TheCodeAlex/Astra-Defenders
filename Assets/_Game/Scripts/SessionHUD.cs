@@ -59,7 +59,16 @@ namespace Astra
                 bool active=(match.Plan.mask & (1<<i))!=0;
                 Color c=i==match.Plan.bossLane?Coral:active?Gold:Muted;
                 Text(cx+labelPos.x-10,cy+labelPos.y-12,20,directions[i].Substring(0,1),12,c,true);
-                if(active) Diamond(pos.x,pos.y,9,c);
+                if(active)
+                {
+                    float pulse=Mathf.Repeat(Time.time*.74f,1);
+                    var soft=c;soft.a=.48f*(1-pulse);
+                    Diamond(pos.x,pos.y,10+11*pulse,soft);
+                    Diamond(pos.x,pos.y,9,c);
+                    var towards=new Vector2(cx,cy)-pos;
+                    var pip=pos+towards*(.12f+.63f*pulse);
+                    Diamond(pip.x,pip.y,4,c);
+                }
             }
             foreach(var p in plots) Mark(p.position,p.level==0?Muted:school[p.kind],p.level==0?3:6);
             foreach(var orb in orbs) Mark(orb.position,HealthColor,5);
@@ -112,12 +121,14 @@ namespace Astra
                 Panel(x,660,w,37,Ink);
                 Panel(x+5,665,keyWidth,27,ready?Ocean:Ink);
                 Text(x+5,665,keyWidth,key,14,ready?Gold:Muted,true);
-                Text(x+12+keyWidth,664,w-16-keyWidth,title,15,ready?Paper:Muted,true);
+                Text(x+8+keyWidth,664,w-10-keyWidth,title,key=="ЛКМ"?14:15,ready?Paper:Muted,true);
             }
+            Frame(274,651,732,55,Brass);
             Key(282,150,"WASD","Движение");
-            Key(437,124,"ЛКМ","Атака");
+            Key(437,124,"ЛКМ",choice==1?"Выстрел":"Взмах");
+            CooldownBar(444,111,swing,rules.attackDelay/(1+talents.Bonus(Talent.Haste)),choice==1?school[1]:Gold);
             Key(566,152,"Shift",dash>0?$"{dash:0.0} с":"Рывок",dash<=0);
-            if(dash>0) Meter(566,694,152,1-dash/rules.dashDelay,Mint,3);
+            CooldownBar(573,138,dash,rules.dashDelay,Mint);
             Key(723,135,"E","Башня",nearby!=null);
             Key(863,135,"Esc","Пауза");
             if(saveZoomAt>0)

@@ -167,6 +167,7 @@ namespace Astra
                 if(cameraRange>8.6f){Application.Quit(22);yield break;}
                 InputSystem.RemoveDevice(testMouse);
                 Debug.Log("ASTRA_ZOOM_OK");
+                yield return CheckMotion();
                 paused=true;Time.timeScale=0;CursorState();
                 yield return Capture("Pause",.2f);
                 OpenOptions();
@@ -235,6 +236,36 @@ namespace Astra
             Load("Arena_01");
         }
 
+        IEnumerator CheckMotion()
+        {
+            var start=hero.position;
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.LeftShift,Key.D));
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+            yield return new WaitForSeconds(.10f);
+            if(!animator.GetCurrentAnimatorStateInfo(0).IsName("DodgeRight"))
+            {Application.Quit(32);yield break;}
+            yield return Capture("Dash",.025f);
+            yield return new WaitForSeconds(.22f);
+            InputSystem.RemoveDevice(keyboard);
+            if(Mathf.Abs(Distance(start,hero.position)-rules.dash)>.05f)
+            {Application.Quit(33);yield break;}
+            BeginAttack();
+            yield return new WaitForSeconds(.21f);
+            if(!animator.GetCurrentAnimatorStateInfo(0).IsName("Attack"))
+            {Application.Quit(34);yield break;}
+            yield return new WaitForSeconds(.55f);
+            BeginAttack();
+            yield return Capture("Combo",.22f);
+            if(!animator.GetCurrentAnimatorStateInfo(0).IsName("Diagonal"))
+            {Application.Quit(35);yield break;}
+            hero.position=start;
+            dash=0;
+            yield return new WaitForSeconds(.53f);
+            Debug.Log("ASTRA_DODGE_COMBO_OK");
+        }
+
         IEnumerator MonsterPreview()
         {
             // Fixed positions only in the opt-in capture to compare rigs and URP materials.
@@ -250,6 +281,10 @@ namespace Astra
                 var f=CreateEnemy((Breed)i,0,0);
                 f.body.position=new Vector3(x[i],0,z[i]);
             }
+            yield return null;
+            if(!Resources.Load<Shader>("Glade").isSupported || !portals[match.Plan.bossLane].enabled)
+            {Application.Quit(31);yield break;}
+            Debug.Log("ASTRA_GATE_OK");
             yield return Capture("Monsters");
             hero.position=forward*31+right*3;
             yaw=-12; pitch=8;

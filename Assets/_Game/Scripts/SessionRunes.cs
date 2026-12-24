@@ -12,8 +12,29 @@ namespace Astra
         Mesh glyph;
         Shader fxShader;
         Transform playerMark;
+        Transform charge;
+        Renderer chargeRenderer;
         readonly List<(Transform quad,float size)> halos=new();
         Transform[] sigils;
+        readonly Renderer[] portals=new Renderer[4];
+        int shownWave=-1;
+
+        void GateLights()
+        {
+            if(shownWave==match.wave) return;
+            shownWave=match.wave;
+            for(int i=0;i<4;i++)
+            {
+                if(!portals[i])
+                {
+                    var q=Symbol(transform,routes[i]*46.6f+up*2.35f,3.2f,4,5);
+                    q.rotation=Quaternion.LookRotation(routes[i]);
+                    portals[i]=q.GetComponent<Renderer>();
+                }
+                portals[i].enabled=(match.Plan.mask & (1<<i))!=0;
+                portals[i].sharedMaterial=RuneMaterial(match.Plan.bossLane==i?3:4,5);
+            }
+        }
         Material RuneMaterial(int kind,int shape)
         {
             int id=shape*10+kind;
@@ -56,6 +77,7 @@ namespace Astra
             glyph.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up};
             glyph.triangles=new[]{0,1,2,2,3,0};
             glyph.RecalculateBounds();
+            Pollen();
             if(menu)
             {
                 RenderSettings.fogStartDistance=5;
@@ -76,8 +98,46 @@ namespace Astra
             else
             {
                 playerMark=Symbol(transform,hero.position,.87f,5,4);
+                if(choice==1)
+                {
+                    charge=Symbol(transform,hero.position,1.1f,1,4);
+                    chargeRenderer=charge.GetComponent<Renderer>();
+                    charge.gameObject.SetActive(false);
+                }
                 Glow(coreGem,3.8f,1);
+                GateLights();
             }
+        }
+
+        void Pollen()
+        {
+            var root=new GameObject("Sunlit pollen");
+            root.transform.SetParent(transform,false);
+            root.transform.position=up*.2f;
+            var ps=root.AddComponent<ParticleSystem>();
+            ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=ps.main;
+            main.maxParticles=menu?36:380;
+            main.startLifetime=new ParticleSystem.MinMaxCurve(4,8);
+            main.startSize=new ParticleSystem.MinMaxCurve(.045f,.135f);
+            main.startSpeed=0;
+            main.prewarm=true;
+            var shape=ps.shape;
+            shape.shapeType=ParticleSystemShapeType.Box;
+            shape.scale=menu?new Vector3(12,1,8):new Vector3(76,1,76);
+            var emission=ps.emission;
+            emission.rateOverTime=menu?5:58;
+            var drift=ps.velocityOverLifetime;
+            drift.enabled=true;
+            drift.x=.23f;drift.y=.34f;drift.z=.12f;
+            var size=ps.sizeOverLifetime;
+            size.enabled=true;
+            size.size=new ParticleSystem.MinMaxCurve(1,new AnimationCurve(
+                new Keyframe(0,0),new Keyframe(.24f,1),new Keyframe(.72f,.76f),new Keyframe(1,0)));
+            var renderer=root.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial=RuneMaterial(4,1);
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
         }
 
         void AnimateRunes()
@@ -87,6 +147,20 @@ namespace Astra
                 for(int i=0;i<2;i++)
                     sigils[i].rotation=Quaternion.Euler(0,0,(i==0?1:-1)*Time.time*7);
                 return;
+            }
+            GateLights();
+            if(charge)
+            {
+                bool visible=hp.Alive && !match.Finished && (windingUp || Time.time<lastCut+.31f);
+                charge.gameObject.SetActive(visible);
+                if(visible)
+                {
+                    float t=Mathf.Clamp01((Time.time-lastCut)/.31f);
+                    charge.position=hero.position+hero.forward*1.35f+up*1.18f;
+                    charge.rotation=hero.rotation*Quaternion.Euler(0,0,t*125);
+                    charge.localScale=one*(.14f+Mathf.Sin(t*Mathf.PI)*.72f);
+                    chargeRenderer.sharedMaterial=RuneMaterial(ElementColor(),4);
+                }
             }
             playerMark.position=hero.position+up*.20f;
             playerMark.gameObject.SetActive(hp.Alive && !match.Finished && (cameraRange>11 || selected!=null));

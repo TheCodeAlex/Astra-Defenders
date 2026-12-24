@@ -7,7 +7,7 @@ namespace Astra
 {
     // One point-sampled palette, flat face normals and a small set of static meshes.
     // These are decoration only. The original colliders and NavMesh stay in place.
-    sealed class Grove : MonoBehaviour
+    sealed partial class Grove : MonoBehaviour
     {
         readonly System.Random rng=new(163);
         readonly List<Vector3> v=new();
@@ -312,7 +312,11 @@ namespace Astra
                 "123C3E","174841","1B5B4C","237052","388354","559657","85AC60",
                 "674639","334458","45546B","65748A","79889B","96A0A9","CCBA94",
                 "C7893E","FFCE60","5EE6EE","BA364E","875D60",
-                "B9A087","C3AC8F","C4A486","AF9783","FAF1D2","7AA5A5"
+                "B9A087","C3AC8F","C4A486","AF9783","FAF1D2","7AA5A5",
+                "A34C32","E67D32","FBB942","FFDF77",
+                "89364C","BA3C49","DE5B48","FF9970",
+                "266452","398454","75A43E","ACCD54",
+                "19536A","267D76","33A18B","79D8AE"
             };
             palette=new Texture2D(64,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
             for(int i=0;i<colors.Length;i++)
@@ -324,8 +328,8 @@ namespace Astra
             paint=new Material(Shader.Find("Universal Render Pipeline/Lit"));
             paint.SetTexture("_BaseMap",palette);
             paint.SetFloat("_Smoothness",.02f);
-            RenderSettings.fogColor=new Color(.59f,.77f,.81f);
-            RenderSettings.fogStartDistance=27; RenderSettings.fogEndDistance=91;
+            RenderSettings.fogColor=new Color(.62f,.79f,.84f);
+            RenderSettings.fogStartDistance=30; RenderSettings.fogEndDistance=101;
             session.view.backgroundColor=RenderSettings.fogColor;
             if(RenderSettings.sun) RenderSettings.sun.intensity=1.16f;
             foreach(var root in gameObject.scene.GetRootGameObjects())
@@ -337,8 +341,8 @@ namespace Astra
                     case "Keep": case "Crown": case "Bastion": case "Road":
                         root.GetComponent<Renderer>().enabled=false; break;
                     case "Clearing":
-                        root.GetComponent<Renderer>().material.color=new Color(.31f,.54f,.31f);
-                        ground=root.GetComponent<Renderer>().sharedMaterial;
+                        ground=new Material(Resources.Load<Shader>("Glade"));
+                        root.GetComponent<Renderer>().sharedMaterial=ground;
                         break;
                 }
             }
@@ -366,6 +370,7 @@ namespace Astra
                 {
                     basis=Quaternion.Euler(0,90*i,0);
                     Gate(); Meadow();
+                    Orchard(i);
                     Batch("Wildflowers and ruins "+i);
                 }
             }
