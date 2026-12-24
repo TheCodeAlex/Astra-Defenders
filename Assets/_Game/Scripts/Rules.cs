@@ -18,10 +18,16 @@ namespace Astra
         public int heroHP=100, coreHP=1000, gold=100;
         public float speed=5.5f, dash=5, dashDelay=5, strike=20, reach=3, attackDelay=.7f;
         public float crit=.05f, multiplier=1.5f, respawn=10, protection=2;
-        public float goblinHP=50, pace=2.8f, damage=10, hitDelay=1.5f, healthScale=.07f, damageScale=.04f;
-        public float preparation=30, interval=15, spawnDelay=2.5f, interact=4, pickup=2.5f;
+        public EnemyDefinition[] enemies=EnemyDefinition.Defaults();
+        public WaveDefinition[] waves=WaveDefinition.Campaign();
+        public int activeLimit=80, seed;
+        public float stompInterval=8, warningTime=1.2f, stompDamage=30, stompRadius=4;
+        public float healthScale=.07f, damageScale=.04f;
+        public float EnemyHP(Breed breed,int wave)=>enemies[(int)breed].health*(1+wave*healthScale)*
+            (breed==Breed.Boss?waves[wave].bossMultiplier:1);
+        public float EnemyDamage(float amount,int wave)=>amount*(1+wave*damageScale);
+        public float preparation=30, interval=15, interact=4, pickup=2.5f;
         public int reward=5, souls=2, bonus=20, extra=5;
-        public int[] counts={8,12,16};
         public float freeze=2.5f, jump=4, falloff=.75f;
         public float spellReach=18, spellSpeed=22;
         public Tier[] fire={new(100,25,1.5f,12,2),new(80,36,1.4f,13,2.3f),new(120,50,1.3f,14,2.6f),new(180,70,1.2f,15,3),new(260,100,1.1f,16,3.5f)};

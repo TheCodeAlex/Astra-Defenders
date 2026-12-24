@@ -1,0 +1,268 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+using static UnityEngine.Vector3;
+
+namespace Astra
+{
+    public partial class Session
+    {
+        sealed class Foe
+        {
+            public Transform body;
+            public Animator anim;
+            public Health hp;
+            public Breed breed;
+            public EnemyDefinition stats;
+            public int lane,serial;
+            public float max,wait,windup,slam,offset,motionTime,stuck;
+            public string motion;
+            public bool chasing;
+            public LineRenderer warning;
+            public readonly List<Vector2> slows=new();
+            public Vector3 Pos=>body.position;
+            public bool Boss=>breed==Breed.Boss;
+            public bool Ranged=>breed==Breed.Archer;
+            public void Play(string state,float duration=0)
+            {
+                if(motion==state && duration==0) return;
+                motion=state; motionTime=duration;
+                anim.CrossFadeInFixedTime(state,.09f,0,0);
+            }
+        }
+
+        readonly GameObject[] models=new GameObject[6];
+        readonly Stack<Foe>[] reserve=new Stack<Foe>[6];
+        readonly List<(Foe foe,float end)> dying=new();
+        Foe king;
+        NavMeshDataInstance floor;
+        NavMeshData nav;
+        NavMeshPath path;
+        readonly Vector3[] corners=new Vector3[12];
+
+        void SetupEnemies()
+        {
+            for(int i=0;i<models.Length;i++)
+            {
+                models[i]=Resources.Load<GameObject>("Bestiary/"+rules.enemies[i].prefab);
+                if(!models[i]) throw new System.InvalidOperationException("Run PrepareMonsters.Generate for "+rules.enemies[i].prefab);
+                reserve[i]=new Stack<Foe>();
+            }
+            // Only solid geometry blocks a route. Pads and towers are passable.
+            var sources=new List<NavMeshBuildSource>();
+            void Box(Vector3 center,Vector3 size,int area)
+            {
+                sources.Add(new NavMeshBuildSource{shape=NavMeshBuildSourceShape.Box,transform=Matrix4x4.Translate(center),size=size,area=area});
+            }
+            Box(down*.25f,new Vector3(100,.5f,100),0);
+            Box(up*2,new Vector3(3.6f,4,3.6f),1);
+            foreach(var dir in routes)
+                for(int sign=-1;sign<=1;sign+=2) Box(dir*45+Cross(dir,up)*4*sign+up*3,new Vector3(2,6,2),1);
+            nav=NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(0),sources,new Bounds(zero,new Vector3(104,16,104)),zero,Quaternion.identity);
+            floor=NavMesh.AddNavMeshData(nav);
+            path=new NavMeshPath();
+        }
+
+        void OnDestroy()
+        {
+            if(floor.valid) floor.Remove();
+            if(nav) Destroy(nav);
+            DisposeEffects();
+        }
+
+        void Spawn()
+        {
+            var wave=rules.waves[match.wave];
+            var plan=match.Plan;
+            int amount=Mathf.Min(match.pending,plan.lanes.Length*wave.groupSize);
+            amount=Mathf.Min(amount,rules.activeLimit-foes.Count);
+            if(amount<=0) return;
+            for(int i=0;i<amount;i++)
+            {
+                int index=plan.queue.Length-match.pending;
+                int lane=plan.Lane(index);
+                float offset=((index/plan.lanes.Length)%3-1)*1.6f;
+                CreateEnemy(plan.queue[index],lane,offset);
+                match.pending--;
+            }
+            match.timer=wave.groupDelay;
+        }
+
+        Foe CreateEnemy(Breed breed,int lane,float offset)
+        {
+            int k=(int)breed;
+            Foe f;
+            if(reserve[k].Count!=0) f=reserve[k].Pop();
+            else
+            {
+                var body=Instantiate(models[k]).transform;
+                f=new Foe{body=body,breed=breed,stats=rules.enemies[k],anim=body.GetComponentInChildren<Animator>()};
+            }
+            f.serial++;
+            f.lane=lane; f.offset=offset; f.chasing=false;
+            f.wait=f.windup=f.motionTime=f.stuck=0;
+            f.slam=rules.stompInterval;
+            f.slows.Clear();
+            f.max=rules.EnemyHP(breed,match.wave);
+            f.hp=new Health(f.max);
+            Vector3 dir=routes[lane];
+            f.body.SetPositionAndRotation(dir*45+Cross(dir,up)*offset,Quaternion.LookRotation(-dir));
+            f.body.gameObject.SetActive(true);
+            f.anim.speed=1;
+            f.anim.Rebind();
+            f.anim.Play("Move",0,0);
+            f.motion="Move";
+            if(f.Boss) king=f;
+            foes.Add(f);
+            return f;
+        }
+
+        void Hurt(Foe f,float damage)
+        {
+            if(!f.hp.Alive || match.Finished) return;
+            if(!f.hp.Hit(damage*(1-f.stats.armor))) return;
+            match.kills++;
+            if(f.warning) Destroy(f.warning.gameObject);
+            if(king==f) king=null;
+            DropReward(f.Pos,Random.value,f.stats.gold,f.stats.souls);
+        }
+
+        void Recycle()
+        {
+            for(int i=dying.Count-1;i>=0;i--)
+            {
+                if(Time.time<dying[i].end) continue;
+                var f=dying[i].foe;
+                f.body.gameObject.SetActive(false);
+                reserve[(int)f.breed].Push(f);
+                dying.RemoveAt(i);
+            }
+        }
+
+        void HitHero(float damage)
+        {
+            if(!hp.Alive || immune>0 || !match.core.Alive) return;
+            flash=.22f;
+            if(!hp.Hit(damage*(1-talents.Bonus(Talent.StoneSkin)))) return;
+            revive=rules.respawn;
+            hero.gameObject.SetActive(false);
+            nearby=null; Close();
+        }
+
+        bool Stomp(Foe f,float dt)
+        {
+            f.slam-=dt;
+            if(f.windup<=0 && f.slam<=rules.warningTime)
+            {
+                f.windup=rules.warningTime;
+                f.Play("Slam",rules.warningTime);
+                f.warning=Ring(f.Pos,rules.stompRadius,danger,.14f);
+            }
+            if(f.windup<=0) return false;
+            f.windup-=dt;
+            f.warning.widthMultiplier=.13f+.1f*(1+Mathf.Sin(f.windup*24));
+            if(f.windup>0) return true;
+            Destroy(f.warning.gameObject);
+            f.slam=rules.stompInterval;
+            Shock(f.Pos,rules.stompRadius,danger);
+            if(Distance(f.Pos,hero.position)<=rules.stompRadius)
+                HitHero(rules.EnemyDamage(rules.stompDamage,match.wave));
+            return true;
+        }
+
+        void Navigate(Foe f,Vector3 point,float step)
+        {
+            var from=f.Pos;
+            var next=point;
+            if(NavMesh.Raycast(from,point,out _,NavMesh.AllAreas))
+            {
+                if(NavMesh.SamplePosition(point,out var goal,2,NavMesh.AllAreas) &&
+                   NavMesh.CalculatePath(from,goal.position,NavMesh.AllAreas,path) &&
+                   path.GetCornersNonAlloc(corners)>1) next=corners[1];
+            }
+            next.y=0;
+            var moved=MoveTowards(from,next,step);
+            if(Distance(from,moved)<step*.1f) f.stuck+=Time.deltaTime;
+            else f.stuck=0;
+            if(f.stuck>3)
+            {
+                Debug.LogWarning("Rejoining lane "+f.lane);
+                f.chasing=false;
+                f.stuck=0;
+                moved=routes[f.lane]*Mathf.Max(4,from.magnitude);
+            }
+            f.body.position=moved;
+        }
+
+        void TickEnemies(float dt)
+        {
+            for(int i=foes.Count-1;i>=0;i--)
+            {
+                var f=foes[i];
+                if(!f.hp.Alive)
+                {
+                    f.anim.speed=1; f.Play("Die");
+                    dying.Add((f,Time.time+.8f)); foes.RemoveAt(i); continue;
+                }
+                if(!match.core.Alive) break;
+                float slow=0;
+                for(int j=f.slows.Count-1;j>=0;j--)
+                {
+                    var s=f.slows[j];
+                    if(s.y<=Time.time) f.slows.RemoveAt(j);
+                    else slow=Mathf.Max(slow,s.x);
+                }
+                f.wait-=dt;
+                f.motionTime-=dt;
+                if(f.Boss && Stomp(f,dt)) { f.anim.speed=1; continue; }
+                var lane=routes[f.lane];
+                float distance=Distance(f.Pos,hero.position);
+                float leash=Distance(hero.position,lane*Mathf.Clamp(Dot(hero.position,lane),0,45));
+                float aggro=f.chasing?(f.Ranged?10:6):(f.Ranged?6:3);
+                f.chasing=hp.Alive && leash<=8 && distance<=aggro;
+                float radius=f.Ranged?8:f.Boss?2:1.55f;
+                float reach=f.chasing?radius:radius+1.85f;
+                var point=f.chasing?hero.position:zero;
+                var diff=point-f.Pos;
+                if(diff.sqrMagnitude>.001f)
+                    f.body.rotation=Quaternion.RotateTowards(f.body.rotation,Quaternion.LookRotation(diff),dt*540);
+                if(diff.magnitude>reach+.02f)
+                {
+                    if(f.motionTime<=0) f.Play("Move");
+                    float speed=Mathf.Max(.4f,1-slow);
+                    f.anim.speed=speed;
+                    float progress=Dot(f.Pos,lane);
+                    if(!f.chasing && progress>7)
+                    {
+                        float waypoint=progress>26?24:progress>14?12:5;
+                        point=lane*waypoint+Cross(lane,up)*f.offset;
+                    }
+                    Navigate(f,point,Mathf.Min(diff.magnitude-reach,f.stats.speed*speed*dt));
+                }
+                else if(f.wait<=0)
+                {
+                    f.wait=f.stats.interval;
+                    f.anim.speed=1;
+                    f.Play("Hit",.7f);
+                    float damage=rules.EnemyDamage(f.stats.damage,match.wave);
+                    if(f.Ranged) EnemyShot(f.Pos+up*1.6f,point+up,damage,f.chasing);
+                    else if(f.chasing) HitHero(damage);
+                    else match.core.Hit(damage);
+                }
+                else if(f.motionTime<=0) f.Play("Idle");
+            }
+        }
+
+        void StopCombat()
+        {
+            foreach(var f in foes)
+            {
+                if(f.warning) Destroy(f.warning.gameObject);
+                f.anim.speed=0;
+            }
+            animator.speed=0;
+            match.pending=0;
+            ClearShots();
+        }
+    }
+}

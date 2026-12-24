@@ -24,7 +24,7 @@ namespace Astra.Tests
         {
             yield return SceneManager.LoadSceneAsync("Arena_01");
             yield return null;
-            session=Object.FindFirstObjectByType<Session>();
+            session=Object.FindAnyObjectByType<Session>();
             match=Read<Match>("match");
             hp=Read<Health>("hp");
             talents=Read<Progression>("talents");

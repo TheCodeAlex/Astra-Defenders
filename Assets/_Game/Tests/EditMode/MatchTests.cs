@@ -40,10 +40,10 @@ namespace Astra.Tests
         }
         [TestCase(true)][TestCase(false)] public void End(bool lose)
         {
-            for(int i=0;i<r.counts.Length;i++)
+            for(int i=0;i<r.waves.Length;i++)
             {
                 m.StartWave(); m.pending=0;
-                if(lose && i==r.counts.Length-1) m.core.Hit(1000);
+                if(lose && i==r.waves.Length-1) m.core.Hit(1000);
                 m.Resolve(0);
             }
             Assert.AreEqual(lose?Phase.Defeat:Phase.Victory,m.phase);

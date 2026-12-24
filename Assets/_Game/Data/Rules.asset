@@ -45,22 +45,192 @@ MonoBehaviour:
   multiplier: 1.5
   respawn: 10
   protection: 2
-  goblinHP: 50
-  pace: 2.8
-  damage: 10
-  hitDelay: 1.5
+  enemies:
+  - prefab: Spore
+    health: 50
+    speed: 2.8
+    damage: 10
+    interval: 1.5
+    armor: 0
+    gold: 5
+    souls: 2
+  - prefab: Scorpling
+    health: 30
+    speed: 4.6
+    damage: 7
+    interval: 1.2
+    armor: 0
+    gold: 4
+    souls: 2
+  - prefab: Golem Earth
+    health: 140
+    speed: 1.8
+    damage: 20
+    interval: 2
+    armor: 0.2
+    gold: 12
+    souls: 5
+  - prefab: Gloom
+    health: 65
+    speed: 2.5
+    damage: 8
+    interval: 1.8
+    armor: 0
+    gold: 8
+    souls: 4
+  - prefab: Grim Reaper
+    health: 260
+    speed: 2.4
+    damage: 35
+    interval: 1.8
+    armor: 0
+    gold: 25
+    souls: 12
+  - prefab: Scorpion King
+    health: 1000
+    speed: 1.8
+    damage: 60
+    interval: 2.5
+    armor: 0
+    gold: 100
+    souls: 50
+  waves:
+  - count: 8
+    lanes: 1
+    bossMultiplier: 0
+    specialPercent: {x: 0, y: 0, z: 0, w: 0}
+    groupDelay: 2.5
+    groupSize: 1
+  - count: 12
+    lanes: 1
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 0, z: 0, w: 0}
+    groupDelay: 2.5
+    groupSize: 1
+  - count: 16
+    lanes: 2
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 0, w: 0}
+    groupDelay: 2.5
+    groupSize: 1
+  - count: 20
+    lanes: 2
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 0, w: 0}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 17
+    lanes: 2
+    bossMultiplier: 1
+    specialPercent: {x: 25, y: 15, z: 0, w: 0}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 28
+    lanes: 2
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 0}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 32
+    lanes: 2
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 0}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 36
+    lanes: 3
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 0}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 40
+    lanes: 3
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 0}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 31
+    lanes: 3
+    bossMultiplier: 1.25
+    specialPercent: {x: 25, y: 15, z: 15, w: 0}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 48
+    lanes: 3
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 52
+    lanes: 3
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 56
+    lanes: 3
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 60
+    lanes: 3
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 2
+  - count: 45
+    lanes: 4
+    bossMultiplier: 1.5
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 3
+  - count: 68
+    lanes: 4
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 3
+  - count: 72
+    lanes: 4
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 3
+  - count: 76
+    lanes: 4
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 3
+  - count: 80
+    lanes: 4
+    bossMultiplier: 0
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 3
+  - count: 59
+    lanes: 4
+    bossMultiplier: 2
+    specialPercent: {x: 25, y: 15, z: 15, w: 10}
+    groupDelay: 2.5
+    groupSize: 3
+  activeLimit: 80
+  seed: 0
+  stompInterval: 8
+  warningTime: 1.2
+  stompDamage: 30
+  stompRadius: 4
   healthScale: 0.07
   damageScale: 0.04
   preparation: 30
   interval: 15
-  spawnDelay: 2.5
   interact: 4
   pickup: 2.5
   reward: 5
   souls: 2
   bonus: 20
   extra: 5
-  counts: 080000000c00000010000000i
   freeze: 2.5
   jump: 4
   falloff: 0.75

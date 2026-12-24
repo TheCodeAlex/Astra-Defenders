@@ -4,7 +4,7 @@ Set-Location "$PSScriptRoot\.."
 $stage=New-Item -ItemType Directory -Path Logs/Kay -Force
 tar -xf $Package -C $stage.FullName
 if ($LASTEXITCODE) {throw 'Cannot read KayKit'}
-$ids='0b3d','0efd','2183','3c4e','453c','4650','d771','268c','d269','a77a','ee4b','d035','d5f3','8670','0e19','2a91','2ecc','abb6'
+$ids='0b3d','0efd','2183','3c4e','453c','4650','d771','268c','d269','a77a','ee4b','d035','d5f3','8670','0e19','2a91','2ecc','abb6','3558'
 $dest=New-Item -ItemType Directory -Force Assets/ThirdParty/KayKit
 foreach($id in $ids) {
     $source=@(Get-ChildItem "Logs/Kay/$id*")

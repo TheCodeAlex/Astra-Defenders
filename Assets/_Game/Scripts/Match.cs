@@ -30,6 +30,9 @@ namespace Astra
     {
         readonly Rules rules;
         public readonly Health core;
+        public readonly int seed;
+        public readonly WavePlan[] plans;
+        public WavePlan Plan=>plans[wave];
         public int gold, xp, wave, pending, kills;
         public float timer;
         public Phase phase;
@@ -38,6 +41,8 @@ namespace Astra
         public Match(Rules rules)
         {
             this.rules=rules;
+            seed=rules.seed==0?System.Environment.TickCount:rules.seed;
+            plans=WavePlan.Create(rules.waves,seed);
             core=new Health(rules.coreHP);
             gold=rules.gold;
             timer=rules.preparation;
@@ -47,7 +52,7 @@ namespace Astra
         {
             if(phase!=Phase.Waiting || !core.Alive) return;
             phase=Phase.Fighting;
-            pending=rules.counts[wave];
+            pending=Plan.queue.Length;
             timer=0;
         }
 
@@ -70,7 +75,7 @@ namespace Astra
             if(!core.Alive) {phase=Phase.Defeat; pending=0; return;}
             if(phase!=Phase.Fighting || pending!=0 || living!=0) return;
             gold+=rules.bonus+rules.extra*(wave+1);
-            if(wave+1==rules.counts.Length) phase=Phase.Victory;
+            if(wave+1==plans.Length) phase=Phase.Victory;
             else {wave++; phase=Phase.Waiting; timer=rules.interval;}
         }
     }

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using static UnityEngine.Vector3;
 
 namespace Astra
 {
@@ -40,6 +41,11 @@ namespace Astra
                 Application.Quit(2);
                 yield break;
             }
+            if(step==2)
+            {
+                yield return MonsterPreview();
+                yield break;
+            }
             yield return Capture(choice==0?"Knight":"Mage");
             if(choice==0)
             {
@@ -59,14 +65,18 @@ namespace Astra
                 Debug.Log("ASTRA_ORB_OK");
             }
             if(!Build(nearby,choice,0)) { Application.Quit(3); yield break; }
-            hero.position=new Vector3(0,0,6);
+            hero.position=routes[match.Plan.lanes[0]]*10;
             Time.timeScale=6;
             yield return new WaitForSeconds(12);
             Debug.Log($"ASTRA hero={choice} foes={foes.Count} kills={match.kills} pending={match.pending}");
             if(foes.Count+match.kills==0) {Application.Quit(4); yield break;}
             if(step++==0){choice=1; Load("Arena_01"); yield break;}
             Time.timeScale=1;
-            Cast();
+            BeginAttack();
+            if(!windingUp || bolts.Count>0) {Application.Quit(9); yield break;}
+            yield return new WaitForSeconds(.23f);
+            if(windingUp || !animator.GetCurrentAnimatorStateInfo(0).IsName("Cast")) {Application.Quit(10); yield break;}
+            Debug.Log("ASTRA_CAST_OK");
             yield return Capture("Battle");
             match.xp=45;
             CheckLevel();
@@ -74,6 +84,33 @@ namespace Astra
             Pick(0);
             Pick(1);
             if(Time.timeScale!=1 || talents.Level!=3) {Application.Quit(5); yield break;}
+            Load("Arena_01");
+        }
+
+        IEnumerator MonsterPreview()
+        {
+            // Fixed positions only in the opt-in capture to compare rigs and URP materials.
+            match.wave=19;
+            match.StartWave();
+            match.timer=15;
+            hero.position=forward*15;
+            yaw=0; pitch=17;
+            float[] x={-4.1f,3.8f,-6.8f,6.6f,-3.9f,.6f};
+            float[] z={23,24,26,26,30,28};
+            for(int i=0;i<6;i++)
+            {
+                var f=CreateEnemy((Breed)i,0,0);
+                f.body.position=new Vector3(x[i],0,z[i]);
+            }
+            yield return Capture("Monsters");
+            if(foes.Count!=6 || king==null) {Application.Quit(7);yield break;}
+            king.body.position=hero.position+forward*3.8f;
+            king.slam=rules.warningTime;
+            pitch=34;
+            yield return Capture("Boss");
+            yield return new WaitForSeconds(.65f);
+            if(king.windup>0 || hp.Value>=rules.heroHP) {Application.Quit(8);yield break;}
+            Debug.Log("ASTRA_BOSS_OK");
             Debug.Log("ASTRA_SMOKE_OK");
             Application.Quit(0);
         }

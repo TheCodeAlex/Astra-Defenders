@@ -22,13 +22,15 @@ namespace Astra
         Transform hero;
         Animator animator;
         float yaw, pitch=23, dash, swing, revive, immune, flash;
+        float impactDelay;
+        bool windingUp;
         bool paused;
         Plot selected, nearby;
         readonly List<Plot> plots=new();
         readonly List<Foe> foes=new();
 
         readonly Vector3[] routes={forward,right,back,left};
-        readonly string[] directions={"СЕВЕР","ВОСТОК","ЮГ + ЗАПАД"};
+        readonly string[] directions={"Север","Восток","Юг","Запад"};
         readonly string[] names={"Огонь","Лёд","Молния"};
         bool Free => menu || paused || talents.Choosing || selected!=null || match.Finished;
 
@@ -47,7 +49,11 @@ namespace Astra
             foreach(var t in pads) plots.Add(new Plot{position=t.position});
             if(!menu)
             {
+                SetupEnemies();
                 hero=champions[choice].transform;
+                yaw=90*match.Plan.lanes[0];
+                var facing=Quaternion.Euler(0,yaw,0);
+                hero.SetPositionAndRotation(facing*new Vector3(5,0,8),facing);
                 hero.gameObject.SetActive(true);
                 animator=hero.GetComponentInChildren<Animator>();
                 Follow();
@@ -87,6 +93,8 @@ namespace Astra
             if(paused) return;
             float dt=Time.deltaTime;
             hp.Heal(dt*talents.Bonus(Talent.Regeneration),MaxHp);
+            TickEffects(dt);
+            AnimateSpires();
             coreGem.Rotate(0,40*dt,0);
             flash-=dt;
             swing-=dt;
@@ -113,17 +121,19 @@ namespace Astra
                 if(match.wave>0 && key.spaceKey.wasPressedThisFrame) match.StartWave();
             }
             MoveBolts(dt);
+            AdvanceAttack(dt);
             if(selected!=null) animator.SetBool("Move",false);
             if(match.phase==Phase.Waiting && (match.timer-=dt)<=0) match.StartWave();
             if(match.phase==Phase.Fighting)
             {
-                if(match.pending>0 && (match.timer-=dt)<=0) Spawn();
+                if(match.core.Alive && match.pending>0 && (match.timer-=dt)<=0) Spawn();
                 TickTowers(dt);
                 TickEnemies(dt);
                 bool clear=foes.Count==0 && match.pending==0;
                 UpdateLoot(clear,dt);
+                if(clear) ClearShots();
                 match.Resolve(foes.Count);
-                if(match.Finished) Close();
+                if(match.Finished) {StopCombat(); Close();}
                 else CheckLevel();
             }
             Follow();
@@ -155,20 +165,35 @@ namespace Astra
             p.x=Mathf.Clamp(p.x,-48,48); p.z=Mathf.Clamp(p.z,-48,48);
             if(p.magnitude<2.6f) p=(p==zero?right:p.normalized)*2.6f;
             hero.position=p;
-            if(mouse!=null && mouse.leftButton.isPressed && swing<=0)
+            if(mouse!=null && mouse.leftButton.isPressed) BeginAttack();
+        }
+
+        void BeginAttack()
+        {
+            if(windingUp || swing>0 || !hp.Alive || Free) return;
+            swing=rules.attackDelay/(1+talents.Bonus(Talent.Haste));
+            windingUp=true;
+            impactDelay=Mathf.Min(choice==1?.20f:.17f,swing*.45f);
+            animator.Play(choice==1?"Cast":"Attack",0,0);
+        }
+
+        void AdvanceAttack(float dt)
+        {
+            if(!windingUp) return;
+            if(!hp.Alive || selected!=null){windingUp=false;return;}
+            if((impactDelay-=dt)>0) return;
+            windingUp=false;
+            if(choice==1){Cast();return;}
+            var p=hero.position;
+            var arc=new Vector3[13];
+            float range=talents.Range(rules.reach);
+            for(int i=0;i<arc.Length;i++) arc[i]=p+up+Quaternion.Euler(0,i*10-60,0)*hero.forward*range;
+            Trail(arc,1);
+            foreach(var f in foes)
             {
-                swing=rules.attackDelay/(1+talents.Bonus(Talent.Haste));
-                animator.Play("Attack",0,0);
-                if(choice==1){Cast();return;}
-                var arc=new Vector3[13];
-                for(int i=0;i<arc.Length;i++) arc[i]=p+up+Quaternion.Euler(0,i*10-60,0)*hero.forward*talents.Range(rules.reach);
-                Trail(arc,1);
-                foreach(var f in foes)
-                {
-                    var offset=f.Pos-p;
-                    if(offset.magnitude<=talents.Range(rules.reach) && Dot(offset.normalized,hero.forward)>=.5f)
-                        Hurt(f,HeroDamage());
-                }
+                var offset=f.Pos-p;
+                if(offset.magnitude<=range && Dot(offset.normalized,hero.forward)>=.5f)
+                    Hurt(f,HeroDamage());
             }
         }
 
@@ -180,76 +205,6 @@ namespace Astra
             float distance=Physics.SphereCast(target,.22f,dir,out var hit,8.5f,1<<0)?
                 Mathf.Max(.4f,hit.distance-.12f):8.5f;
             view.transform.SetPositionAndRotation(target+dir*distance,rot);
-        }
-
-        class Foe
-        {
-            public Transform body;
-            public Health hp;
-            public float wait;
-            public readonly List<Vector2> slows=new();
-            public Vector3 Pos=>body.position;
-        }
-
-        void Spawn()
-        {
-            int amount=Mathf.Min(match.pending,match.wave==0?1:2);
-            for(int i=0;i<amount;i++)
-            {
-                var lane=routes[match.wave<2?match.wave:2+match.pending%2];
-                var pos=lane*45+Cross(lane,up)*(match.pending%3-1)*1.1f;
-                var t=Instantiate(goblin,pos,Quaternion.LookRotation(-lane)).transform;
-                foes.Add(new Foe{body=t,hp=new Health(rules.goblinHP*(1+rules.healthScale*match.wave))});
-                match.pending--;
-            }
-            match.timer=rules.spawnDelay;
-        }
-
-        void Hurt(Foe foe,float damage)
-        {
-            if(!foe.hp.Hit(damage)) return;
-            match.kills++;
-            Drop(foe.Pos,Random.value);
-        }
-
-        void TickEnemies(float dt)
-        {
-            for(int i=foes.Count-1;i>=0;i--)
-            {
-                var f=foes[i];
-                if(!f.hp.Alive){Destroy(f.body.gameObject); foes.RemoveAt(i); continue;}
-                float slow=0;
-                for(int j=f.slows.Count-1;j>=0;j--)
-                {
-                    var s=f.slows[j];
-                    if(s.y<=Time.time) f.slows.RemoveAt(j);
-                    else slow=Mathf.Max(slow,s.x);
-                }
-                bool target=hp.Alive && Distance(f.Pos,hero.position)<3;
-                var point=target?hero.position:zero;
-                var diff=point-f.Pos;
-                if(diff.sqrMagnitude>.001f) f.body.rotation=Quaternion.LookRotation(diff);
-                f.wait-=dt;
-                if(diff.magnitude>(target?1.5f:3))
-                    f.body.position+=diff.normalized*(dt*rules.pace*Mathf.Max(.4f,1-slow));
-                else if(f.wait<=0)
-                {
-                    f.wait=rules.hitDelay;
-                    Beam(f.Pos+up,point+up,0);
-                    var damage=rules.damage*(1+rules.damageScale*match.wave);
-                    if(!target) match.core.Hit(damage);
-                    else if(immune<=0)
-                    {
-                        flash=.18f;
-                        if(hp.Hit(damage*(1-talents.Bonus(Talent.StoneSkin))))
-                        {
-                            revive=rules.respawn;
-                            hero.gameObject.SetActive(false);
-                            nearby=null; Close();
-                        }
-                    }
-                }
-            }
         }
 
         void TickTowers(float dt)
@@ -269,16 +224,15 @@ namespace Astra
                 if(aim==null){p.cooldown=.18f;continue;}
                 p.cooldown=tier.cooldown;
                 float damage=tier.damage*(1+talents.Bonus(Talent.Engineer));
-                Beam(p.position+up*3,aim.Pos+up,p.kind);
+                if(p.kind!=0) Beam(p.position+up*3,aim.Pos+up,p.kind);
                 if(p.kind==0)
                 {
-                    foreach(var f in foes)
-                        if(Distance(aim.Pos,f.Pos)<=tier.effect) Hurt(f,damage);
+                    Fireball(p.position+up*3,aim,damage,tier.effect);
                 }
                 else if(p.kind==1)
                 {
-                    Hurt(aim,damage);
-                    aim.slows.Add(new Vector2(tier.effect,Time.time+rules.freeze));
+                    Frost(aim.Pos); Hurt(aim,damage);
+                    aim.slows.Add(new Vector2(aim.breed==Breed.Boss?tier.effect*.5f:tier.effect,Time.time+rules.freeze));
                 }
                 else
                 {
@@ -302,15 +256,5 @@ namespace Astra
             }
         }
 
-        void Beam(Vector3 a,Vector3 b,int kind)=>Trail(new[]{a,b},kind);
-        void Trail(Vector3[] points,int kind)
-        {
-            var line=new GameObject("Spell").AddComponent<LineRenderer>();
-            line.sharedMaterial=elements[kind];
-            line.startWidth=.16f; line.endWidth=.07f;
-            line.positionCount=points.Length;
-            line.SetPositions(points);
-            Destroy(line.gameObject,.16f);
-        }
     }
 }

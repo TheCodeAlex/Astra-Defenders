@@ -12,7 +12,7 @@ namespace Astra.Tests
         {
             yield return SceneManager.LoadSceneAsync("MainMenu");
             yield return null;
-            var menu=Object.FindFirstObjectByType<Session>();
+            var menu=Object.FindAnyObjectByType<Session>();
             Assert.IsTrue(menu.menu);
             foreach(var hero in menu.champions)
             {
@@ -24,12 +24,16 @@ namespace Astra.Tests
             }
             yield return SceneManager.LoadSceneAsync("Arena_01");
             yield return null;
-            var game=Object.FindFirstObjectByType<Session>();
+            var game=Object.FindAnyObjectByType<Session>();
             Assert.AreEqual(12,game.pads.Length);
             Assert.IsTrue(game.champions[0].activeSelf);
             Assert.IsFalse(game.champions[1].activeSelf);
             Assert.IsTrue(game.view.enabled);
-            Assert.AreEqual(3,game.rules.counts.Length);
+            var active=game.champions[0].transform;
+            Assert.IsTrue(System.Array.Exists(game.pads,p=>Vector3.Distance(active.position,p.position)<game.rules.interact));
+            Assert.Greater(Vector3.Dot(active.position,active.forward),7);
+            Assert.AreEqual(20,game.rules.waves.Length);
+            Assert.AreEqual(6,game.rules.enemies.Length);
             Assert.IsNotNull(game.goblin);
             Assert.IsNotNull(game.coreGem);
         }

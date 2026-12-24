@@ -59,7 +59,7 @@ public static class FirstMap
     {
         string path=Root+"Art/Defender.controller";
         var existing=AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
-        if(existing) return existing;
+        if(existing) {AddSpell(existing); return existing;}
         var ac=AnimatorController.CreateAnimatorControllerAtPath(path);
         ac.AddParameter("Move",AnimatorControllerParameterType.Bool);
         var sm=ac.layers[0].stateMachine;
@@ -74,7 +74,28 @@ public static class FirstMap
         var a=idle.AddTransition(run); a.duration=.08f; a.AddCondition(AnimatorConditionMode.If,0,"Move");
         var b=run.AddTransition(idle); b.duration=.08f; b.AddCondition(AnimatorConditionMode.IfNot,0,"Move");
         var c=attack.AddTransition(idle); c.hasExitTime=true; c.exitTime=.88f; c.duration=.1f;
+        AddSpell(ac);
         return ac;
+    }
+
+    public static void PrepareSpell()
+    {
+        AddSpell(Asset<AnimatorController>(Root+"Art/Defender.controller"));
+        AssetDatabase.SaveAssets();
+    }
+
+    static void AddSpell(AnimatorController controller)
+    {
+        var machine=controller.layers[0].stateMachine;
+        if(machine.states.Any(item=>item.state.name=="Cast")) return;
+        var cast=machine.AddState("Cast",new Vector3(305,195,0));
+        cast.motion=Asset<AnimationClip>(Kit+"Spellcast_Shoot.anim");
+        cast.speed=2;
+        var exit=cast.AddTransition(machine.defaultState);
+        exit.hasExitTime=true;
+        exit.exitTime=.90f;
+        exit.duration=.055f;
+        EditorUtility.SetDirty(controller);
     }
 
     static GameObject Hero(string name,string item)

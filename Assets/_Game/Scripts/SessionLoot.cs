@@ -7,7 +7,8 @@ namespace Astra
     public partial class Session
     {
         static readonly Color HealthColor=new(.1f,1,.36f);
-        readonly List<Transform> loot=new(), orbs=new();
+        readonly List<(Transform item,int gold,int souls)> loot=new();
+        readonly List<Transform> orbs=new();
         float healUntil,lastHeal;
 
         static void Tint(Transform part,Color color)
@@ -18,9 +19,10 @@ namespace Astra
             part.GetComponent<Renderer>().SetPropertyBlock(block);
         }
 
-        void Drop(Vector3 position,float roll)
+        void Drop(Vector3 position,float roll)=>DropReward(position,roll,rules.reward,rules.souls);
+        void DropReward(Vector3 position,float roll,int gold,int souls)
         {
-            loot.Add(Instantiate(coin,position+up*.5f,Quaternion.identity).transform);
+            loot.Add((Instantiate(coin,position+up*.5f,Quaternion.identity).transform,gold,souls));
             if(roll>=talents.OrbChance) return;
             var orb=Instantiate(coin,position+up*.8f+right*.65f,Quaternion.identity).transform;
             orb.name="Health Orb";
@@ -51,9 +53,9 @@ namespace Astra
             float radius=rules.pickup*(1+talents.Bonus(Talent.Magnet));
             for(int i=loot.Count-1;i>=0;i--)
             {
-                if(!clear && !Attracted(loot[i],radius,dt)) continue;
-                talents.Collect(match,rules.reward,rules.souls);
-                Destroy(loot[i].gameObject);
+                if(!clear && !Attracted(loot[i].item,radius,dt)) continue;
+                talents.Collect(match,loot[i].gold,loot[i].souls);
+                Destroy(loot[i].item.gameObject);
                 loot.RemoveAt(i);
             }
             for(int i=orbs.Count-1;i>=0;i--)
