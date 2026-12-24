@@ -33,12 +33,14 @@ namespace Astra
         {
             talents.Check(match);
             if(!talents.Choosing) return;
+            sound.Play(Cue.Level);
             Time.timeScale=0; nearby=null; Close();
         }
 
         void Pick(int i)
         {
             var id=talents.Choose(i,match);
+            if(id>=0) sound.Play(talents.Choosing?Cue.Level:Cue.Tap);
             if(id==(int)Talent.Vitality) hp.Heal(rules.growth.vitality,MaxHp);
             if(!talents.Choosing) {Time.timeScale=1; CursorState();}
         }
@@ -52,6 +54,7 @@ namespace Astra
         readonly List<Bolt> bolts=new();
         void Cast()
         {
+            sound.Play(Cue.Cast);
             int rank=Rank(Talent.Volley);
             float offset=rank>0?.23f:0;
             Shoot(-offset,1);

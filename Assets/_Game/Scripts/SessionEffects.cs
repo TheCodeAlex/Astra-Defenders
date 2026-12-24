@@ -17,7 +17,7 @@ namespace Astra
                 float t=Time.time*2+plot.position.x;
                 crystal.localPosition=up*(3.46f+.13f*Mathf.Sin(t));
                 crystal.localRotation=Quaternion.Euler(0,t*24,0)*
-                    (plot.kind==0?Quaternion.Euler(35,0,45):Quaternion.Euler(0,0,plot.kind==1?8:33));
+                    (plot.kind==0?Quaternion.Euler(0,0,90):Quaternion.Euler(0,0,plot.kind==1?8:33));
             }
             foreach(var item in satellites)
             {
@@ -53,8 +53,16 @@ namespace Astra
         readonly List<OrbShot> shots=new();
         readonly Stack<OrbShot> idleShots=new();
         readonly List<(LineRenderer ring,float until,float span,float size)> pulses=new();
+        readonly Stack<LineRenderer> idleLines=new();
+        readonly List<(LineRenderer line,float end)> activeLines=new();
+        const int LineBudget=72;
 
-        void DisposeEffects(){if(hazard) Destroy(hazard);}
+        void DisposeEffects()
+        {
+            DisposeRunes();
+            if(hazard) Destroy(hazard);
+            if(compass) Destroy(compass);
+        }
 
         void Beam(Vector3 a,Vector3 b,int kind)
         {
@@ -63,24 +71,41 @@ namespace Astra
             for(int i=0;i<points.Length;i++)
                 points[i]=Lerp(a,b,i/9f)+(i==0||i==9?zero:Random.insideUnitSphere*.45f);
             Trail(points,kind);
+            Sparks(b,2,6,2.1f);
         }
 
         void Trail(Vector3[] points,int kind)
         {
-            var line=new GameObject("Spell").AddComponent<LineRenderer>();
-            line.sharedMaterial=elements[kind];
-            line.startWidth=.16f; line.endWidth=.07f;
+            if(activeLines.Count>=LineBudget) return;
+            LineRenderer line;
+            if(idleLines.Count>0)
+            {
+                line=idleLines.Pop();
+                line.gameObject.SetActive(true);
+            }
+            else
+            {
+                line=new GameObject("Spell").AddComponent<LineRenderer>();
+                line.transform.SetParent(transform,false);
+                line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                line.numCornerVertices=2;
+            }
+            line.sharedMaterial=RuneMaterial(kind,0);
+            line.widthMultiplier=1;
+            line.startWidth=.31f; line.endWidth=.12f;
             line.positionCount=points.Length;
             line.SetPositions(points);
-            Destroy(line.gameObject,.16f);
+            activeLines.Add((line,Time.time+.18f));
         }
 
         LineRenderer Ring(Vector3 center,float radius,Material material,float width)
         {
             var line=new GameObject("Rune").AddComponent<LineRenderer>();
-            line.sharedMaterial=material;
+            line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            int kind=material==elements[0]?0:material==elements[1]?1:material==elements[2]?2:3;
+            line.sharedMaterial=RuneMaterial(kind,0);
             line.useWorldSpace=false;
-            line.transform.position=center+up*.16f;
+            line.transform.position=center+up*.25f;
             line.loop=true; line.positionCount=48;
             line.widthMultiplier=width;
             for(int i=0;i<48;i++) line.SetPosition(i,Quaternion.Euler(0,7.5f*i,0)*forward*radius);
@@ -89,9 +114,11 @@ namespace Astra
 
         void Shock(Vector3 center,float radius,Material mat)
         {
-            var ring=Ring(center,radius,mat,.2f);
+            int kind=mat==elements[0]?0:mat==elements[1]?1:mat==elements[2]?2:3;
+            Sparks(center,kind,kind==3?28:12,Mathf.Clamp(radius*1.66f,2,6));
+            var ring=Ring(center,radius,mat,.28f);
             ring.transform.localScale=one*.18f;
-            pulses.Add((ring,Time.time+.37f,.37f,.24f));
+            pulses.Add((ring,Time.time+.37f,.37f,.43f));
         }
 
         void Frost(Vector3 p)
@@ -110,7 +137,17 @@ namespace Astra
             s.body.position=start;
             s.body.localScale=one*diameter;
             s.body.GetComponent<Renderer>().sharedMaterial=mat;
+            if(!s.body.TryGetComponent<TrailRenderer>(out var tail))
+            {
+                tail=s.body.gameObject.AddComponent<TrailRenderer>();
+                tail.time=.18f; tail.endWidth=0;
+                tail.minVertexDistance=.05f;
+                tail.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            tail.sharedMaterial=RuneMaterial(mat==danger?3:0,0);
+            tail.startWidth=diameter*.97f;
             s.body.gameObject.SetActive(true);
+            tail.Clear();
             shots.Add(s);
             return s;
         }
@@ -153,6 +190,15 @@ namespace Astra
         void TickEffects(float dt)
         {
             Recycle();
+            for(int i=activeLines.Count-1;i>=0;i--)
+            {
+                var effect=activeLines[i];
+                float fade=(effect.end-Time.time)/.18f;
+                if(fade>0){effect.line.widthMultiplier=fade;continue;}
+                effect.line.gameObject.SetActive(false);
+                idleLines.Push(effect.line);
+                activeLines.RemoveAt(i);
+            }
             for(int i=pulses.Count-1;i>=0;i--)
             {
                 var pulse=pulses[i];

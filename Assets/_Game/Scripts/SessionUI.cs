@@ -31,7 +31,9 @@ namespace Astra
             Frame(x,y,w,48,Brass);
             Panel(x+8,y+5,w-16,38,Ocean);
             if(new Rect(x,y,w,48).Contains(Event.current.mousePosition)) Panel(x,y,w,48,new Color(.3f,.9f,.8f,.17f));
-            return GUI.Button(new Rect(x,y,w,48),s,button);
+            bool pressed=GUI.Button(new Rect(x,y,w,48),s,button);
+            if(pressed) sound.Play(Cue.Tap);
+            return pressed;
         }
         void Load(string scene){Time.timeScale=1; SceneManager.LoadScene(scene);}
         void OnGUI()
@@ -45,54 +47,34 @@ namespace Astra
             }
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1280*scale)/2,(Screen.height-720*scale)/2),Quaternion.identity,one*scale);
+            if(Configuring) {OptionsArt();return;}
             if(menu) {MenuArt();return;}
             BattleArt(scale);
             SkillStatus();
             if(talents.Choosing) {ShowCards(); return;}
-            if(match.Finished || paused)
+            if(match.Finished) {Results();return;}
+            if(paused)
             {
-                Frame(378,185,524,340,Brass);
-                Text(378,215,524,paused?"Пауза":match.phase==Phase.Victory?"Победа":"Ядро разрушено",36,Gold,true);
-                Text(378,278,524,$"Волна {match.wave+1}     Побеждено {match.kills}",20,Color.white,true);
-                if(Button(455,340,370,paused?"Продолжить":"Ещё раз"))
-                {
-                    if(paused){paused=false;Time.timeScale=1;CursorState();}
-                    else Load("Arena_01");
-                }
-                if(Button(455,408,370,"Выбор героя")) Load("MainMenu");
+                Frame(378,185,524,390,Brass);
+                Text(378,215,524,"Пауза",36,Gold,true);
+                Text(378,278,524,$"Волна {match.wave+1}     Побеждено {match.kills}",20,Paper,true);
+                if(Button(455,340,370,"Продолжить")){paused=false;Time.timeScale=1;CursorState();}
+                if(Button(455,405,370,"Настройки")) OpenOptions();
+                if(Button(455,470,370,"Выбор героя")) Load("MainMenu");
             }
-            else if(selected!=null)
-            {
-                Frame(340,160,600,389,Brass);
-                int level=selected.level;
-                Text(340,185,600,level==0?"Выберите стихию":names[selected.kind]+"   /   Уровень "+level,26,Gold,true);
-                int row=0;
-                for(int i=0;i<3;i++)
-                {
-                    if(level>0 && selected.kind!=i) continue;
-                    var tiers=rules.Tower(i);
-                    if(level>=tiers.Length){Text(340,261,600,"Максимальный уровень",20,Mint,true);break;}
-                    var t=tiers[level];
-                    GUI.enabled=match.gold>=t.cost;
-                    var title=level==0?names[i]:"До ур. "+(level+1);
-                    bool buy=Button(370,250+row++*65,540,$"{title}     •     {t.damage} урона     •     {t.range} м     •     {t.cost} зол.");
-                    GUI.enabled=true;
-                    if(match.gold<t.cost) Text(340,434,600,"Недостаточно золота",16,Gold,true);
-                    if(buy && Build(selected,i,level)) { Close(); return; }
-                }
-                if(Button(515,476,250,"Закрыть   [Esc]")) Close();
-            }
+            else if(selected!=null) Construction();
         }
         bool Build(Plot plot,int kind,int level)
         {
             if(!match.Buy(plot,kind,level)) return false;
+            sound.Play(Cue.Build);
             if(level==0)
             {
                 var tower=Instantiate(turret,plot.position,Quaternion.identity);
                 var gem=tower.transform.Find("Crystal");
                 spires.Add(plot,gem);
-                if(kind==1) gem.localScale=new Vector3(.68f,1.56f,.68f);
-                if(kind==2) gem.localScale=new Vector3(.55f,1.25f,.82f);
+                GetComponent<Grove>().Adorn(tower.transform,kind);
+                Glow(gem,1.68f,kind);
                 tower.transform.Find("Crystal").GetComponent<Renderer>().sharedMaterial=elements[kind];
             }
             else

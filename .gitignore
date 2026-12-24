@@ -19,3 +19,4 @@
 *.unitypackage
 *.keystore
 .env*
+/Docs/*.png

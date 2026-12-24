@@ -25,6 +25,25 @@ namespace Astra.Tests
             Assert.IsFalse(m.Buy(p,kind,5));
             Assert.AreEqual(360,m.gold);
         }
+        [Test] public void OpeningGrantAndCoreWarnings()
+        {
+            var p=new Plot();
+            Assert.IsTrue(m.Buy(p,1,0));
+            var growth=new Progression();
+            growth.Collect(m,40,16);
+            m.pending=0; m.Resolve(0); m.Resolve(0);
+            Assert.AreEqual(100,m.gold);
+            Assert.AreEqual(100,m.earned);
+            Assert.AreEqual(16,m.souls);
+            Assert.IsTrue(m.Buy(p,1,1));
+            Assert.AreEqual(1,m.built);
+            Assert.AreEqual(1,m.upgraded);
+            m.StartWave();m.pending=0;m.Resolve(0);
+            Assert.AreEqual(50,m.gold);
+            Assert.AreEqual(130,m.earned);
+            for(int i=0;i<4;i++){Assert.AreEqual(i,m.CoreStage);m.core.Hit(250);}
+        }
+
         [Test] public void LethalHitOnce()
         {
             var h=new Health(10);

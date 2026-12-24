@@ -7,10 +7,16 @@ namespace Astra
     {
         static readonly Color Brass=new(.75f,.54f,.28f,.82f), Paper=new(.97f,.94f,.84f),
             Lilac=new(.77f,.64f,1), Ocean=new(.07f,.15f,.23f,.95f);
+        // Rotate in design coordinates first. Unity's screen-space pivot drifts at non-unit UI scale.
+        static void RotateUI(float x,float y,float angle)
+        {
+            var p=new Vector3(x,y,0);
+            GUI.matrix=GUI.matrix*Matrix4x4.TRS(p,Quaternion.Euler(0,0,angle),one)*Matrix4x4.Translate(-p);
+        }
         void Diamond(float x,float y,float size,Color color)
         {
             var matrix=GUI.matrix;
-            GUIUtility.RotateAroundPivot(45,new Vector2(x,y));
+            RotateUI(x,y,45);
             Panel(x-size/2,y-size/2,size,size,color);
             GUI.matrix=matrix;
         }
@@ -40,44 +46,51 @@ namespace Astra
 
         void MenuArt()
         {
-            Frame(332,21,616,118,Brass);
-            Text(332,28,616,"ASTRA  DEFENDERS",43,Paper,true);
-            Panel(393,99,119,1,Brass);Panel(768,99,119,1,Brass);
-            Diamond(389,99,7,Gold);Diamond(891,99,7,Gold);
-            Text(332,84,616,"ВЫБОР  ЗАЩИТНИКА",17,Gold,true);
-            Diamond(360,64,13,Gold); Diamond(920,64,13,Gold);
-            if(Button(248,544,320,"Рыцарь    /    Клинок")){choice=0; Load("Arena_01");}
-            if(Button(712,544,320,"Маг    /    Посох")){choice=1; Load("Arena_01");}
-            if(Button(550,636,180,"Выход")) Application.Quit();
+            Panel(-1500,-1200,4300,3100,new Color(.02f,.06f,.15f,.10f));
+            Text(200,24,880,"ASTRA  DEFENDERS",49,Ink,true);
+            Text(200,21,880,"ASTRA  DEFENDERS",49,Paper,true);
+            Panel(336,101,156,2,Brass);Panel(788,101,156,2,Brass);
+            Diamond(492,102,10,Gold);Diamond(788,102,10,Gold);
+            Text(332,88,616,"ВЫБЕРИТЕ ЗАЩИТНИКА",17,Gold,true);
+            for(int i=0;i<2;i++)
+            {
+                float x=i==0?247:711;
+                var area=new Rect(x,156,322,449);
+                bool over=area.Contains(Event.current.mousePosition);
+                Color c=i==0?Gold:Mint;
+                if(records[i]!=null)
+                {
+                    Panel(x+27,142,268,29,Ink);
+                    Text(x+27,143,268,BestLabel(i),13,c,true);
+                }
+                Frame(x,533,322,73,over?Paper:c);
+                if(over) Panel(x+2,535,318,69,new Color(c.r,c.g,c.b,.17f));
+                Text(x,535,322,i==0?"РЫЦАРЬ":"МАГ",21,c,true);
+                Text(x,567,322,i==0?"Взмах меча  •  Ближний бой":"Посох  •  Дальний бой",15,Paper,true);
+                if(GUI.Button(area,GUIContent.none,GUIStyle.none)){choice=i;Load("Arena_01");return;}
+            }
+            if(Button(402,629,228,"Настройки")) OpenOptions();
+            if(Button(650,629,228,"Выход")) Application.Quit();
         }
 
         void BattleArt(float scale)
         {
-            Frame(24,22,280,112,Brass);
-            Text(42,28,240,$"Ядро      {Mathf.CeilToInt(match.core.Value)} / {rules.coreHP}",18,Mint);
-            Meter(42,61,243,match.core.Value/rules.coreHP,Mint);
-            Text(42,73,246,hp.Alive?$"Герой    {Mathf.CeilToInt(hp.Value)} / {MaxHp}":$"Возрождение   {revive:0.0}",18,flash>0?Coral:Paper);
-            Meter(42,106,243,hp.Value/MaxHp,Coral);
-            if(healUntil>Time.time)
-            {
-                Panel(24,142,280,37,Ink);
-                Text(41,145,250,$"+{lastHeal:0.#} здоровья",18,Mint);
-            }
-            Frame(393,18,494,99,match.Plan.bossLane>=0?Coral:Brass);
-            Text(393,25,494,$"ВОЛНА  {match.wave+1:D2} / {match.plans.Length}      •      {LaneNames()}",21,Paper,true);
-            Text(393,56,494,match.phase==Phase.Waiting?$"До атаки   {Mathf.CeilToInt(match.timer)} с"+(match.wave>0?"      [Пробел] начать":""):$"На поле   {foes.Count}      В пути   {match.pending}",16,Gold,true);
+            VitalityHUD();
+            Frame(436,14,408,80,match.Plan.bossLane>=0?Coral:Brass);
+            Text(436,15,408,$"ВОЛНА  {match.wave+1:D2} / {match.plans.Length}      •      {LaneNames()}",18,Paper,true);
+            Text(436,41,408,match.phase==Phase.Waiting?$"До атаки   {Mathf.CeilToInt(match.timer)} с"+(match.wave>0?"      [Пробел] начать":""):$"На поле   {foes.Count}      В пути   {match.pending}",15,Gold,true);
             for(int i=0;i<match.plans.Length;i++)
             {
-                float x=422+436f*i/(match.plans.Length-1);
+                float x=458+364f*i/(match.plans.Length-1);
                 var color=i==match.wave?Gold:i<match.wave?Mint:match.plans[i].bossLane>=0?Coral:new Color(.32f,.4f,.51f);
-                if(match.plans[i].bossLane>=0 || i==match.wave) Diamond(x,97,9,color);
-                else Panel(x-6,95,12,4,color);
+                if(match.plans[i].bossLane>=0 || i==match.wave) Diamond(x,79,8,color);
+                else Panel(x-5,78,10,3,color);
             }
             if(king!=null)
             {
-                Frame(412,128,456,63,Coral);
-                Text(412,132,456,$"КОРОЛЬ СКОРПИОНОВ     {Mathf.CeilToInt(king.hp.Value)} / {Mathf.RoundToInt(king.max)}",16,Paper,true);
-                Meter(432,167,416,king.hp.Value/king.max,Coral,10);
+                Frame(412,100,456,54,Coral);
+                Text(412,100,456,$"КОРОЛЬ СКОРПИОНОВ     {Mathf.CeilToInt(king.hp.Value)} / {Mathf.RoundToInt(king.max)}",16,Paper,true);
+                Meter(432,136,416,king.hp.Value/king.max,Coral,10);
                 if(king.windup>0 && Distance(king.Pos,hero.position)<rules.stompRadius+2)
                 {
                     Frame(462,530,356,42,Coral);
@@ -89,34 +102,33 @@ namespace Astra
                 Frame(493,125,294,39,Coral);
                 Text(493,128,294,"БОСС   /   "+directions[match.Plan.bossLane].ToUpper(),17,Coral,true);
             }
-            Frame(1014,22,242,104,Brass);
-            Diamond(1038,48,12,Gold);
-            Text(1056,32,188,$"Золото   {match.gold}",18,Gold);
-            Text(1032,67,218,talents.Capped?"Ур. 25   Максимум":$"Ур. {talents.Level}    Души {match.xp}/{talents.Cost}",17,Lilac);
-            Meter(1032,101,206,talents.Capped?1f:(float)match.xp/talents.Cost,Lilac);
-            Frame(1080,144,176,176,Brass);
-            Panel(1168,149,1,166,new Color(1,1,1,.14f));
-            Panel(1085,232,166,1,new Color(1,1,1,.14f));
-            void DotAt(Vector3 pos,Color c,float size)
-            {
-                var v=Quaternion.Euler(0,-yaw,0)*pos;
-                Panel(1168+v.x*1.72f-size/2,232-v.z*1.72f-size/2,size,size,c);
-            }
-            foreach(var p in plots) DotAt(p.position,p.level==0?Color.gray:Gold,5);
-            foreach(var orb in orbs) DotAt(orb.position,HealthColor,7);
-            foreach(int lane in match.Plan.lanes) DotAt(routes[lane]*45,match.Plan.bossLane==lane?Coral:Gold,10);
+            ResourcesHUD();
+            int crowd=0;
+            var anchor=view.WorldToViewportPoint(hero.position+up*1.35f);
+            float heroX=640+(anchor.x-.5f)*Screen.width/scale;
+            float heroY=360+(.5f-anchor.y)*Screen.height/scale;
             foreach(var f in foes)
             {
-                DotAt(f.Pos,f.Boss?Lilac:Coral,f.Boss?12:5);
+                if((f.Pos-hero.position).sqrMagnitude<16) crowd++;
                 if(f.Boss || f.hp.Value>=f.max || Distance(f.Pos,hero.position)>24) continue;
                 var screen=view.WorldToViewportPoint(f.Pos+up*(f.breed==Breed.Elite?3.2f:f.Ranged?2.55f:2.1f));
                 if(screen.z<=0) continue;
                 float px=640+(screen.x-.5f)*Screen.width/scale;
                 float py=360+(.5f-screen.y)*Screen.height/scale;
-                if(py<193 || py>620 || px>1050) continue;
+                if(py<158 || py>620 || px>1050) continue;
+                if(Mathf.Abs(px-heroX)<48 && Mathf.Abs(py-heroY+15)<29) continue;
                 Meter(px-25,py,50,f.hp.Value/f.max,f.slows.Count>0?Mint:Coral,5);
             }
-            DotAt(zero,Mint,10); DotAt(hero.position,Color.white,7);
+            if(crowd>=3 && !Free && hp.Alive && anchor.z>0)
+            {
+                // Screen-space marker remains visible even when the character is completely covered.
+                Panel(heroX-28,heroY-38,56,22,Ink);
+                Text(heroX-28,heroY-39,56,choice==1?"МАГ":"РЫЦАРЬ",11,Mint,true);
+                Diamond(heroX,heroY-6,13,Ink);
+                Diamond(heroX,heroY-6,9,Mint);
+                Diamond(heroX,heroY-6,4,Color.white);
+            }
+
             if(choice==1 && hp.Alive && !Free)
             {
                 var aim=view.WorldToViewportPoint(hero.position+up+hero.forward*10);
@@ -144,13 +156,7 @@ namespace Astra
                     Diamond(px,py+23,9,boss?Coral:Gold);
                 }
             }
-            Frame(185,655,910,44,Brass);
-            Text(185,660,910,$"WASD   движение      ЛКМ   атака      Shift   рывок {(dash>0?dash.ToString("0.0"):"")}      E   башня      Esc   пауза",16,Paper,true);
-            if(!Free && nearby!=null)
-            {
-                Frame(444,576,392,49,Brass);
-                Text(444,581,392,nearby.level==0?"[ E ]    Построить башню":"[ E ]    Улучшить башню",20,Gold,true);
-            }
+            Controls();
         }
     }
 }

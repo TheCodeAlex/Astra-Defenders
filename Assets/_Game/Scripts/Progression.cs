@@ -79,8 +79,10 @@ namespace Astra
         public void Collect(Match m,int gold,int souls)
         {
             if(m.Finished) return;
-            m.gold+=Award(gold,growth.goldPercent*ranks[(int)Talent.Gold],ref goldCarry);
-            if(!Capped) m.xp+=Award(souls,growth.soulPercent*ranks[(int)Talent.Souls],ref soulCarry);
+            int coins=Award(gold,growth.goldPercent*ranks[(int)Talent.Gold],ref goldCarry);
+            int essence=Award(souls,growth.soulPercent*ranks[(int)Talent.Souls],ref soulCarry);
+            m.gold+=coins; m.earned+=coins; m.souls+=essence;
+            if(!Capped) m.xp+=essence;
         }
 
         public void Check(Match m)

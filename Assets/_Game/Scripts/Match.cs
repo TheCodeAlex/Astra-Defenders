@@ -34,6 +34,9 @@ namespace Astra
         public readonly WavePlan[] plans;
         public WavePlan Plan=>plans[wave];
         public int gold, xp, wave, pending, kills;
+        public int earned, souls, built, upgraded;
+        public float seconds, dealt;
+        public int CoreStage=>core.Value<=rules.coreHP*.25f?3:core.Value<=rules.coreHP*.5f?2:core.Value<=rules.coreHP*.75f?1:0;
         public float timer;
         public Phase phase;
         public bool Finished => phase==Phase.Victory || phase==Phase.Defeat;
@@ -63,6 +66,7 @@ namespace Astra
             var tiers=rules.Tower(kind);
             if(plot.level>=tiers.Length || gold<tiers[plot.level].cost) return false;
             gold-=tiers[plot.level].cost;
+            if(plot.level==0) built++; else upgraded++;
             plot.kind=kind;
             plot.level++;
             if(wave==0) StartWave();
@@ -74,7 +78,9 @@ namespace Astra
             if(Finished) return;
             if(!core.Alive) {phase=Phase.Defeat; pending=0; return;}
             if(phase!=Phase.Fighting || pending!=0 || living!=0) return;
-            gold+=rules.bonus+rules.extra*(wave+1);
+            int stipend=rules.bonus+rules.extra*(wave+1)+(wave==0?rules.firstClear:0);
+            earned+=stipend;
+            gold+=stipend;
             if(wave+1==plans.Length) phase=Phase.Victory;
             else {wave++; phase=Phase.Waiting; timer=rules.interval;}
         }

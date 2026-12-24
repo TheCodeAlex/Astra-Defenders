@@ -1,0 +1,56 @@
+using UnityEngine;
+
+namespace Astra
+{
+    [System.Serializable]
+    public sealed class BestRun
+    {
+        public int waves, kills, core;
+        public bool won;
+        public bool BetterThan(BestRun old)
+        {
+            if(old==null) return true;
+            if(won!=old.won) return won;
+            if(waves!=old.waves) return waves>old.waves;
+            if(kills!=old.kills) return kills>old.kills;
+            return core>old.core;
+        }
+
+        public static BestRun Read(string key)
+        {
+            if(!PlayerPrefs.HasKey(key)) return null;
+            try {return JsonUtility.FromJson<BestRun>(PlayerPrefs.GetString(key));}
+            catch(System.ArgumentException){return null;}
+        }
+
+        public void Write(string key)
+        {
+            PlayerPrefs.SetString(key,JsonUtility.ToJson(this));
+            PlayerPrefs.Save();
+        }
+    }
+
+    public partial class Session
+    {
+        readonly string[] recordKeys={"Astra.Best.Knight.v1","Astra.Best.Mage.v1"};
+        readonly BestRun[] records=new BestRun[2];
+        bool newBest;
+
+        void FinishRun()
+        {
+            var run=new BestRun{won=match.phase==Phase.Victory, waves=match.phase==Phase.Victory?match.plans.Length:match.wave,
+                kills=match.kills, core=Mathf.CeilToInt(match.core.Value)};
+            newBest=run.BetterThan(records[choice]);
+            if(!newBest) return;
+            records[choice]=run;
+            if(!isolated) run.Write(recordKeys[choice]);
+        }
+
+        string BestLabel(int i)
+        {
+            var run=records[i];
+            if(run==null) return "";
+            return run.won?$"Победа   •   Ядро {run.core} HP":$"Отбито волн — {run.waves}   •   Врагов — {run.kills}";
+        }
+    }
+}

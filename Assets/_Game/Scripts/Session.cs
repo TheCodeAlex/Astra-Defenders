@@ -38,6 +38,8 @@ namespace Astra
         {
             match=new Match(rules);
             talents=new Progression(rules.growth);
+            InitOptions();
+            gameObject.AddComponent<Grove>().Create(this);
             if(menu)
             {
                 view.fieldOfView=49;
@@ -58,6 +60,7 @@ namespace Astra
                 animator=hero.GetComponentInChildren<Animator>();
                 Follow();
             }
+            SetupRunes();
             CursorState();
         }
 
@@ -67,11 +70,20 @@ namespace Astra
             Cursor.visible=Free;
         }
 
-        void OnDisable(){if(paused || talents?.Choosing==true) Time.timeScale=1; Cursor.lockState=CursorLockMode.None; Cursor.visible=true;}
+        void OnDisable()
+        {
+            wheel?.Dispose();
+            wheel=null;
+            SaveDistance();
+            RevertDisplay();
+            if(paused || talents?.Choosing==true) Time.timeScale=1;
+            Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
+        }
         void OnApplicationFocus(bool focus){if(focus && match!=null) CursorState();}
-        void Close(){selected=null; CursorState();}
+        void Close(){selected=null; PreviewRange(); CursorState();}
         void Update()
         {
+            if(HandleOptions()) return;
             if(menu || match.Finished) return;
             var key=Keyboard.current;
             if(talents.Choosing)
@@ -93,9 +105,11 @@ namespace Astra
             }
             if(paused) return;
             float dt=Time.deltaTime;
+            match.seconds+=dt;
             hp.Heal(dt*talents.Bonus(Talent.Regeneration),MaxHp);
             TickEffects(dt);
             AnimateSpires();
+            AnimateCore();
             coreGem.Rotate(0,40*dt,0);
             flash-=dt;
             swing-=dt;
@@ -121,6 +135,7 @@ namespace Astra
                 if(nearby!=null && key.eKey.wasPressedThisFrame){selected=nearby; CursorState();}
                 if(match.wave>0 && key.spaceKey.wasPressedThisFrame) match.StartWave();
             }
+            PreviewRange();
             MoveBolts(dt);
             TickModifiers(dt);
             AdvanceAttack(dt);
@@ -135,7 +150,7 @@ namespace Astra
                 UpdateLoot(clear,dt);
                 if(clear) ClearShots();
                 match.Resolve(foes.Count);
-                if(match.Finished) {StopCombat(); Close();}
+                if(match.Finished) {FinishRun(); StopCombat(); Close();}
                 else CheckLevel();
             }
             Follow();
@@ -147,8 +162,8 @@ namespace Astra
             if(mouse!=null)
             {
                 var delta=mouse.delta.ReadValue();
-                yaw+=delta.x*.13f;
-                pitch=Mathf.Clamp(pitch-delta.y*.11f,5,70);
+                yaw+=delta.x*.13f*prefs.sensitivity;
+                pitch=Mathf.Clamp(pitch-delta.y*.11f*prefs.sensitivity,5,70);
             }
             hero.rotation=Quaternion.Euler(0,yaw,0);
             var input=new Vector3((k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),0,
@@ -159,6 +174,7 @@ namespace Astra
             if(k.shiftKey.wasPressedThisFrame && dash<=0)
             {
                 dash=rules.dashDelay;
+                sound.Play(Cue.Dash);
                 length=rules.dash;
                 if(dir==zero) dir=hero.forward;
                 Beam(hero.position+up,hero.position+up+dir*length,1);
@@ -192,6 +208,7 @@ namespace Astra
 
         void Slash(float power)
         {
+            sound.Play(Cue.Slash);
             var p=hero.position;
             var arc=new Vector3[13];
             float range=talents.Range(rules.reach);
@@ -205,13 +222,37 @@ namespace Astra
             }
         }
 
+        float cameraLift;
         void Follow()
         {
+            if(selected!=null)
+            {
+                // Leave the left side free for the purchase panel.
+                var angle=Quaternion.Euler(63,yaw,0);
+                view.transform.SetPositionAndRotation(selected.position-angle*right*6+angle*back*37,angle);
+                return;
+            }
             var target=hero.position+up*1.8f+Quaternion.Euler(0,yaw,0)*right*.95f;
-            var rot=Quaternion.Euler(pitch,yaw,0);
+            // Lift only when a large model lies behind the hero in the camera corridor.
+            float required=0;
+            void Avoid(Vector3 center,float radius,float height)
+            {
+                var p=Quaternion.Euler(0,-yaw,0)*(center-target);
+                if(p.z>-.3f || p.z< -9 || Mathf.Abs(p.x)>radius) return;
+                float angle=Mathf.Atan2(height-1.8f,Mathf.Max(.35f,-p.z-radius*.55f))*Mathf.Rad2Deg;
+                required=Mathf.Max(required,Mathf.Min(65,angle+6)-pitch);
+            }
+            if(king!=null) Avoid(king.Pos,2.1f,4.9f);
+            foreach(var foe in foes)
+                if(foe.breed==Breed.Elite && foe.hp.Alive) Avoid(foe.Pos,1.3f,3.35f);
+            foreach(var p in spires.Keys) Avoid(p.position,1.2f,4.25f);
+            cameraLift=Mathf.MoveTowards(cameraLift,required,Time.deltaTime*(required>cameraLift?220:105));
+            var rot=Quaternion.Euler(Mathf.Min(70,pitch+cameraLift),yaw,0);
             var dir=rot*back;
-            float distance=Physics.SphereCast(target,.22f,dir,out var hit,8.5f,1<<0)?
-                Mathf.Max(.4f,hit.distance-.12f):8.5f;
+            cameraRange=Mathf.Lerp(cameraRange,prefs.zoom,1-Mathf.Exp(-14*Time.unscaledDeltaTime));
+            if(Mathf.Abs(cameraRange-prefs.zoom)<.01f) cameraRange=prefs.zoom;
+            float distance=Physics.SphereCast(target,.22f,dir,out var hit,cameraRange,1<<0)?
+                Mathf.Max(.4f,hit.distance-.12f):cameraRange;
             view.transform.SetPositionAndRotation(target+dir*distance,rot);
         }
 
@@ -231,6 +272,7 @@ namespace Astra
                 }
                 if(aim==null){p.cooldown=.18f;continue;}
                 p.cooldown=tier.cooldown;
+                sound.Play(p.kind==0?Cue.Fire:p.kind==1?Cue.Ice:Cue.Bolt,Distance(hero.position,p.position));
                 float damage=tier.damage*(1+talents.Bonus(Talent.Engineer));
                 if(p.kind!=0) Beam(p.position+up*3,aim.Pos+up,p.kind);
                 if(p.kind==0)

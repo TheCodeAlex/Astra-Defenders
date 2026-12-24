@@ -48,12 +48,12 @@ namespace Astra.Tests
             Assert.AreEqual(127,m.gold);
             Assert.AreEqual(11,m.xp);
             m.StartWave(); m.pending=0; m.Resolve(0);
-            Assert.AreEqual(152,m.gold);
+            Assert.AreEqual(187,m.gold);
             p.Collect(m,5,2);
-            Assert.AreEqual(158,m.gold);
+            Assert.AreEqual(193,m.gold);
             var fresh=new Progression();
             fresh.Collect(m,5,2);
-            Assert.AreEqual(163,m.gold);
+            Assert.AreEqual(198,m.gold);
             Assert.AreEqual(15,m.xp);
         }
 

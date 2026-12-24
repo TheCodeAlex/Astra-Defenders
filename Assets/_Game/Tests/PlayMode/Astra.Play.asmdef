@@ -1,1 +1,1 @@
-{"name":"Astra.Play","references":["Astra"],"optionalUnityReferences":["TestAssemblies"]}
+{"name":"Astra.Play","references":["Astra","Unity.InputSystem","Unity.InputSystem.TestFramework"],"optionalUnityReferences":["TestAssemblies"]}

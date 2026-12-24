@@ -1,0 +1,245 @@
+using UnityEngine;
+using static UnityEngine.Vector3;
+
+namespace Astra
+{
+    public partial class Session
+    {
+        static readonly Color Muted=new(.73f,.81f,.86f), Amber=new(1,.68f,.27f);
+        readonly Color[] school={new(1,.46f,.23f),new(.39f,.89f,1),new(.82f,.62f,1)};
+        Texture2D compass;
+        LineRenderer rangeCircle;
+        int preview;
+        Color CoreColor=>match.CoreStage switch{0=>Mint,1=>Gold,2=>Amber,_=>Coral};
+
+        void Compass()
+        {
+            if(!compass)
+            {
+                const int size=384;
+                compass=new Texture2D(size,size,TextureFormat.RGBA32,false);
+                var pixels=new Color32[size*size];
+                for(int y=0;y<size;y++)
+                for(int x=0;x<size;x++)
+                {
+                    float a=(x+.5f-size/2)*.5f,b=(y+.5f-size/2)*.5f;
+                    float r=Mathf.Sqrt(a*a+b*b);
+                    if(r>95) continue;
+                    Color c=new(.035f,.09f,.14f,.90f);
+                    if(r>78) c=Ink;
+                    if(Mathf.Abs(r-94)<.75f || Mathf.Abs(r-78)<.45f) c=Brass;
+                    if(Mathf.Abs(r-37)<.42f||Mathf.Abs(r-58)<.45f) c=new(.18f,.31f,.36f,.85f);
+                    if(r>71 && r<77 && Mathf.Cos(Mathf.Atan2(a,b)*48)>.944f) c=Brass;
+                    pixels[x+y*size]=c;
+                }
+                compass.SetPixels32(pixels);compass.Apply(false,true);
+            }
+            const float cx=1156,cy=215;
+            GUI.DrawTexture(new Rect(cx-96,cy-96,192,192),compass);
+            Vector2 Point(Vector3 pos)
+            {
+                var v=Quaternion.Euler(0,-yaw,0)*pos;
+                return new Vector2(cx,cy)+Vector2.ClampMagnitude(new Vector2(v.x,-v.z)*1.51f,72);
+            }
+            void Mark(Vector3 pos,Color c,float size)
+            {
+                var v=Point(pos);
+                Panel(v.x-size/2,v.y-size/2,size,size,c);
+            }
+            var matrix=GUI.matrix;
+            RotateUI(cx,cy,-yaw);
+            var laneColor=new Color(.27f,.4f,.43f,.55f);
+            Panel(cx-4,cy-70,8,140,laneColor);
+            Panel(cx-70,cy-4,140,8,laneColor);
+            GUI.matrix=matrix;
+            for(int i=0;i<4;i++)
+            {
+                var pos=Point(routes[i]*45);
+                var labelPos=(pos-new Vector2(cx,cy))*1.26f;
+                bool active=(match.Plan.mask & (1<<i))!=0;
+                Color c=i==match.Plan.bossLane?Coral:active?Gold:Muted;
+                Text(cx+labelPos.x-10,cy+labelPos.y-12,20,directions[i].Substring(0,1),12,c,true);
+                if(active) Diamond(pos.x,pos.y,9,c);
+            }
+            foreach(var p in plots) Mark(p.position,p.level==0?Muted:school[p.kind],p.level==0?3:6);
+            foreach(var orb in orbs) Mark(orb.position,HealthColor,5);
+            foreach(var f in foes) Mark(f.Pos,f.Boss?Lilac:Coral,f.Boss?11:5);
+            Diamond(cx,cy,9,CoreColor);
+            var me=Point(hero.position);
+            Diamond(me.x,me.y,10,Ink);Diamond(me.x,me.y,7,Color.white);
+            for(int i=0;i<4;i++) Panel(me.x-i,me.y-11+i,1+2*i,1,Color.white);
+        }
+
+        void VitalityHUD()
+        {
+            Frame(22,18,264,88,Brass);
+            Diamond(45,42,16,CoreColor);Diamond(45,42,9,Ocean);Diamond(45,42,4,CoreColor);
+            Text(66,22,82,"ЯДРО",13,CoreColor);
+            Text(154,21,126,$"{Mathf.CeilToInt(match.core.Value)} / {rules.coreHP}",15,Paper,true);
+            Meter(66,50,201,match.core.Value/rules.coreHP,CoreColor,6);
+            for(int i=1;i<4;i++) Panel(65+i*50.25f,50,2,6,Ink);
+            Panel(37,76,16,5,Coral);Panel(43,70,5,17,Coral);
+            Text(66,61,108,hp.Alive?(choice==0?"РЫЦАРЬ":"МАГ"):"ВОЗРОЖДЕНИЕ",13,flash>0?Coral:Muted);
+            Text(154,60,126,hp.Alive?$"{Mathf.CeilToInt(hp.Value)} / {MaxHp}":$"{revive:0.0} с",15,Paper,true);
+            Meter(66,88,201,hp.Value/MaxHp,Coral);
+            if(healUntil>Time.time || coreAlarm>Time.time)
+            {
+                bool alarm=coreAlarm>Time.time;
+                Panel(22,112,264,32,Ink);
+                Text(22,114,264,alarm?$"Ядро под ударом  •  {match.core.Value/rules.coreHP:P0}":$"+{lastHeal:0.#} здоровья",15,alarm?Coral:Mint,true);
+            }
+        }
+
+        void ResourcesHUD()
+        {
+            Frame(1022,18,236,88,Brass);
+            Diamond(1046,41,14,Gold); Diamond(1046,41,7,Brass);
+            Text(1064,25,90,"ЗОЛОТО",13,Gold);
+            Text(1156,22,92,match.gold.ToString(),18,Paper,true);
+            Diamond(1046,70,12,Lilac); Diamond(1046,70,6,Ink);
+            Text(1064,54,94,$"УР. {talents.Level}   Души",14,Lilac);
+            Text(1151,54,100,talents.Capped?"Макс.":$"{match.xp} / {talents.Cost}",14,Paper,true);
+            Meter(1040,88,200,talents.Capped?1f:(float)match.xp/talents.Cost,Lilac);
+            Compass();
+        }
+
+        void Controls()
+        {
+            if(Free) return;
+            void Key(float x,float w,string key,string title,bool ready=true)
+            {
+                float keyWidth=key.Length>3?54:key.Length==1?28:41;
+                Panel(x,660,w,37,Ink);
+                Panel(x+5,665,keyWidth,27,ready?Ocean:Ink);
+                Text(x+5,665,keyWidth,key,14,ready?Gold:Muted,true);
+                Text(x+12+keyWidth,664,w-16-keyWidth,title,15,ready?Paper:Muted,true);
+            }
+            Key(282,150,"WASD","Движение");
+            Key(437,124,"ЛКМ","Атака");
+            Key(566,152,"Shift",dash>0?$"{dash:0.0} с":"Рывок",dash<=0);
+            if(dash>0) Meter(566,694,152,1-dash/rules.dashDelay,Mint,3);
+            Key(723,135,"E","Башня",nearby!=null);
+            Key(863,135,"Esc","Пауза");
+            if(saveZoomAt>0)
+            {
+                Panel(1030,660,212,37,Ink);
+                Text(1030,664,212,$"Камера   {prefs.zoom:0.#} м",15,Paper,true);
+                Meter(1030,694,212,Mathf.InverseLerp(Preferences.Near,Preferences.Far,prefs.zoom),Mint,3);
+            }
+            if(nearby==null) return;
+            Frame(483,588,314,44,Gold);
+            Text(483,592,314,nearby.level==0?"[ E ]    Построить башню":nearby.level==5?"Башня максимального уровня":"[ E ]    Улучшить башню",17,Gold,true);
+        }
+
+        void PreviewRange()
+        {
+            if(selected==null || paused || talents.Choosing || match.Finished)
+            {
+                if(rangeCircle) rangeCircle.gameObject.SetActive(false);
+                return;
+            }
+            var kind=selected.level>0?selected.kind:preview;
+            var tiers=rules.Tower(kind);
+            float reach=tiers[Mathf.Min(selected.level,tiers.Length-1)].range;
+            if(!rangeCircle) rangeCircle=Ring(zero,1,elements[kind],.19f);
+            rangeCircle.gameObject.SetActive(true);
+            rangeCircle.transform.position=selected.position+up*.36f;
+            rangeCircle.transform.localScale=one*reach;
+            rangeCircle.sharedMaterial=RuneMaterial(kind,0);
+        }
+
+        void Construction()
+        {
+            var plot=selected;
+            int level=plot.level;
+            if(level>0){UpgradePanel(plot);return;}
+            const int rows=3;
+            const float top=164;
+            Frame(25,top,350,144+rows*88,Brass);
+            Text(25,top+9,350,"Выберите стихию",21,Paper,true);
+            Text(25,top+43,350,"Площадка "+(plots.IndexOf(plot)+1)+"   /   "+match.gold+" золота",15,Gold,true);
+            for(int i=0;i<rows;i++)
+            {
+                int k=i;
+                var t=rules.Tower(k)[0];
+                float y=top+80+i*88;
+                var rect=new Rect(40,y,320,78);
+                if(rect.Contains(Event.current.mousePosition)) preview=k;
+                bool can=match.gold>=t.cost;
+                bool active=preview==k;
+                Color c=school[k];
+                Panel(40,y,320,78,active?Ocean:new Color(.055f,.102f,.16f));
+                Panel(40,y,3,78,c);
+                Diamond(63,y+23,11,c);
+                Text(82,y+6,115,names[k],18,c);
+                Text(195,y+7,164,can?t.cost+" зол.":"Не хватает "+(t.cost-match.gold),15,can?Gold:Coral,true);
+                Text(55,y+39,300,$"{t.damage} урона     •     {t.range} м     •     {t.cooldown:0.##} с",15,Paper);
+                if(can && GUI.Button(rect,GUIContent.none,GUIStyle.none) && Build(plot,k,level)) { Close(); return; }
+            }
+            if(Button(40,top+85+rows*88,320,"Закрыть   [Esc]")) Close();
+        }
+
+        void UpgradePanel(Plot plot)
+        {
+            int kind=plot.kind, n=plot.level;
+            var tiers=rules.Tower(kind);
+            bool last=n>=tiers.Length;
+            Tier current=tiers[n-1], next=last?current:tiers[n];
+            Color c=school[kind];
+            Frame(24,156,361,413,c);
+            Text(24,168,361,names[kind]+"   •   Уровень "+n,21,c,true);
+            for(int i=0;i<tiers.Length;i++)
+                Diamond(156+24*i,221,11,i<n?c:Ocean);
+            Text(39,246,155,"Параметры",14,Muted,true);
+            Text(188,246,78,"Сейчас",14,Paper,true);
+            Text(275,246,92,last?"Макс.":"Ур. "+(n+1),14,c,true);
+            void Pair(int i,string title,float a,float b,string units="")
+            {
+                float y=279+i*36;
+                if(i%2==0) Panel(39,y,330,34,Ocean);
+                Text(51,y+2,144,title,15,Paper);
+                Text(188,y+2,78,$"{a:0.##}{units}",15,Muted,true);
+                Text(275,y+2,92,last?"—":$"{b:0.##}{units}",15,c,true);
+            }
+            float bonus=1+talents.Bonus(Talent.Engineer);
+            Pair(0,"Урон",current.damage*bonus,next.damage*bonus);
+            Pair(1,"Дальность",current.range,next.range," м");
+            Pair(2,"Перезарядка",current.cooldown,next.cooldown," с");
+            if(kind==0) Pair(3,"Радиус взрыва",current.effect,next.effect," м");
+            if(kind==1) Pair(3,"Замедление",current.effect*100,next.effect*100,"%");
+            if(kind==2) Pair(3,"Целей в цепи",current.effect,next.effect);
+            if(last) Text(24,450,361,"Максимальный уровень",17,Mint,true);
+            else if(match.gold<next.cost)
+                Text(24,450,361,$"Цена {next.cost}   •   Не хватает {next.cost-match.gold} зол.",16,Coral,true);
+            else if(Button(40,438,329,$"Улучшить   •   {next.cost} зол.") && Build(plot,kind,n)){Close();return;}
+            if(Button(40,501,329,"Закрыть   [Esc]")) Close();
+        }
+
+        void Results()
+        {
+            Panel(-1500,-1200,4300,3100,new Color(.01f,.015f,.05f,.64f));
+            bool won=match.phase==Phase.Victory;
+            Frame(360,124,560,482,won?Mint:Coral);
+            Text(360,144,560,won?"Бастион защищён":"Ядро разрушено",32,won?Mint:Coral,true);
+            int seconds=(int)match.seconds;
+            Text(360,197,560,$"Волна  {match.wave+1} / {match.plans.Length}     •     Время  {seconds/60:D2}:{seconds%60:D2}",18,Gold,true);
+            void Stat(int row,string name,string value)
+            {
+                float y=250+row*34;
+                if(row%2==0) Panel(394,y,492,34,Ocean);
+                Text(411,y+2,306,name,16,Muted);
+                Text(714,y+2,166,value,17,Paper,true);
+            }
+            Stat(0,"Уничтожено врагов",match.kills.ToString());
+            Stat(1,"Суммарный урон",$"{match.dealt:0}");
+            Stat(2,"Уровень героя",talents.Level.ToString());
+            Stat(3,"Собрано душ",match.souls.ToString());
+            Stat(4,"Заработано золота",match.earned.ToString());
+            Stat(5,"Построено башен / улучшений",$"{match.built} / {match.upgraded}");
+            Stat(6,"Здоровье Ядра",$"{Mathf.CeilToInt(match.core.Value)} / {rules.coreHP}");
+            Text(360,489,560,(newBest?"Новый рекорд   •   ":"Рекорд   •   ")+BestLabel(choice),14,Gold,true);
+            if(Button(394,524,238,"Ещё раз")) Load("Arena_01");
+            if(Button(648,524,238,"Выбор героя")) Load("MainMenu");
+        }
+    }
+}

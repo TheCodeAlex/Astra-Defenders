@@ -55,6 +55,7 @@ namespace Astra
             {
                 if(!clear && !Attracted(loot[i].item,radius,dt)) continue;
                 talents.Collect(match,loot[i].gold,loot[i].souls);
+                sound.Play(Cue.Gold);
                 Destroy(loot[i].item.gameObject);
                 loot.RemoveAt(i);
             }
@@ -67,6 +68,7 @@ namespace Astra
                     if(hp.Value>=MaxHp || !Attracted(orb,radius,dt)) continue;
                     float before=hp.Value;
                     hp.Heal(talents.OrbHeal,MaxHp);
+                    sound.Play(Cue.Heal);
                     lastHeal=hp.Value-before;
                     healUntil=Time.time+1.4f;
                 }

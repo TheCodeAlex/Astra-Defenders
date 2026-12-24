@@ -5,10 +5,39 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 
 namespace Astra.Tests
 {
+    public class CameraControls : InputTestFixture
+    {
+        [UnityTest] public IEnumerator WheelInputAndPause()
+        {
+            var mouse=InputSystem.AddDevice<Mouse>();
+            yield return SceneManager.LoadSceneAsync("Arena_01");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Session>();
+            FieldInfo Field(string key)=>typeof(Session).GetField(key,BindingFlags.Instance|BindingFlags.NonPublic);
+            Field("isolated").SetValue(game,true);
+            var prefs=(Preferences)Field("prefs").GetValue(game);
+            prefs.zoom=Preferences.Near;
+            // Set queues a delta in PlayMode. The next player loop dispatches it.
+            Set(mouse.scroll,new Vector2(0,-120));
+            yield return null;
+            Assert.AreEqual(9.5f,prefs.zoom,.001f);
+            Field("paused").SetValue(game,true);
+            Set(mouse.scroll,new Vector2(0,120));
+            yield return null;
+            Assert.AreEqual(9.5f,prefs.zoom,.001f);
+            Field("paused").SetValue(game,false);
+            Set(mouse.scroll,new Vector2(0,120));
+            yield return null;
+            Assert.AreEqual(Preferences.Near,prefs.zoom,.001f);
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+        }
+    }
+
     public class CampaignChecks
     {
         Session game;
@@ -31,8 +60,55 @@ namespace Astra.Tests
 
         [TearDown] public void ResetClock()
         {
+            Time.captureDeltaTime=0;
             Time.timeScale=1;
             typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,0);
+        }
+
+        [UnityTest] public IEnumerator AudioMixAndClips()
+        {
+            var audio=Read<Soundscape>("sound");
+            Assert.IsTrue(audio.Ready);
+            Assert.AreEqual(19,game.GetComponents<AudioSource>().Length);
+            foreach(var source in game.GetComponents<AudioSource>())
+                Assert.Greater(source.clip.length,.05f);
+            var settings=Read<Preferences>("prefs").Copy();
+            settings.master=.5f;settings.effects=.7f;settings.ui=0;
+            audio.SetMix(settings);
+            Assert.IsTrue(audio.Play(Cue.Fire));
+            Assert.IsFalse(audio.Play(Cue.Fire));
+            Assert.IsFalse(audio.Play(Cue.Tap));
+            Assert.Greater(audio.Voice(Cue.Fire).volume,0);
+            settings.master=0;audio.SetMix(settings);
+            Assert.AreEqual(0,audio.Voice(Cue.Fire).volume);
+            audio.Tick(Phase.Fighting,false,2);
+            Assert.AreEqual(1,audio.Blend);
+            audio.Tick(Phase.Waiting,false,2);
+            Assert.AreEqual(0,audio.Blend);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator ZoomAndOptions()
+        {
+            typeof(Session).GetField("isolated",Private).SetValue(game,true);
+            var prefs=Read<Preferences>("prefs");
+            prefs.zoom=Preferences.Near;
+            Call("Zoom",120f);
+            Assert.AreEqual(8.5f,prefs.zoom);
+            Call("Zoom",-1440f);
+            Assert.AreEqual(20,prefs.zoom);
+            Call("OpenOptions");
+            Read<Preferences>("draft").zoom=12;
+            Call("Zoom",120f);
+            Assert.AreEqual(20,prefs.zoom);
+            Call("CancelOptions");
+            Assert.AreEqual(20,Read<Preferences>("prefs").zoom);
+            Call("OpenOptions");
+            Read<Preferences>("draft").zoom=14;
+            Call("SaveOptions");
+            Assert.AreEqual(14,Read<Preferences>("prefs").zoom);
+            yield return new WaitForSecondsRealtime(.8f);
+            Assert.AreEqual(14,Read<float>("cameraRange"),.1f);
         }
 
         [UnityTest] public IEnumerator HeroAttackTiming()
@@ -210,6 +286,42 @@ namespace Astra.Tests
             Assert.AreEqual(0,m.pending);
         }
 
+        [UnityTest, Timeout(180000)] public IEnumerator OpeningComparison()
+        {
+            // Same paths, same simulation step and no hero damage for each element.
+            for(int kind=0;kind<3;kind++)
+            {
+                if(kind!=0) yield return Start();
+                Time.captureDeltaTime=.1f;
+                Read<Transform>("hero").position=new Vector3(27,0,27);
+                System.Array.Copy(WavePlan.Create(game.rules.waves,41),m.plans,m.plans.Length);
+                var plots=Read<List<Plot>>("plots");
+                var talents=Read<Progression>("talents");
+                int last=-1,frames=0;
+                while(!m.Finished && m.wave<2)
+                {
+                    if(talents.Choosing) Call("Pick",0);
+                    if(m.phase==Phase.Waiting)
+                    {
+                        int lane=m.Plan.lanes[0];
+                        var p=plots[lane*3];
+                        if(m.gold>=game.rules.Tower(kind)[p.level].cost)
+                            Assert.IsTrue((bool)Call("Build",p,kind,p.level));
+                        m.StartWave();
+                        last=lane;
+                    }
+                    Assert.Less(++frames,1600);
+                    yield return null;
+                    if(m.phase!=Phase.Fighting)
+                        Debug.Log($"OPEN element={kind} lane={last} cleared={m.wave} hp={m.core.Value:F0} gold={m.gold} kills={m.kills} time={frames*.1f:F1}");
+                }
+                Assert.AreEqual(2,m.wave);
+                Assert.AreEqual(20,m.kills);
+                Assert.Greater(m.core.Value,800);
+                Assert.AreEqual(2,m.built);
+            }
+        }
+
         [UnityTest, Timeout(180000)] public IEnumerator StartingBudgetSimulation()=>Budget(false);
         [UnityTest, Timeout(180000)] public IEnumerator AutomaticMageSimulation()=>Budget(true);
 
@@ -281,7 +393,7 @@ namespace Astra.Tests
                 Assert.Less(Time.time-began,1500,"Timed out on wave "+(m.wave+1));
                 yield return null;
             }
-            Debug.Log($"BUDGET mage={mage} result={m.phase} wave={m.wave+1} core={m.core.Value} kills={m.kills} orders={builds} gold={m.gold}");
+            Debug.Log($"BUDGET mage={mage} result={m.phase} wave={m.wave+1} core={m.core.Value} kills={m.kills} orders={builds} gold={m.gold} earned={m.earned} souls={m.souls} dealt={m.dealt:F0} level={talents.Level} time={m.seconds:F1}");
             Assert.Greater(builds,0);
             if(mage) Assert.Greater(m.kills,8);
             Assert.AreEqual(m.core.Alive?Phase.Victory:Phase.Defeat,m.phase);

@@ -124,7 +124,9 @@ namespace Astra
         void Hurt(Foe f,float damage)
         {
             if(!f.hp.Alive || match.Finished) return;
-            if(!f.hp.Hit(damage*(1-f.stats.armor))) return;
+            float applied=damage*(1-f.stats.armor);
+            match.dealt+=Mathf.Min(f.hp.Value,applied);
+            if(!f.hp.Hit(applied)) return;
             match.kills++;
             if(f.warning) Destroy(f.warning.gameObject);
             if(king==f) king=null;
@@ -147,6 +149,7 @@ namespace Astra
         {
             if(!hp.Alive || immune>0 || !match.core.Alive) return;
             flash=.22f;
+            sound.Play(Cue.Hurt);
             if(!hp.Hit(damage*(1-talents.Bonus(Talent.StoneSkin)))) return;
             revive=rules.respawn;
             hero.gameObject.SetActive(false);
@@ -161,10 +164,15 @@ namespace Astra
                 f.windup=rules.warningTime;
                 f.Play("Slam",rules.warningTime);
                 f.warning=Ring(f.Pos,rules.stompRadius,danger,.14f);
+                var countdown=Ring(f.Pos,rules.stompRadius,danger,.065f);
+                countdown.transform.SetParent(f.warning.transform,true);
+                Symbol(f.warning.transform,f.Pos+up*.24f,rules.stompRadius,3,2);
+                sound.Play(Cue.Horn,Distance(hero.position,f.Pos));
             }
             if(f.windup<=0) return false;
             f.windup-=dt;
             f.warning.widthMultiplier=.13f+.1f*(1+Mathf.Sin(f.windup*24));
+            f.warning.transform.GetChild(0).localScale=one*Mathf.Clamp01(1-f.windup/rules.warningTime);
             if(f.windup>0) return true;
             Destroy(f.warning.gameObject);
             f.slam=rules.stompInterval;

@@ -1,5 +1,7 @@
 using System.Collections;
 using System.IO;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine;
 using static UnityEngine.Vector3;
 
@@ -11,7 +13,11 @@ namespace Astra
         static int step;
         void Awake()
         {
-            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraSmoke")>=0)
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraMix")>=0)
+                StartCoroutine(MixCheck());
+            else if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraLoad")>=0)
+                StartCoroutine(LoadProbe());
+            else if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraSmoke")>=0)
                 StartCoroutine(Probe());
         }
 
@@ -24,6 +30,51 @@ namespace Astra
             Destroy(tex);
         }
 
+        // Opt-in stress run in the actual player. Refill dead enemies outside normal spawn logic.
+        IEnumerator LoadProbe()
+        {
+            yield return null;
+            if(menu){choice=1;Load("Arena_01");yield break;}
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=-1;
+            match.wave=18; match.gold=8880;
+            for(int i=0;i<plots.Count;i++)
+                for(int rank=0;rank<5;rank++)
+                    if(!Build(plots[i],i%3,rank)){Application.Quit(16);yield break;}
+            talents.ranks[(int)Talent.Meteor]=4;
+            talents.ranks[(int)Talent.Orbit]=4;
+            talents.ranks[(int)Talent.Volley]=4;
+            talents.ranks[(int)Talent.Spark]=4;
+            match.StartWave(); match.timer=60;
+            hero.position=forward*6; yaw=180; pitch=34;
+            immune=60;
+            int serial=0;
+            var times=new System.Collections.Generic.List<float>(600);
+            float start=Time.realtimeSinceStartup;
+            while(Time.realtimeSinceStartup-start<6)
+            {
+                if(talents.Choosing) Pick(0);
+                if(match.Finished){Application.Quit(17);yield break;}
+                while(foes.Count<80)
+                {
+                    int lane=serial%4;
+                    var foe=CreateEnemy((Breed)(serial%5),lane,serial%3-1);
+                    foe.body.position=routes[lane]*(12+(serial/4)%20)+Cross(routes[lane],up)*foe.offset*1.6f;
+                    serial++;
+                }
+                BeginAttack();
+                if(Time.realtimeSinceStartup-start>1) times.Add(Time.unscaledDeltaTime);
+                yield return null;
+            }
+            if(times.Count==0){Application.Quit(18);yield break;}
+            times.Sort();
+            float total=0;
+            foreach(float dt in times) total+=dt;
+            Debug.Log($"ASTRA_LOAD {Screen.width}x{Screen.height} gpu={SystemInfo.graphicsDeviceName} towers={spires.Count} target=80 kills={match.kills} frames={times.Count} fps={times.Count/total:F1} p95ms={1000*times[(int)(.95f*times.Count)]:F1}");
+            yield return Capture("Stress",.04f);
+            Application.Quit(0);
+        }
+
         IEnumerator Probe()
         {
             yield return null;
@@ -31,6 +82,51 @@ namespace Astra
             {
                 yield return new WaitForSecondsRealtime(3);
                 yield return Capture("Selection");
+                OpenOptions();
+                yield return Capture("Settings",.4f);
+                var samples=new float[2048];
+                float signal=0;
+                for(int i=0;i<12;i++)
+                {
+                    AudioListener.GetOutputData(samples,0);
+                    foreach(float sample in samples) signal=Mathf.Max(signal,Mathf.Abs(sample));
+                    yield return new WaitForSecondsRealtime(.045f);
+                }
+                Debug.Log($"ASTRA_AUDIO ready={sound.Ready} peak={signal:F5} quality={QualitySettings.names.Length}");
+                if(!sound.Ready || QualitySettings.names.Length<2){Application.Quit(19);yield break;}
+                draft.master=0; sound.SetMix(draft);
+                foreach(var src in GetComponents<AudioSource>())
+                    if(src.volume>0){Application.Quit(20);yield break;}
+                yield return new WaitForSecondsRealtime(.3f);
+                AudioListener.GetOutputData(samples,0);
+                float mute=0;
+                foreach(float sample in samples) mute=Mathf.Max(mute,Mathf.Abs(sample));
+                CancelOptions();
+                yield return new WaitForSecondsRealtime(.3f);
+                AudioListener.GetOutputData(samples,0);
+                float resumed=0;
+                foreach(float sample in samples) resumed=Mathf.Max(resumed,Mathf.Abs(sample));
+                Debug.Log($"ASTRA_OUTPUT muted={mute:F6} resumed={resumed:F6} dsp={AudioSettings.dspTime} volume={AudioListener.volume}");
+                OpenOptions();
+                int originalWidth=Screen.width;
+                draft.width=originalWidth==1280?1024:1280;
+                draft.height=720;
+                draft.fullscreen=false;
+                SaveOptions();
+                yield return new WaitForSecondsRealtime(.55f);
+                if(confirmUntil<=0 || Screen.width==originalWidth){Application.Quit(26);yield break;}
+                CancelOptions();
+                yield return new WaitForSecondsRealtime(.55f);
+                if(Screen.width!=originalWidth){Application.Quit(27);yield break;}
+                Debug.Log("ASTRA_ROLLBACK_OK");
+                int originalQuality=QualitySettings.GetQualityLevel();
+                OpenOptions();
+                draft.quality=1-originalQuality;
+                SaveOptions();
+                yield return new WaitForSecondsRealtime(.55f);
+                if(QualitySettings.GetQualityLevel()==originalQuality){Application.Quit(28);yield break;}
+                QualitySettings.SetQualityLevel(originalQuality);
+                Debug.Log("ASTRA_QUALITY_OK");
                 choice=0;
                 Load("Arena_01");
                 yield break;
@@ -49,6 +145,42 @@ namespace Astra
             yield return Capture(choice==0?"Knight":"Mage");
             if(choice==0)
             {
+                var testMouse=InputSystem.AddDevice<Mouse>();
+                InputSystem.QueueStateEvent(testMouse,new MouseState{scroll=new Vector2(0,-120)});
+                yield return null;
+                yield return null;
+                Debug.Log($"ASTRA_WHEEL distance={prefs.zoom}");
+                if(Mathf.Abs(prefs.zoom-9.5f)>.01f){Application.Quit(29);yield break;}
+                for(int i=0;i<12;i++)
+                {
+                    InputSystem.QueueStateEvent(testMouse,new MouseState{scroll=new Vector2(0,-120)});
+                    yield return null;
+                }
+                yield return Capture("Wide",.85f);
+                if(cameraRange<19.9f){Application.Quit(21);yield break;}
+                for(int i=0;i<12;i++)
+                {
+                    InputSystem.QueueStateEvent(testMouse,new MouseState{scroll=new Vector2(0,120)});
+                    yield return null;
+                }
+                yield return new WaitForSecondsRealtime(.8f);
+                if(cameraRange>8.6f){Application.Quit(22);yield break;}
+                InputSystem.RemoveDevice(testMouse);
+                Debug.Log("ASTRA_ZOOM_OK");
+                paused=true;Time.timeScale=0;CursorState();
+                yield return Capture("Pause",.2f);
+                OpenOptions();
+                draft.sensitivity=1.4f;
+                SaveOptions();
+                if(!paused || Time.timeScale!=0 || prefs.sensitivity!=1.4f){Application.Quit(23);yield break;}
+                paused=false;Time.timeScale=1;CursorState();
+                selected=nearby;
+                preview=1;
+                CursorState();
+                yield return Capture("BuildRange",.45f);
+                if(!rangeCircle || !rangeCircle.gameObject.activeSelf){Application.Quit(12);yield break;}
+                Close();
+                yield return null;
                 hp.Hit(30);
                 var start=hero.position;
                 var point=start+hero.forward*3.4f+hero.right*2;
@@ -65,9 +197,25 @@ namespace Astra
                 Debug.Log("ASTRA_ORB_OK");
             }
             if(!Build(nearby,choice,0)) { Application.Quit(3); yield break; }
+            if(choice==0)
+            {
+                selected=nearby;
+                CursorState();
+                yield return Capture("Upgrade",.45f);
+                Close();
+            }
             hero.position=routes[match.Plan.lanes[0]]*10;
             Time.timeScale=6;
             yield return new WaitForSeconds(12);
+            if(sound.Blend<.9f){Application.Quit(24);yield break;}
+            Debug.Log("ASTRA_MUSIC_OK");
+            var mixSamples=new float[1024];
+            AudioListener.GetOutputData(mixSamples,0);
+            yield return new WaitForSecondsRealtime(.2f);
+            AudioListener.GetOutputData(mixSamples,0);
+            float peak=0;
+            foreach(float sample in mixSamples) peak=Mathf.Max(peak,Mathf.Abs(sample));
+            Debug.Log($"ASTRA_FIGHT_OUTPUT peak={peak:F5}");
             Debug.Log($"ASTRA hero={choice} foes={foes.Count} kills={match.kills} pending={match.pending}");
             if(foes.Count+match.kills==0) {Application.Quit(4); yield break;}
             if(step++==0){choice=1; Load("Arena_01"); yield break;}
@@ -103,6 +251,10 @@ namespace Astra
                 f.body.position=new Vector3(x[i],0,z[i]);
             }
             yield return Capture("Monsters");
+            hero.position=forward*31+right*3;
+            yaw=-12; pitch=8;
+            yield return Capture("Gate",.35f);
+            hero.position=forward*15; yaw=0;
             if(foes.Count!=6 || king==null) {Application.Quit(7);yield break;}
             king.body.position=hero.position+forward*3.8f;
             king.slam=rules.warningTime;
@@ -120,8 +272,30 @@ namespace Astra
             hero.position=forward*11;
             Cast();
             yield return Capture("Modifiers",.32f);
+            if(!fxShader || !fxShader.isSupported){Application.Quit(25);yield break;}
             if(falling.Count==0 || satellitesHero.Count!=3 || rainTimer<=0) {Application.Quit(11);yield break;}
             Debug.Log("ASTRA_MODIFIERS_OK");
+            ClearShots();
+            match.core.Hit(765);
+            hero.position=forward*13;
+            yaw=180; pitch=12;
+            yield return Capture("CameraLift",.4f);
+            if(cameraLift<=0){Application.Quit(15);yield break;}
+            hero.position=new Vector3(12,0,11);
+            yaw=226; pitch=9;
+            yield return Capture("Keep",.85f);
+            if(coreStage!=3){Application.Quit(13);yield break;}
+            foreach(var system in particles)
+            {
+                if(!system) continue;
+                var mesh=system.GetComponent<ParticleSystemRenderer>().mesh;
+                if(!mesh || !mesh.isReadable){Application.Quit(30);yield break;}
+            }
+            Debug.Log("ASTRA_SHARDS_OK");
+            match.core.Hit(1000);
+            yield return Capture("Results",.32f);
+            if(match.phase!=Phase.Defeat){Application.Quit(14);yield break;}
+            Debug.Log("ASTRA_UI_OK");
             Debug.Log("ASTRA_SMOKE_OK");
             Application.Quit(0);
         }

@@ -59,7 +59,7 @@ namespace Astra
             else if(c==Category.Attack)
             {
                 var old=GUI.matrix;
-                GUIUtility.RotateAroundPivot(37,new Vector2(x,y));
+                RotateUI(x,y,37);
                 Diamond(x,y-15,6,color);Panel(x-4,y-15,8,22,color);
                 Panel(x-12,y+5,24,4,color);Panel(x-2,y+7,4,11,color);
                 GUI.matrix=old;
@@ -112,13 +112,13 @@ namespace Astra
 
         void SkillStatus()
         {
-            if(talents.Choosing || match.Finished) return;
+            if(Free) return;
             int row=0;
             for(int i=(int)Talent.Volley;i<talents.ranks.Length;i++)
             {
                 var t=(Talent)i;
                 if(Rank(t)==0) continue;
-                float y=188+row++*34;
+                float y=155+row++*34;
                 Panel(24,y,235,31,Ink);
                 Diamond(40,y+15,7,Gold);
                 string value=t==Talent.Meteor && rainTimer>0?$"{rainTimer:0.0} с":$"×{Rank(t)}";

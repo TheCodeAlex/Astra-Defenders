@@ -101,6 +101,7 @@ namespace Astra
 
         void Embers(Vector3 point)
         {
+            Sparks(point,0,6,1.9f);
             for(int i=0;i<3;i++)
             {
                 var off=Quaternion.Euler(0,120*i+Time.time*80,0)*forward*.36f;
@@ -129,9 +130,10 @@ namespace Astra
             orb.transform.localScale=one*size;
             orb.GetComponent<Renderer>().sharedMaterial=elements[kind];
             var wake=orb.AddComponent<TrailRenderer>();
-            wake.sharedMaterial=elements[kind];
+            wake.sharedMaterial=RuneMaterial(kind,0);
+            wake.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             wake.time=.14f;
-            wake.startWidth=size*.54f;
+            wake.startWidth=size*.89f;
             wake.endWidth=0;
             wake.minVertexDistance=.05f;
             return orb.transform;
@@ -188,7 +190,10 @@ namespace Astra
                     float delay=.5f+i*.17f;
                     Vector3 point=MoveTowards(target.Pos,zero,Mathf.Min(1.3f,target.stats.speed*delay));
                     var orb=MagicOrb(point+up*14,Quaternion.identity,0,1.12f);
-                    falling.Add(new Meteor{point=point,body=orb,remaining=delay,marker=Ring(point,mods.rainRadius,elements[0],.065f)});
+                    Glow(orb,1.8f,0);
+                    var targetRing=Ring(point,mods.rainRadius,elements[0],.08f);
+                    Symbol(targetRing.transform,point+up*.22f,mods.rainRadius,4,3);
+                    falling.Add(new Meteor{point=point,body=orb,remaining=delay,marker=targetRing});
                 }
                 if(marked.Count>0) rainTimer=mods.rainCooldown;
             }
@@ -199,6 +204,7 @@ namespace Astra
                 rock.body.position=rock.point+up*(.4f+14*Mathf.Clamp01(rock.remaining/.5f));
                 if(rock.remaining>0) continue;
                 Burst(rock.point,mods.rainRadius,HeroDamage()*mods.rainPower,null,0);
+                sound.Play(Cue.Fire,Distance(hero.position,rock.point));
                 Embers(rock.point);
                 Destroy(rock.body.gameObject);
                 Destroy(rock.marker.gameObject);
