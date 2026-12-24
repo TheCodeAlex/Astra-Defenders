@@ -15,6 +15,7 @@ namespace Astra
     public class Rules : ScriptableObject
     {
         public Growth growth=new Growth();
+        public ModifierSettings modifiers=new ModifierSettings();
         public int heroHP=100, coreHP=1000, gold=100;
         public float speed=5.5f, dash=5, dashDelay=5, strike=20, reach=3, attackDelay=.7f;
         public float crit=.05f, multiplier=1.5f, respawn=10, protection=2;

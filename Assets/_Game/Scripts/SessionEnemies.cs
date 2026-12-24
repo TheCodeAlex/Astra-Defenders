@@ -16,6 +16,8 @@ namespace Astra
             public EnemyDefinition stats;
             public int lane,serial;
             public float max,wait,windup,slam,offset,motionTime,stuck;
+            public float burnPower,burnTimer,orbitLock;
+            public int burnTicks;
             public string motion;
             public bool chasing;
             public LineRenderer warning;
@@ -101,6 +103,8 @@ namespace Astra
             f.serial++;
             f.lane=lane; f.offset=offset; f.chasing=false;
             f.wait=f.windup=f.motionTime=f.stuck=0;
+            f.burnTicks=0;
+            f.burnPower=f.burnTimer=f.orbitLock=0;
             f.slam=rules.stompInterval;
             f.slows.Clear();
             f.max=rules.EnemyHP(breed,match.wave);
@@ -199,6 +203,7 @@ namespace Astra
             for(int i=foes.Count-1;i>=0;i--)
             {
                 var f=foes[i];
+                TickBurn(f,dt);
                 if(!f.hp.Alive)
                 {
                     f.anim.speed=1; f.Play("Die");

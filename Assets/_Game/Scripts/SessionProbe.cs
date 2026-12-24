@@ -15,9 +15,9 @@ namespace Astra
                 StartCoroutine(Probe());
         }
 
-        IEnumerator Capture(string name)
+        IEnumerator Capture(string name,float wait=.8f)
         {
-            yield return new WaitForSecondsRealtime(.8f);
+            yield return new WaitForSecondsRealtime(wait);
             yield return new WaitForEndOfFrame();
             var tex=ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(Application.dataPath,"..",name+".png"),tex.EncodeToPNG());
@@ -81,8 +81,8 @@ namespace Astra
             match.xp=45;
             CheckLevel();
             yield return Capture("Cards");
-            Pick(0);
-            Pick(1);
+            Pick(2);
+            Pick(3);
             if(Time.timeScale!=1 || talents.Level!=3) {Application.Quit(5); yield break;}
             Load("Arena_01");
         }
@@ -111,6 +111,17 @@ namespace Astra
             yield return new WaitForSeconds(.65f);
             if(king.windup>0 || hp.Value>=rules.heroHP) {Application.Quit(8);yield break;}
             Debug.Log("ASTRA_BOSS_OK");
+            hp=new Health(rules.heroHP);
+            immune=4;
+            for(int i=(int)Talent.Volley;i<talents.ranks.Length;i++) talents.ranks[i]=1;
+            talents.ranks[(int)Talent.Orbit]=3;
+            talents.ranks[(int)Talent.Meteor]=3;
+            pitch=23;
+            hero.position=forward*11;
+            Cast();
+            yield return Capture("Modifiers",.32f);
+            if(falling.Count==0 || satellitesHero.Count!=3 || rainTimer<=0) {Application.Quit(11);yield break;}
+            Debug.Log("ASTRA_MODIFIERS_OK");
             Debug.Log("ASTRA_SMOKE_OK");
             Application.Quit(0);
         }

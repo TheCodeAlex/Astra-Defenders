@@ -74,22 +74,24 @@ namespace Astra.Tests
             Assert.AreEqual(14,m.xp);
         }
 
-        [Test] public void FiveCardsPerCategoryAndExhaustion()
+        [Test] public void FourCategoriesAndExhaustion()
         {
             m.xp=100000;
             p.Check(m);
-            for(int i=0;i<20;i++)
+            Assert.AreEqual(Category.Utility,Progression.Group(Talent.StoneSkin));
+            Assert.AreEqual(Category.Utility,Progression.Group(Talent.Steps));
+            for(int i=0;i<16;i++)
             {
-                Assert.AreEqual(0,p.options[0]/5);
-                Assert.AreEqual(1,p.options[1]/5);
-                Assert.AreEqual(2,p.options[2]/5);
+                Assert.AreEqual(4,p.options.Length);
+                for(int slot=0;slot<4;slot++)
+                    Assert.AreEqual((Category)slot,Progression.Group((Talent)p.options[slot]));
                 p.Choose(0,m);
             }
-            for(int i=0;i<5;i++) Assert.AreEqual(4,p.ranks[i]);
-            foreach(int id in p.options) Assert.GreaterOrEqual(id,5);
+            for(int i=0;i<4;i++) Assert.AreEqual(4,p.ranks[i]);
+            foreach(int id in p.options) Assert.GreaterOrEqual(id,4);
             CollectionAssert.AllItemsAreUnique(p.options);
-            Assert.AreEqual(1,p.options[1]/5);
-            Assert.AreEqual(2,p.options[2]/5);
+            for(int slot=1;slot<4;slot++)
+                Assert.AreEqual((Category)slot,Progression.Group((Talent)p.options[slot]));
         }
 
         [Test] public void ThresholdsAndLevelCap()

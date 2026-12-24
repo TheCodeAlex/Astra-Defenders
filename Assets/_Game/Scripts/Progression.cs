@@ -3,12 +3,14 @@ using UnityEngine;
 
 namespace Astra
 {
-    // Five entries per category, in the order used in Rules and in the card UI.
+    public enum Category { Health, Attack, Modifier, Utility }
+
     public enum Talent
     {
         Vitality, Regeneration, Healer, Healing, StoneSkin,
         Power, Haste, Precision, Crushing, Reach,
-        Magnet, Gold, Souls, Steps, Engineer
+        Magnet, Gold, Souls, Steps, Engineer,
+        Volley, Blast, Orbit, Fire, Ice, Spark, Meteor
     }
 
     [System.Serializable]
@@ -42,7 +44,16 @@ namespace Astra
         public Progression(Growth config=null) => growth=config??new Growth();
         public int Level {get; private set;}=1;
         public int Cost=>Mathf.CeilToInt(growth.firstLevel*Mathf.Pow(growth.xpScale,Level-1));
-        public readonly int[] ranks=new int[15];
+        public readonly int[] ranks=new int[(int)Talent.Meteor+1];
+        public const int Slots=4;
+        public int Rank(Talent t)=>ranks[(int)t];
+        public static Category Group(Talent t)=>t switch
+        {
+            Talent.Vitality or Talent.Regeneration or Talent.Healer or Talent.Healing=>Category.Health,
+            Talent.Power or Talent.Haste or Talent.Precision or Talent.Crushing or Talent.Reach=>Category.Attack,
+            Talent.Volley or Talent.Blast or Talent.Orbit or Talent.Fire or Talent.Ice or Talent.Spark or Talent.Meteor=>Category.Modifier,
+            _=>Category.Utility
+        };
         public int[] options {get; private set;}
         public bool Choosing=>options!=null;
         public bool Capped=>Level>=LevelCap;
@@ -80,17 +91,17 @@ namespace Astra
             if(Capped) m.xp=0;
             var pool=new List<int>();
             for(int i=0;i<ranks.Length;i++) if(ranks[i]<RankCap) pool.Add(i);
-            options=new int[3];
+            options=new int[Slots];
             // Reserve a slot for each nonempty category before filling any gaps.
-            for(int c=0;c<3;c++)
+            for(int c=0;c<Slots;c++)
             {
-                var eligible=pool.FindAll(i=>i/5==c);
+                var eligible=pool.FindAll(i=>(int)Group((Talent)i)==c);
                 options[c]=-1;
                 if(eligible.Count==0) continue;
                 options[c]=eligible[Random.Range(0,eligible.Count)];
                 pool.Remove(options[c]);
             }
-            for(int c=0;c<3;c++)
+            for(int c=0;c<Slots;c++)
             {
                 if(options[c]>=0) continue;
                 int index=Random.Range(0,pool.Count);

@@ -1,0 +1,236 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static UnityEngine.Vector3;
+
+namespace Astra
+{
+    [System.Serializable]
+    public sealed class ModifierSettings
+    {
+        public float extraPower=.5f,extraStep=.15f;
+        public float splashRadius=2.5f,splashPower=.25f;
+        public float orbitRadius=2.55f,orbitPower=.5f,orbitSpeed=145,orbitInterval=.45f;
+        public float burnPower=.2f;
+        public int burnSeconds=3;
+        public float icePower=.1f,iceSlow=.1f,iceDuration=2.5f;
+        public float lightningPower=.35f,lightningRange=4;
+        public float rainCooldown=9,rainRadius=3,rainPower=1.5f,rainRange=24;
+        public float Extra(int rank)=>extraPower+(rank-1)*extraStep;
+    }
+
+    public partial class Session
+    {
+        ModifierSettings mods=>rules.modifiers;
+        int Rank(Talent t)=>talents.Rank(t);
+        float echoDelay,rainTimer,orbitAngle;
+        readonly List<Transform> satellitesHero=new();
+        readonly List<Foe> adjacent=new(4);
+        readonly List<Foe> marked=new(6);
+        sealed class Meteor
+        {
+            public Vector3 point;
+            public Transform body;
+            public LineRenderer marker;
+            public float remaining;
+        }
+        readonly List<Meteor> falling=new();
+
+        int ElementColor()
+        {
+            if(Rank(Talent.Fire)>0) return 0;
+            if(Rank(Talent.Ice)>0) return 1;
+            return Rank(Talent.Spark)>0?2:1;
+        }
+
+        // Secondary hits go directly through Hurt. They cannot trigger another chain or blast.
+        void HeroImpact(Foe f,float damage)
+        {
+            if(!f.hp.Alive || match.Finished) return;
+            Vector3 center=f.Pos;
+            int fire=Rank(Talent.Fire),ice=Rank(Talent.Ice),spark=Rank(Talent.Spark),blast=Rank(Talent.Blast);
+            Hurt(f,damage*(1+ice*mods.icePower));
+            if(fire>0 && f.hp.Alive)
+            {
+                if(f.burnTicks<=0) f.burnTimer=1;
+                f.burnTicks=mods.burnSeconds;
+                f.burnPower=Mathf.Max(f.burnPower,damage*mods.burnPower*fire);
+                Embers(center);
+            }
+            if(ice>0 && f.hp.Alive)
+            {
+                f.slows.Add(new Vector2(ice*mods.iceSlow*(f.Boss?.5f:1),Time.time+mods.iceDuration));
+                Frost(center);
+            }
+            if(spark>0)
+            {
+                adjacent.Clear();
+                for(int i=0;i<spark;i++)
+                {
+                    var next=Nearest(center,mods.lightningRange,f,adjacent);
+                    if(next==null) break;
+                    adjacent.Add(next);
+                    Beam(center+up,next.Pos+up,2);
+                    Hurt(next,damage*mods.lightningPower);
+                }
+            }
+            if(blast>0) Burst(center,mods.splashRadius,damage*mods.splashPower*blast,f,ElementColor());
+        }
+
+        Foe Nearest(Vector3 point,float range,Foe except,List<Foe> skip)
+        {
+            float best=range*range;
+            Foe result=null;
+            foreach(var candidate in foes)
+            {
+                if(candidate==except || !candidate.hp.Alive || skip.Contains(candidate)) continue;
+                float d=(candidate.Pos-point).sqrMagnitude;
+                if(d>best) continue;
+                best=d;
+                result=candidate;
+            }
+            return result;
+        }
+
+        void Burst(Vector3 point,float radius,float damage,Foe except,int color)
+        {
+            Shock(point,radius,elements[color]);
+            foreach(var other in foes)
+                if(other!=except && other.hp.Alive && (other.Pos-point).sqrMagnitude<=radius*radius)
+                    Hurt(other,damage);
+        }
+
+        void Embers(Vector3 point)
+        {
+            for(int i=0;i<3;i++)
+            {
+                var off=Quaternion.Euler(0,120*i+Time.time*80,0)*forward*.36f;
+                Trail(new[]{point+off+up*.35f,point+off*1.25f+up*.85f,point+off+up*1.48f},0);
+            }
+        }
+
+        void TickBurn(Foe f,float dt)
+        {
+            f.orbitLock-=dt;
+            if(!f.hp.Alive || f.burnTicks<=0) return;
+            f.burnTimer-=dt;
+            while(f.burnTicks>0 && f.burnTimer<=0 && f.hp.Alive)
+            {
+                f.burnTimer+=1;
+                f.burnTicks--;
+                Hurt(f,f.burnPower);
+                Embers(f.Pos);
+            }
+            if(f.burnTicks==0) f.burnPower=0;
+        }
+
+        Transform MagicOrb(Vector3 start,Quaternion rot,int kind,float size)
+        {
+            var orb=Instantiate(coin,start,rot);
+            orb.transform.localScale=one*size;
+            orb.GetComponent<Renderer>().sharedMaterial=elements[kind];
+            var wake=orb.AddComponent<TrailRenderer>();
+            wake.sharedMaterial=elements[kind];
+            wake.time=.14f;
+            wake.startWidth=size*.54f;
+            wake.endWidth=0;
+            wake.minVertexDistance=.05f;
+            return orb.transform;
+        }
+
+        void Orbit(float dt)
+        {
+            int count=Rank(Talent.Orbit);
+            if(count==0) return;
+            while(satellitesHero.Count<count)
+            {
+                var item=MagicOrb(hero.position+up,Quaternion.identity,2,.48f);
+                if(choice==0) item.localScale=new Vector3(.24f,1.14f,.22f);
+                satellitesHero.Add(item);
+            }
+            float previous=orbitAngle;
+            orbitAngle+=dt*mods.orbitSpeed;
+            for(int i=0;i<count;i++)
+            {
+                var item=satellitesHero[i];
+                float phase=360f*i/count;
+                var rotation=Quaternion.Euler(0,orbitAngle+phase,0);
+                var from=hero.position+Quaternion.Euler(0,previous+phase,0)*forward*mods.orbitRadius;
+                var to=hero.position+rotation*forward*mods.orbitRadius;
+                item.SetPositionAndRotation(to+up,rotation*Quaternion.Euler(0,0,45));
+                if(match.phase!=Phase.Fighting) continue;
+                var segment=to-from;
+                foreach(var f in foes)
+                {
+                    if(!f.hp.Alive || f.orbitLock>0) continue;
+                    float t=Mathf.Clamp01(Dot(f.Pos-from,segment)/Mathf.Max(.0001f,segment.sqrMagnitude));
+                    if((f.Pos-from-t*segment).sqrMagnitude>1) continue;
+                    f.orbitLock=mods.orbitInterval;
+                    HeroImpact(f,HeroDamage()*mods.orbitPower);
+                }
+            }
+        }
+
+        void Rain(float dt)
+        {
+            int rank=Rank(Talent.Meteor);
+            if(rank==0) return;
+            rainTimer=Mathf.Max(0,rainTimer-dt);
+            if(match.phase!=Phase.Fighting) return;
+            if(rainTimer<=0)
+            {
+                marked.Clear();
+                for(int i=0;i<rank+1;i++)
+                {
+                    var target=Nearest(hero.position,mods.rainRange,null,marked);
+                    if(target==null && marked.Count==0) break;
+                    if(target!=null) marked.Add(target);
+                    else target=marked[i%marked.Count];
+                    float delay=.5f+i*.17f;
+                    Vector3 point=MoveTowards(target.Pos,zero,Mathf.Min(1.3f,target.stats.speed*delay));
+                    var orb=MagicOrb(point+up*14,Quaternion.identity,0,1.12f);
+                    falling.Add(new Meteor{point=point,body=orb,remaining=delay,marker=Ring(point,mods.rainRadius,elements[0],.065f)});
+                }
+                if(marked.Count>0) rainTimer=mods.rainCooldown;
+            }
+            for(int i=falling.Count-1;i>=0;i--)
+            {
+                var rock=falling[i];
+                rock.remaining-=dt;
+                rock.body.position=rock.point+up*(.4f+14*Mathf.Clamp01(rock.remaining/.5f));
+                if(rock.remaining>0) continue;
+                Burst(rock.point,mods.rainRadius,HeroDamage()*mods.rainPower,null,0);
+                Embers(rock.point);
+                Destroy(rock.body.gameObject);
+                Destroy(rock.marker.gameObject);
+                falling.RemoveAt(i);
+            }
+        }
+
+        void ResetActiveSkills()
+        {
+            echoDelay=0;
+            foreach(var rock in falling)
+            {
+                Destroy(rock.body.gameObject);
+                Destroy(rock.marker.gameObject);
+            }
+            falling.Clear();
+            if(match.Finished || !hp.Alive)
+                foreach(var orb in satellitesHero) orb.gameObject.SetActive(false);
+        }
+
+        void TickModifiers(float dt)
+        {
+            if(!hp.Alive)
+            {
+                ResetActiveSkills();
+                return;
+            }
+            foreach(var orb in satellitesHero)
+                if(!orb.gameObject.activeSelf) orb.gameObject.SetActive(true);
+            if(echoDelay>0 && (echoDelay-=dt)<=0) Slash(mods.Extra(Rank(Talent.Volley)));
+            Orbit(dt);
+            Rain(dt);
+        }
+    }
+}

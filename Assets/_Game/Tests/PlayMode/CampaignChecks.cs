@@ -64,6 +64,94 @@ namespace Astra.Tests
             Assert.IsTrue(Read<Animator>("animator").GetCurrentAnimatorStateInfo(0).IsName("Cast"));
         }
 
+        [UnityTest] public IEnumerator CombinedModifiers()
+        {
+            var talents=Read<Progression>("talents");
+            foreach(var t in new[]{Talent.Volley,Talent.Fire,Talent.Ice,Talent.Spark,Talent.Blast})
+                talents.ranks[(int)t]=1;
+            var hero=Read<Transform>("hero");
+            var a=Call("CreateEnemy",Breed.Spore,0,0f);
+            var b=Call("CreateEnemy",Breed.Spore,0,0f);
+            var c=Call("CreateEnemy",Breed.Spore,0,0f);
+            Get<Transform>(a,"body").position=hero.position+hero.forward*3;
+            Get<Transform>(b,"body").position=Get<Transform>(a,"body").position+hero.right*1.5f;
+            Get<Transform>(c,"body").position=Get<Transform>(a,"body").position+hero.right*3;
+            Call("HeroImpact",a,20f);
+            Assert.AreEqual(28,Get<Health>(a,"hp").Value,.01f);
+            Assert.AreEqual(38,Get<Health>(b,"hp").Value,.01f);
+            Assert.AreEqual(50,Get<Health>(c,"hp").Value,.01f);
+            Assert.AreEqual(.1f,Get<List<Vector2>>(a,"slows")[0].x,.001f);
+            Call("TickBurn",a,3.2f);
+            Assert.AreEqual(16,Get<Health>(a,"hp").Value,.01f);
+            Call("TickBurn",a,3f);
+            Assert.AreEqual(16,Get<Health>(a,"hp").Value,.01f);
+            // Both projectiles must connect even if the secondary shot crits for 16.5.
+            Get<Health>(a,"hp").Heal(8,50);
+            Call("Cast");
+            Assert.AreEqual(2,Read<IList>("bolts").Count);
+            Call("MoveBolts",.4f);
+            Assert.IsFalse(Get<Health>(a,"hp").Alive);
+            Assert.AreEqual(1,m.kills);
+            Assert.AreEqual(0,Read<IList>("bolts").Count);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator OrbitAndRain()
+        {
+            m.StartWave();
+            var talents=Read<Progression>("talents");
+            talents.ranks[(int)Talent.Orbit]=2;
+            talents.ranks[(int)Talent.Meteor]=1;
+            Call("TickModifiers",.01f);
+            Assert.AreEqual(0,Read<IList>("falling").Count);
+            var f=Call("CreateEnemy",Breed.Elite,0,0f);
+            var hero=Read<Transform>("hero");
+            Get<Transform>(f,"body").position=hero.position+Vector3.forward*2.55f;
+            Call("TickModifiers",.01f);
+            Assert.AreEqual(2,Read<IList>("satellitesHero").Count);
+            Assert.AreEqual(2,Read<IList>("falling").Count);
+            var health=Get<Health>(f,"hp");
+            Assert.Less(health.Value,260);
+            float first=health.Value;
+            Call("TickModifiers",.02f);
+            Assert.AreEqual(first,health.Value);
+            Call("Rain",.8f);
+            Assert.AreEqual(0,Read<IList>("falling").Count);
+            Assert.LessOrEqual(health.Value,first-60);
+            Call("Rain",1f);
+            Assert.AreEqual(0,Read<IList>("falling").Count);
+            Assert.Greater(Read<float>("rainTimer"),0);
+            Call("Rain",Read<float>("rainTimer")-.05f);
+            Call("Rain",.1f);
+            Assert.AreEqual(2,Read<IList>("falling").Count);
+            Call("ClearShots");
+            Assert.AreEqual(0,Read<IList>("falling").Count);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator KnightEchoAndFourthKey()
+        {
+            var talents=Read<Progression>("talents");
+            m.xp=20;
+            Call("CheckLevel");
+            var fourth=talents.options[3];
+            Assert.AreEqual(Category.Utility,Progression.Group((Talent)fourth));
+            Call("Pick",3);
+            Assert.AreEqual(1,talents.ranks[fourth]);
+            Assert.AreEqual(1,Time.timeScale);
+            talents.ranks[(int)Talent.Volley]=1;
+            var hero=Read<Transform>("hero");
+            var f=Call("CreateEnemy",Breed.Elite,0,0f);
+            Get<Transform>(f,"body").position=hero.position+hero.forward*2;
+            Call("BeginAttack");
+            Call("AdvanceAttack",.2f);
+            float first=Get<Health>(f,"hp").Value;
+            Assert.Less(first,260);
+            Call("TickModifiers",.2f);
+            Assert.Less(Get<Health>(f,"hp").Value,first);
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator RigsAndImpact()
         {
             var models=Read<GameObject[]>("models");
@@ -148,7 +236,7 @@ namespace Astra.Tests
                 if(talents.Choosing)
                 {
                     int option=System.Array.IndexOf(talents.options,(int)Talent.Engineer);
-                    Call("Pick",option<0?(mage?1:2):option);
+                    Call("Pick",option<0?(mage?2:3):option);
                 }
                 else
                 {
@@ -221,7 +309,7 @@ namespace Astra.Tests
                 if(talents.Choosing)
                 {
                     int i=System.Array.IndexOf(talents.options,(int)Talent.Engineer);
-                    Call("Pick",i<0?2:i);
+                    Call("Pick",i<0?3:i);
                 }
                 else
                 {

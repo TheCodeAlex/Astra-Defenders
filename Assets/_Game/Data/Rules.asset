@@ -12,6 +12,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 534213bc7e0579348b8f21cb69ecc3b6, type: 3}
   m_Name: Rules
   m_EditorClassIdentifier: Astra::Astra.Rules
+  modifiers:
+    extraPower: 0.5
+    extraStep: 0.15
+    splashRadius: 2.5
+    splashPower: 0.25
+    orbitRadius: 2.55
+    orbitPower: 0.5
+    orbitSpeed: 145
+    orbitInterval: 0.45
+    burnPower: 0.2
+    burnSeconds: 3
+    icePower: 0.1
+    iceSlow: 0.1
+    iceDuration: 2.5
+    lightningPower: 0.35
+    lightningRange: 4
+    rainCooldown: 9
+    rainRadius: 3
+    rainPower: 1.5
+    rainRange: 24
   growth:
     firstLevel: 20
     xpScale: 1.18

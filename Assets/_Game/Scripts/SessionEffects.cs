@@ -144,6 +144,7 @@ namespace Astra
 
         void ClearShots()
         {
+            ResetActiveSkills();
             for(int i=shots.Count-1;i>=0;i--) ReturnShot(i);
             foreach(var bolt in bolts) Destroy(bolt.body.gameObject);
             bolts.Clear();

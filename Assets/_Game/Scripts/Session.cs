@@ -81,6 +81,7 @@ namespace Astra
                     if(key.digit1Key.wasPressedThisFrame) Pick(0);
                     else if(key.digit2Key.wasPressedThisFrame) Pick(1);
                     else if(key.digit3Key.wasPressedThisFrame) Pick(2);
+                    else if(key.digit4Key.wasPressedThisFrame) Pick(3);
                 }
                 return;
             }
@@ -121,6 +122,7 @@ namespace Astra
                 if(match.wave>0 && key.spaceKey.wasPressedThisFrame) match.StartWave();
             }
             MoveBolts(dt);
+            TickModifiers(dt);
             AdvanceAttack(dt);
             if(selected!=null) animator.SetBool("Move",false);
             if(match.phase==Phase.Waiting && (match.timer-=dt)<=0) match.StartWave();
@@ -184,16 +186,22 @@ namespace Astra
             if((impactDelay-=dt)>0) return;
             windingUp=false;
             if(choice==1){Cast();return;}
+            Slash(1);
+            if(talents.Rank(Talent.Volley)>0) echoDelay=.18f;
+        }
+
+        void Slash(float power)
+        {
             var p=hero.position;
             var arc=new Vector3[13];
             float range=talents.Range(rules.reach);
-            for(int i=0;i<arc.Length;i++) arc[i]=p+up+Quaternion.Euler(0,i*10-60,0)*hero.forward*range;
-            Trail(arc,1);
+            for(int i=0;i<arc.Length;i++) arc[i]=p+up*(power<1?.65f:1)+Quaternion.Euler(0,i*10-60,0)*hero.forward*range;
+            Trail(arc,power<1?2:ElementColor());
             foreach(var f in foes)
             {
                 var offset=f.Pos-p;
                 if(offset.magnitude<=range && Dot(offset.normalized,hero.forward)>=.5f)
-                    Hurt(f,HeroDamage());
+                    HeroImpact(f,HeroDamage()*power);
             }
         }
 
