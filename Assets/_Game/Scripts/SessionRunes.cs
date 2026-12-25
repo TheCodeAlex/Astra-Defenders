@@ -97,6 +97,7 @@ namespace Astra
             }
             else
             {
+                InitElements();
                 playerMark=Symbol(transform,hero.position,.87f,5,4);
                 if(choice==1)
                 {
@@ -174,6 +175,7 @@ namespace Astra
         }
         void DisposeRunes()
         {
+            ReleaseElements();
             if(glyph) Destroy(glyph);
             foreach(var m in runes.Values) Destroy(m);
         }

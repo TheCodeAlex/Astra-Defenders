@@ -56,7 +56,7 @@ namespace Astra
             for(int i=0;i<2;i++)
             {
                 float x=i==0?247:711;
-                var area=new Rect(x,156,322,449);
+                var area=new Rect(x,156,322,415);
                 bool over=area.Contains(Event.current.mousePosition);
                 if(over) hovered=i;
                 Color c=i==0?Gold:Mint;
@@ -65,11 +65,21 @@ namespace Astra
                     Panel(x+27,142,268,29,Ink);
                     Text(x+27,143,268,BestLabel(i),13,c,true);
                 }
-                Frame(x,533,322,73,over?Paper:c);
-                if(over) Panel(x+2,535,318,69,new Color(c.r,c.g,c.b,.17f));
-                Text(x,535,322,i==0?"РЫЦАРЬ":"МАГ",21,c,true);
-                Text(x,567,322,i==0?"Взмах меча  •  Ближний бой":"Посох  •  Дальний бой",15,Paper,true);
+                Frame(x,511,322,60,over?Paper:c);
+                if(over) Panel(x+2,513,318,56,new Color(c.r,c.g,c.b,.17f));
+                Text(x,511,322,(i==0?"РЫЦАРЬ":"МАГ")+"   •   УР. "+profiles[i].Level,18,c,true);
+                Text(x,539,322,over?"Начать бой":i==0?"Взмах меча  •  Ближний бой":"Посох  •  Дальний бой",14,Paper,true);
                 if(GUI.Button(area,GUIContent.none,GUIStyle.none)){choice=i;Load("Arena_01");return;}
+                var gear=new Rect(x,575,322,39);
+                bool focus=gear.Contains(Event.current.mousePosition);
+                Frame(x,575,322,39,focus?c:Brass);
+                Diamond(x+56,594,8,c);Diamond(x+266,594,8,c);
+                Text(x,580,322,"Снаряжение",16,focus?c:Paper,true);
+                if(GUI.Button(gear,GUIContent.none,GUIStyle.none))
+                {
+                    sound.Play(Cue.Tap);
+                    workshop=i;PreviewPose(-1);return;
+                }
             }
             if(Event.current.type==EventType.Repaint) PreviewPose(hovered);
             if(Button(402,629,228,"Настройки")) {PreviewPose(-1);OpenOptions();}

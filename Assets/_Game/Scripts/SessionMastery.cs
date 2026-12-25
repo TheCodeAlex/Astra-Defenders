@@ -1,0 +1,110 @@
+using UnityEngine;
+using static UnityEngine.Vector3;
+
+namespace Astra
+{
+    public partial class Session
+    {
+        readonly HeroProfile[] profiles=new HeroProfile[2];
+        HeroProfile profile;
+        int owner,workshop=-1;
+        float ultimateLeft,shieldLeft;
+        Transform ward;
+        Material wardSkin;
+        float AttackPeriod=>(owner==1?.65f:rules.attackDelay)/(1+talents.Bonus(Talent.Haste)+profile.Haste);
+        float UltimatePeriod=>(owner==0?18:22)*profile.Recovery;
+        static string UltimateName(int id)=>id==0?"Щит рассвета":"Звездопад";
+
+        void InitProfiles()
+        {
+            for(int i=0;i<profiles.Length;i++)
+                profiles[i]=isolated?new HeroProfile():HeroProfile.Read(HeroProfile.Key(i));
+            owner=choice;
+            profile=profiles[owner];
+        }
+
+        bool ActivateUltimate()
+        {
+            if(Free || !hp.Alive || !profile.Unlocked || match.phase!=Phase.Fighting ||
+               ultimateLeft>0 || dodgeLeft>0 || Configuring) return false;
+            var center=hero.position;
+            if(owner==1)
+            {
+                Foe aim=null;
+                float best=float.MaxValue;
+                foreach(var f in foes)
+                {
+                    if(!f.hp.Alive) continue;
+                    var offset=f.Pos-hero.position;
+                    if(offset.sqrMagnitude>22*22) continue;
+                    float score=offset.magnitude+12*(1-Dot(offset.normalized,hero.forward));
+                    if(score<best){aim=f;best=score;}
+                }
+                if(aim==null) return false;
+                center=aim.Pos;
+                sound.Play(Cue.Bolt);
+                for(int i=0;i<6;i++)
+                {
+                    var p=center+Quaternion.Euler(0,60*i,0)*forward*3.1f;
+                    Beam(p+up*11,center+up,2);
+                }
+                Burst(center,6,HeroDamage()*5.5f,null,2);
+                foreach(var f in foes)
+                    if(f.hp.Alive && (f.Pos-center).sqrMagnitude<=36)
+                        f.slows.Add(new Vector2(f.Boss?.25f:.5f,Time.time+3));
+            }
+            else
+            {
+                sound.Play(Cue.Heal);
+                shieldLeft=5;
+                hp.Heal(30,MaxHp);
+                if(!ward)
+                {
+                    ward=Symbol(transform,center,1.58f,4,4);
+                    var shell=new GameObject("Dawn shield",typeof(MeshFilter),typeof(MeshRenderer));
+                    shell.transform.SetParent(ward,false);
+                    shell.transform.localPosition=back*.45f;
+                    shell.transform.localScale=one*1.98f;
+                    shell.GetComponent<MeshFilter>().sharedMesh=roundCore;
+                    var renderer=shell.GetComponent<Renderer>();
+                    renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                    wardSkin=new Material(Resources.Load<Shader>("Ward"));
+                    renderer.sharedMaterial=wardSkin;
+                }
+                TickUltimate(0);
+                Burst(center,5.5f,HeroDamage()*3.5f,null,1);
+            }
+            ultimateLeft=UltimatePeriod;
+            return true;
+        }
+
+        void TickUltimate(float dt)
+        {
+            ultimateLeft=Mathf.Max(0,ultimateLeft-dt);
+            shieldLeft=hp.Alive?Mathf.Max(0,shieldLeft-dt):0;
+            if(ward)
+            {
+                ward.gameObject.SetActive(shieldLeft>0);
+                ward.position=hero.position+up*.29f;
+                ward.rotation=Quaternion.Euler(90,Time.time*80,0);
+            }
+        }
+
+        void MasteryHUD()
+        {
+            Color c=owner==0?Gold:Lilac;
+            Frame(22,644,234,64,profile.Unlocked?c:Brass);
+            Text(30,648,218,$"Герой   •   Ур. {profile.Level} / {HeroProfile.LevelCap}",14,Paper,true);
+            for(int i=0;i<HeroProfile.LevelCap;i++)
+                Panel(40+i*20,675,17,4,i<profile.Level?c:Ocean);
+            Text(30,680,218,$"Побед   {profile.victories}",13,Muted,true);
+            bool ready=profile.Unlocked && ultimateLeft<=0 && match.phase==Phase.Fighting;
+            Frame(1024,644,234,64,ready?c:Brass);
+            Text(1030,648,222,"ПКМ   •   "+UltimateName(owner),15,ready?c:Muted,true);
+            string info=!profile.Unlocked?(profile.Level==1?"Нужно 2 победы":"Ещё 1 победа"):shieldLeft>0?$"Защита   {shieldLeft:0.0} с":
+                ultimateLeft>0?$"Перезарядка   {ultimateLeft:0.0} с":ready?"Готово":"Доступно в бою";
+            Text(1030,674,222,info,14,Paper,true);
+            Meter(1038,699,206,profile.Unlocked?1-ultimateLeft/UltimatePeriod:0,c,3);
+        }
+    }
+}

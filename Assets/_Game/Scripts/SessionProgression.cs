@@ -8,8 +8,8 @@ namespace Astra
     public partial class Session
     {
         Progression talents;
-        float MaxHp=>rules.heroHP+talents.Bonus(Talent.Vitality);
-        float HeroDamage()=>talents.Attack(rules,Random.value);
+        float MaxHp=>rules.heroHP+talents.Bonus(Talent.Vitality)+profile.ExtraHP;
+        float HeroDamage()=>talents.Attack(rules,Random.value)*profile.Damage;
         static readonly string[] Cards={
             "Жизненная сила","Регенерация","Целитель","Усиленное лечение","Каменная кожа",
             "Мощь","Быстрые удары","Точность","Сокрушение","Длинная рука",
@@ -64,7 +64,7 @@ namespace Astra
         void Shoot(float offset,float power)
         {
             var position=hero.position+up+hero.right*offset;
-            var orb=MagicOrb(position,hero.rotation,ElementColor(),.44f);
+            var orb=MagicOrb(position,hero.rotation,ElementColor(),.65f);
             bolts.Add(new Bolt{body=orb,remaining=talents.Range(rules.spellReach),damage=HeroDamage()*power});
         }
         void MoveBolts(float dt)
@@ -85,7 +85,22 @@ namespace Astra
                 }
                 b.body.position+=dir*length;
                 b.remaining-=length;
-                if(aim!=null) HeroImpact(aim,b.damage);
+                if(aim!=null)
+                {
+                    HeroImpact(aim,b.damage);
+                    // The mage's basic shot splinters on contact. Secondary hits cannot proc modifiers.
+                    if(owner==1)
+                    {
+                        foreach(var neighbour in foes)
+                        {
+                            if(neighbour==aim || !neighbour.hp.Alive ||
+                               (neighbour.Pos-aim.Pos).sqrMagnitude>2.2f*2.2f) continue;
+                            Hurt(neighbour,b.damage*.4f);
+                            Trail(new[]{aim.Pos+up,neighbour.Pos+up*.8f},ElementColor());
+                        }
+                    }
+                    Sparks(aim.Pos+up*.62f,ElementColor(),8,2.4f);
+                }
                 if(aim==null && b.remaining>0) continue;
                 Destroy(b.body.gameObject);
                 bolts.RemoveAt(i);

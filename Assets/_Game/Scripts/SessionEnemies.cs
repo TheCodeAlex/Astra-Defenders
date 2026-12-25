@@ -167,6 +167,8 @@ namespace Astra
             if(!hp.Alive || immune>0 || !match.core.Alive) return;
             flash=.22f;
             sound.Play(Cue.Hurt);
+            if(owner==0) immune=.32f;
+            damage*=(1-profile.Guard)*(shieldLeft>0?.35f:1f);
             if(!hp.Hit(damage*(1-talents.Bonus(Talent.StoneSkin)))) {Flinch();return;}
             dodgeLeft=actionEnd=0;
             stride=null;
@@ -300,7 +302,7 @@ namespace Astra
             else if(hp.Alive && (hero.position-f.strikePoint).sqrMagnitude<1.6f*1.6f &&
                     Distance(f.Pos,hero.position)<(f.Boss?2.45f:1.9f))
             {
-                HitHero(damage);
+                HitHero(damage*(owner==0?.68f:1));
                 Sparks(hero.position,3,6,2.4f);
             }
         }

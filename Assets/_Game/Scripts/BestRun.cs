@@ -34,16 +34,25 @@ namespace Astra
     {
         readonly string[] recordKeys={"Astra.Best.Knight.v1","Astra.Best.Mage.v1"};
         readonly BestRun[] records=new BestRun[2];
-        bool newBest;
+        bool newBest,runRecorded;
+        int previousLevel;
 
         void FinishRun()
         {
+            if(runRecorded || !match.Finished) return;
+            runRecorded=true;
+            previousLevel=profile.Level;
+            if(match.phase==Phase.Victory)
+            {
+                profile.Win();
+                if(!isolated) profile.Save(HeroProfile.Key(owner));
+            }
             var run=new BestRun{won=match.phase==Phase.Victory, waves=match.phase==Phase.Victory?match.plans.Length:match.wave,
                 kills=match.kills, core=Mathf.CeilToInt(match.core.Value)};
-            newBest=run.BetterThan(records[choice]);
+            newBest=run.BetterThan(records[owner]);
             if(!newBest) return;
-            records[choice]=run;
-            if(!isolated) run.Write(recordKeys[choice]);
+            records[owner]=run;
+            if(!isolated) run.Write(recordKeys[owner]);
         }
 
         string BestLabel(int i)

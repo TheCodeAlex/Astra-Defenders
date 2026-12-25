@@ -12,6 +12,40 @@ namespace Astra.Tests
 {
     public class CameraControls : InputTestFixture
     {
+        [UnityTest] public IEnumerator RightClickUnlockAndCooldown()
+        {
+            var mouse=InputSystem.AddDevice<Mouse>();
+            InputSystem.AddDevice<Keyboard>();
+            typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,0);
+            yield return SceneManager.LoadSceneAsync("Arena_01");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Session>();
+            FieldInfo Field(string key)=>typeof(Session).GetField(key,BindingFlags.Instance|BindingFlags.NonPublic);
+            Field("isolated").SetValue(game,true);
+            var match=(Match)Field("match").GetValue(game);
+            var hp=(Health)Field("hp").GetValue(game);
+            var p=(HeroProfile)Field("profile").GetValue(game);
+            match.StartWave();
+            hp.Hit(50);
+            p.Win();
+            Press(mouse.rightButton);
+            yield return null;
+            Assert.AreEqual(0,(float)Field("ultimateLeft").GetValue(game));
+            Release(mouse.rightButton);
+            yield return null;
+            p.Win();
+            Press(mouse.rightButton);
+            yield return null;
+            Assert.AreEqual(80,hp.Value);
+            Assert.Greater((float)Field("shieldLeft").GetValue(game),4);
+            Release(mouse.rightButton);
+            yield return null;
+            Press(mouse.rightButton);
+            yield return null;
+            Assert.AreEqual(80,hp.Value);
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+        }
+
         [UnityTest] public IEnumerator WheelInputAndPause()
         {
             var mouse=InputSystem.AddDevice<Mouse>();
@@ -63,6 +97,60 @@ namespace Astra.Tests
             Time.captureDeltaTime=0;
             Time.timeScale=1;
             typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,0);
+        }
+
+        [UnityTest] public IEnumerator OnlyCompletedVictoryAdvancesOwner()
+        {
+            typeof(Session).GetField("isolated",Private).SetValue(game,true);
+            var profiles=Read<HeroProfile[]>("profiles");
+            var talents=Read<Progression>("talents");
+            Call("DropReward",Read<Transform>("hero").position,1f,5,5000);
+            Call("UpdateLoot",true,.1f);
+            Call("CheckLevel");
+            while(talents.Choosing) Call("Pick",0);
+            Assert.Greater(talents.Level,3);
+            Call("FinishRun");
+            Assert.AreEqual(1,profiles[0].Level);
+            Assert.IsFalse(profiles[0].Unlocked);
+            m.phase=Phase.Defeat;
+            Call("FinishRun");
+            Assert.AreEqual(0,profiles[0].victories);
+            yield return Start();
+            typeof(Session).GetField("isolated",Private).SetValue(game,true);
+            profiles=Read<HeroProfile[]>("profiles");
+            Assert.AreEqual(1,Read<Progression>("talents").Level);
+            profiles[0].Win();
+            Read<BestRun[]>("records")[0]=new BestRun{won=true,waves=20,kills=860,core=1000};
+            m.wave=19;m.phase=Phase.Fighting;m.pending=0;m.Resolve(0);
+            Call("FinishRun");Call("FinishRun");
+            Assert.AreEqual(2,profiles[0].victories);
+            Assert.IsTrue(profiles[0].Unlocked);
+            Assert.AreEqual(0,profiles[1].victories);
+        }
+
+        [UnityTest] public IEnumerator MageUltimateAndProfile()
+        {
+            typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,1);
+            yield return Start();
+            typeof(Session).GetField("isolated",Private).SetValue(game,true);
+            var profiles=Read<HeroProfile[]>("profiles");
+            profiles[1].Win();profiles[1].Win();
+            Assert.AreEqual(3,profiles[1].Level);
+            Assert.AreEqual(1,profiles[0].Level);
+            m.StartWave();
+            Assert.IsFalse((bool)Call("ActivateUltimate"));
+            var target=Call("CreateEnemy",Breed.Armored,0,0f);
+            var hero=Read<Transform>("hero");
+            Get<Transform>(target,"body").position=hero.position+hero.forward*6;
+            var victim=Get<Health>(target,"hp");
+            float start=victim.Value;
+            Assert.IsTrue((bool)Call("ActivateUltimate"));
+            Assert.Less(victim.Value,start);
+            Assert.Greater(Get<IList>(target,"slows").Count,0);
+            Assert.IsFalse((bool)Call("ActivateUltimate"));
+            Assert.AreEqual(22,Read<float>("ultimateLeft"));
+            Call("TickUltimate",22f);
+            Assert.AreEqual(0,Read<float>("ultimateLeft"));
         }
 
         [UnityTest] public IEnumerator AudioMixAndClips()
@@ -387,6 +475,118 @@ namespace Astra.Tests
                 Assert.Greater(m.core.Value,800);
                 Assert.AreEqual(2,m.built);
             }
+        }
+
+        [UnityTest, Timeout(220000)] public IEnumerator KnightRun()=>RunCampaign(0);
+        [UnityTest, Timeout(220000)] public IEnumerator MageRun()=>RunCampaign(1);
+
+        [UnityTest, Timeout(220000)] public IEnumerator KnightEast()=>RunCampaign(0,83);
+        [UnityTest, Timeout(220000)] public IEnumerator MageEast()=>RunCampaign(1,83);
+        [UnityTest, Timeout(220000)] public IEnumerator KnightEquipped()=>RunCampaign(0,127,true);
+        [UnityTest, Timeout(220000)] public IEnumerator MageEquipped()=>RunCampaign(1,127,true);
+
+        IEnumerator RunCampaign(int who,int seed=41,bool equipped=false)
+        {
+            typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,who);
+            yield return Start();
+            var talents=Read<Progression>("talents");
+            var plots=Read<List<Plot>>("plots");
+            var hero=Read<Transform>("hero");
+            var yaw=typeof(Session).GetField("yaw",Private);
+            var health=Read<Health>("hp");
+            Assert.AreEqual(100,m.gold);
+            Assert.IsTrue(game.champions[who].activeSelf);
+            Random.InitState(seed);
+            System.Array.Copy(WavePlan.Create(game.rules.waves,seed),m.plans,m.plans.Length);
+            Time.captureDeltaTime=.1f;
+            int deaths=0,orders=0,ultimates=0;
+            var profile=Read<HeroProfile>("profile");
+            Assert.AreEqual(1,profile.Level);
+            Assert.IsTrue(profile.equipped.All(id=>id<0));
+            if(equipped)
+            {
+                profile.Win();profile.Win();
+                foreach(int item in new[]{0,2,4}) Assert.IsTrue(profile.Toggle(item));
+                Assert.AreEqual(120,(float)typeof(Session).GetProperty("MaxHp",Private).GetValue(game));
+                health.Heal(profile.ExtraHP,game.rules.heroHP+profile.ExtraHP);
+            }
+            bool alive=true;
+            string name=who==0?"Knight":"Mage";
+            while(!m.Finished)
+            {
+                if(talents.Choosing)
+                {
+                    int slot=System.Array.IndexOf(talents.options,(int)Talent.Engineer);
+                    if(slot<0) slot=System.Array.IndexOf(talents.options,(int)Talent.Regeneration);
+                    Call("Pick",slot<0?2:slot);
+                    continue;
+                }
+                if(m.phase==Phase.Waiting)
+                {
+                    Debug.Log($"RUN {name} wave={m.wave+1} core={m.core.Value:F0} level={talents.Level} kills={m.kills} deaths={deaths} towers={m.built}");
+                    // Purchases use normal prices. Skip intermission and travel between pads.
+                    for(int pad=0;pad<3;pad++)
+                    for(int rank=0;rank<5;rank++)
+                    foreach(int lane in m.Plan.lanes)
+                    {
+                        var plot=plots[lane*3+pad];
+                        int kind=pad==0?0:pad==1?2:1;
+                        if(plot.level==rank && m.gold>=game.rules.Tower(kind)[rank].cost)
+                        {
+                            Assert.IsTrue((bool)Call("Build",plot,kind,rank));
+                            orders++;
+                        }
+                    }
+                    m.StartWave();
+                }
+                if(!health.Alive) health=Read<Health>("hp");
+                if(alive && !health.Alive) deaths++;
+                alive=health.Alive;
+                if(alive)
+                {
+                    float best=float.MaxValue;
+                    Vector3 target=Vector3.zero;
+                    foreach(object f in foes)
+                    {
+                        if(!Get<Health>(f,"hp").Alive) continue;
+                        var pos=Get<Transform>(f,"body").position;
+                        float score=pos.magnitude+Vector3.Distance(pos,hero.position)*.35f;
+                        if(score>=best) continue;
+                        best=score;target=pos;
+                    }
+                    if(best<float.MaxValue)
+                    {
+                        var aim=target-hero.position;
+                        if(aim.sqrMagnitude>.0001f)
+                        {
+                            hero.rotation=Quaternion.LookRotation(aim);
+                            yaw.SetValue(game,hero.eulerAngles.y);
+                        }
+                        float range=talents.Range(who==1?game.rules.spellReach:game.rules.reach);
+                        if(aim.magnitude>range*.82f)
+                        {
+                            var dir=aim.normalized;
+                            if(hero.position.magnitude<3.35f && Vector3.Dot(dir,hero.position.normalized)<-.34f)
+                            {
+                                var tangent=Vector3.Cross(Vector3.up,hero.position.normalized);
+                                dir=Vector3.Dot(tangent,aim)>=0?tangent:-tangent;
+                            }
+                            Call("PlaceHero",hero.position+dir*(game.rules.speed*.1f*(1+profile.Speed+talents.Bonus(Talent.Steps))));
+                        }
+                        if(aim.magnitude<=range) Call("BeginAttack");
+                        if(aim.magnitude<=(who==0?4.7f:18) && (bool)Call("ActivateUltimate")) ultimates++;
+                    }
+                }
+                Assert.Less(m.seconds,1500);
+                yield return null;
+            }
+            Debug.Log($"COMPLETE {name} seed={seed} equipped={equipped} result={m.phase} wave={m.wave+1} core={m.core.Value:F1} kills={m.kills} orders={orders} deaths={deaths} ultimates={ultimates} gold={m.gold} level={talents.Level} mastery={profile.Level} time={m.seconds:F1}");
+            Assert.AreEqual(Phase.Victory,m.phase);
+            Assert.AreEqual(20,m.wave+1);
+            Assert.AreEqual(equipped?4:2,profile.Level);
+            if(equipped) Assert.Greater(ultimates,0);
+            else Assert.AreEqual(0,ultimates);
+            Assert.AreEqual(860,m.kills);
         }
 
         [UnityTest, Timeout(180000)] public IEnumerator StartingBudgetSimulation()=>Budget(false);

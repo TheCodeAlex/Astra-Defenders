@@ -82,6 +82,16 @@ namespace Astra
             {
                 yield return new WaitForSecondsRealtime(3);
                 yield return Capture("Selection");
+                workshop=0;
+                Equip(0,0);Equip(0,2);Equip(0,4);
+                yield return Capture("KnightGear",.28f);
+                if(profiles[1].ExtraHP!=0 || profiles[0].ExtraHP!=20){Application.Quit(36);yield break;}
+                workshop=1;
+                for(int i=0;i<5;i++) profiles[1].Win();
+                Equip(1,1);Equip(1,3);Equip(1,5);
+                yield return Capture("MageGear",.28f);
+                workshop=-1;
+                Debug.Log("ASTRA_GEAR_OK");
                 OpenOptions();
                 yield return Capture("Settings",.4f);
                 var samples=new float[2048];
@@ -167,6 +177,7 @@ namespace Astra
                 if(cameraRange>8.6f){Application.Quit(22);yield break;}
                 InputSystem.RemoveDevice(testMouse);
                 Debug.Log("ASTRA_ZOOM_OK");
+                yield return ProjectilePreview();
                 yield return CheckMotion();
                 paused=true;Time.timeScale=0;CursorState();
                 yield return Capture("Pause",.2f);
@@ -219,7 +230,15 @@ namespace Astra
             Debug.Log($"ASTRA_FIGHT_OUTPUT peak={peak:F5}");
             Debug.Log($"ASTRA hero={choice} foes={foes.Count} kills={match.kills} pending={match.pending}");
             if(foes.Count+match.kills==0) {Application.Quit(4); yield break;}
-            if(step++==0){choice=1; Load("Arena_01"); yield break;}
+            if(step++==0)
+            {
+                Time.timeScale=1;
+                profile.Win();profile.Win();
+                if(!ActivateUltimate() || !wardSkin.shader.isSupported || shieldLeft<=0)
+                {Application.Quit(38);yield break;}
+                yield return Capture("DawnShield",.37f);
+                choice=1; Load("Arena_01");yield break;
+            }
             Time.timeScale=1;
             BeginAttack();
             if(!windingUp || bolts.Count>0) {Application.Quit(9); yield break;}
@@ -233,7 +252,23 @@ namespace Astra
             Pick(2);
             Pick(3);
             if(Time.timeScale!=1 || talents.Level!=3) {Application.Quit(5); yield break;}
+            if(profile.Level!=1 || profile.Unlocked || ActivateUltimate()) {Application.Quit(39);yield break;}
+            Debug.Log("ASTRA_ROUND_ONLY_OK");
             Load("Arena_01");
+        }
+
+        IEnumerator ProjectilePreview()
+        {
+            if(!elementSkin[0].shader.isSupported) {Application.Quit(37);yield break;}
+            var samples=new Transform[3];
+            for(int i=0;i<3;i++)
+            {
+                var plane=view.ViewportToWorldPoint(new Vector3(.26f+i*.25f,.53f,5));
+                samples[i]=MagicOrb(plane,Quaternion.LookRotation(view.transform.right),i,.75f);
+            }
+            yield return Capture("Elements",.25f);
+            foreach(var sample in samples) Destroy(sample.gameObject);
+            Debug.Log("ASTRA_ELEMENTS_OK");
         }
 
         IEnumerator CheckMotion()
@@ -310,6 +345,10 @@ namespace Astra
             if(!fxShader || !fxShader.isSupported){Application.Quit(25);yield break;}
             if(falling.Count==0 || satellitesHero.Count!=3 || rainTimer<=0) {Application.Quit(11);yield break;}
             Debug.Log("ASTRA_MODIFIERS_OK");
+            profile.Win();profile.Win();
+            if(!ActivateUltimate() || ultimateLeft<=0) {Application.Quit(40);yield break;}
+            yield return Capture("Starfall",.075f);
+            Debug.Log("ASTRA_ULTIMATES_OK");
             ClearShots();
             match.core.Hit(765);
             hero.position=forward*13;

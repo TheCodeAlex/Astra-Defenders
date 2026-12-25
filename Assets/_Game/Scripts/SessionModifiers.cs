@@ -128,7 +128,7 @@ namespace Astra
         {
             var orb=Instantiate(coin,start,rot);
             orb.transform.localScale=one*size;
-            orb.GetComponent<Renderer>().sharedMaterial=elements[kind];
+            ShapeElement(orb.transform,kind);
             var wake=orb.AddComponent<TrailRenderer>();
             wake.sharedMaterial=RuneMaterial(kind,0);
             wake.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -146,7 +146,7 @@ namespace Astra
             while(satellitesHero.Count<count)
             {
                 var item=MagicOrb(hero.position+up,Quaternion.identity,2,.48f);
-                if(choice==0) item.localScale=new Vector3(.24f,1.14f,.22f);
+                if(choice==0) grove.SpectralBlade(item);
                 satellitesHero.Add(item);
             }
             float previous=orbitAngle;
@@ -158,7 +158,7 @@ namespace Astra
                 var rotation=Quaternion.Euler(0,orbitAngle+phase,0);
                 var from=hero.position+Quaternion.Euler(0,previous+phase,0)*forward*mods.orbitRadius;
                 var to=hero.position+rotation*forward*mods.orbitRadius;
-                item.SetPositionAndRotation(to+up,rotation*Quaternion.Euler(0,0,45));
+                item.SetPositionAndRotation(to+up,rotation*Quaternion.Euler(0,90,45));
                 if(match.phase!=Phase.Fighting) continue;
                 var segment=to-from;
                 foreach(var f in foes)
@@ -189,7 +189,7 @@ namespace Astra
                     else target=marked[i%marked.Count];
                     float delay=.5f+i*.17f;
                     Vector3 point=MoveTowards(target.Pos,zero,Mathf.Min(1.3f,target.stats.speed*delay));
-                    var orb=MagicOrb(point+up*14,Quaternion.identity,0,1.12f);
+                    var orb=MagicOrb(point+up*14,Quaternion.Euler(90,0,0),0,1.12f);
                     Glow(orb,1.8f,0);
                     var targetRing=Ring(point,mods.rainRadius,elements[0],.08f);
                     Symbol(targetRing.transform,point+up*.22f,mods.rainRadius,4,3);

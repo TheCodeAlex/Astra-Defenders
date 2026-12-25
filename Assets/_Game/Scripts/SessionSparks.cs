@@ -31,7 +31,7 @@ namespace Astra
                 shrink.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.EaseInOut(0,1,1,0));
                 var renderer=obj.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode=ParticleSystemRenderMode.Mesh;
-                renderer.mesh=coreGem.GetComponent<MeshFilter>().sharedMesh;
+                renderer.mesh=kind==1?iceCrystal:coreGem.GetComponent<MeshFilter>().sharedMesh;
                 renderer.sharedMaterial=kind==3?danger:elements[kind];
                 renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 ps.Play();
@@ -44,7 +44,7 @@ namespace Astra
                     position=center+up*.22f+dir*.25f,
                     velocity=(dir*(.55f+i%4*.19f)+up*(.57f+i%5*.25f))*speed,
                     startLifetime=.36f+i%4*.09f,
-                    startSize3D=new Vector3(.085f,kind==1?.36f:.16f,.085f),
+                    startSize3D=kind==1?new Vector3(.13f,.12f,.33f):new Vector3(.085f,.16f,.085f),
                     rotation3D=new Vector3(12,angle+i*137.5f,27)
                 };
                 ps.Emit(shot,1);

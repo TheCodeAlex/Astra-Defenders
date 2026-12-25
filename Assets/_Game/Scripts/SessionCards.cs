@@ -84,7 +84,7 @@ namespace Astra
         {
             Panel(-1500,-1200,4300,3100,new Color(.012f,.02f,.06f,.61f));
             Frame(31,157,1218,421,Brass);
-            Text(31,170,1218,"УРОВЕНЬ  "+talents.Level,19,Gold,true);
+            Text(31,170,1218,"УРОВЕНЬ В МАТЧЕ   "+talents.Level,19,Gold,true);
             Text(31,201,1218,"Выберите одно улучшение",27,Paper,true);
             for(int i=0;i<Progression.Slots;i++)
             {

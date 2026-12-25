@@ -23,7 +23,23 @@ Shader "Astra/Rune"
             struct F { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
             F Vert(V v)
             {
-                F f; f.pos=TransformObjectToHClip(v.vertex.xyz); f.uv=v.uv; return f;
+                F f; f.pos=TransformObjectToHClip(v.vertex.xyz); f.uv=v.uv;
+                if(_Kind>=6)
+                {
+                    // Orient the plume in the projected direction of the 3D projectile.
+                    float3 center=TransformObjectToWorld(float3(0,0,0));
+                    float3 axis=TransformObjectToWorldDir(float3(0,0,1));
+                    float2 vel=mul((float3x3)UNITY_MATRIX_V,axis).xy;
+                    float speed=length(vel);
+                    float2 dir=speed<.01?float2(1,0):vel/max(.01,speed);
+                    float2 p=v.vertex.xy;
+                    p.x=(p.x-.43)*(.52+.48*speed);
+                    float size=length(mul((float3x3)unity_ObjectToWorld,float3(1,0,0)));
+                    float3 view=TransformWorldToView(center);
+                    view.xy+=size*(dir*p.x+float2(-dir.y,dir.x)*p.y*.58);
+                    f.pos=mul(UNITY_MATRIX_P,float4(view,1));
+                }
+                return f;
             }
             half4 Frag(F f) : SV_Target
             {
@@ -31,6 +47,45 @@ Shader "Astra/Rune"
                 float r=length(p);
                 float t=_Time.y;
                 float3 tint=_Tint.rgb;
+                if(_Kind>=6)
+                {
+                    p=float2((p.x-.43)*6,p.y*3.48);
+                    float d=length(p);
+                    float a=atan2(p.y,p.x+.0001);
+                    float x=max(0,-p.x);
+                    float glow=saturate(1-d/3.3);
+                    float fall=saturate(1-x/7.9);
+                    float flicker=sin(p.x*3+13*t+sin(p.y*6+t*7))+sin(7*p.x+p.y*9+t*19)*.36;
+                    float tail=abs(p.y+.15*flicker*x*.27);
+                    float body=saturate(1-d*.64);
+                    float alpha=glow*glow*.84;
+                    if(_Kind<6.5)
+                    {
+                        float flame=(fall*(1.36+.36*flicker)-tail)*2;
+                        float tips=smoothstep(.08,.65,flame)*smoothstep(.2,1.1,x);
+                        float flare=smoothstep(.0,.28,1.35-d+.14*sin(9*a+7*t)+.1*flicker);
+                        float sparks=smoothstep(.96,1,sin(p.x*6+t*29)*sin(p.y*8+p.x*4+t*8))*fall*step(1.0,x)*saturate(2.6-tail);
+                        alpha+=tips*.94+flare+sparks;
+                        tint=lerp(float3(1.4,.038,.002),float3(1.7,.74,.05),saturate(body*1.5+flame*.28+sparks));
+                    }
+                    else if(_Kind<7.5)
+                    {
+                        float star=pow(saturate(.5+.5*cos(a*6+t*2)),13)*saturate(1-d*.5);
+                        float streak=1-smoothstep(.02,.11,abs(tail-.4*fall));
+                        alpha+=star*1.65+streak*step(.5,x)*fall;
+                        tint=lerp(float3(.026,.57,1.4),1.25,star*1.5);
+                    }
+                    else
+                    {
+                        float zig=sin(7*a+floor(t*17))*.16+sin(19*a+t*7)*.09;
+                        float arc=1-smoothstep(.025,.11,abs(d-1.26+zig));
+                        float spark=1-smoothstep(.02,.13,abs(p.y+.28*flicker));
+                        float wire=arc+spark*fall*step(.5,x);
+                        alpha+=wire;
+                        tint=lerp(tint,1.35,wire*.75);
+                    }
+                    return half4(tint,saturate(alpha)*smoothstep(0,.6,fall));
+                }
                 if(_Kind<.5)
                 {
                     float d=abs(p.y);

@@ -9,6 +9,7 @@ namespace Astra
         static readonly Color HealthColor=new(.1f,1,.36f);
         readonly List<(Transform item,int gold,int souls)> loot=new();
         readonly List<Transform> orbs=new();
+        readonly Stack<Transform> savedCoins=new();
         float healUntil,lastHeal;
 
         static void Tint(Transform part,Color color)
@@ -22,12 +23,25 @@ namespace Astra
         void Drop(Vector3 position,float roll)=>DropReward(position,roll,rules.reward,rules.souls);
         void DropReward(Vector3 position,float roll,int gold,int souls)
         {
-            loot.Add((Instantiate(coin,position+up*.5f,Quaternion.identity).transform,gold,souls));
+            Transform prize;
+            if(savedCoins.Count==0)
+            {
+                prize=Instantiate(coin).transform;
+                grove.GoldPiece(prize);
+            }
+            else prize=savedCoins.Pop();
+            prize.position=position+up*.5f;
+            prize.gameObject.SetActive(true);
+            loot.Add((prize,gold,souls));
             if(roll>=talents.OrbChance) return;
             var orb=Instantiate(coin,position+up*.8f+right*.65f,Quaternion.identity).transform;
             orb.name="Health Orb";
             orb.localScale=one*.78f;
             Tint(orb,new Color(.01f,.75f,.15f));
+            var aura=Symbol(orb,orb.position,1.16f,5,1);
+            aura.localRotation=Quaternion.identity;
+            var circle=Symbol(orb,orb.position,.73f,5,4);
+            circle.localRotation=Quaternion.identity;
             foreach(bool vertical in new[]{false,true})
             {
                 var bar=Instantiate(coin,orb).transform;
@@ -53,10 +67,13 @@ namespace Astra
             float radius=rules.pickup*(1+talents.Bonus(Talent.Magnet));
             for(int i=loot.Count-1;i>=0;i--)
             {
-                if(!clear && !Attracted(loot[i].item,radius,dt)) continue;
+                var prize=loot[i].item;
+                prize.rotation=Quaternion.Euler(0,Time.time*131+(i%7)*51,0)*Quaternion.Euler(77,0,0);
+                if(!clear && !Attracted(prize,radius,dt)) continue;
                 talents.Collect(match,loot[i].gold,loot[i].souls);
                 sound.Play(Cue.Gold);
-                Destroy(loot[i].item.gameObject);
+                prize.gameObject.SetActive(false);
+                savedCoins.Push(prize);
                 loot.RemoveAt(i);
             }
             for(int i=orbs.Count-1;i>=0;i--)

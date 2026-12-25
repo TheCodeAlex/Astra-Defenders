@@ -21,6 +21,7 @@ namespace Astra
         Health hp;
         Transform hero;
         Animator animator;
+        Grove grove;
         float yaw, pitch=23, dash, swing, revive, immune, flash;
         float impactDelay;
         bool windingUp;
@@ -39,7 +40,9 @@ namespace Astra
             match=new Match(rules);
             talents=new Progression(rules.growth);
             InitOptions();
-            gameObject.AddComponent<Grove>().Create(this);
+            InitProfiles();
+            grove=gameObject.AddComponent<Grove>();
+            grove.Create(this);
             if(menu)
             {
                 view.fieldOfView=49;
@@ -47,7 +50,7 @@ namespace Astra
                 for(int i=0;i<champions.Length;i++)
                     champions[i].transform.position+=right*(i==0?-.5f:.5f);
             }
-            hp=new Health(rules.heroHP);
+            hp=new Health(MaxHp);
             foreach(var t in pads) plots.Add(new Plot{position=t.position});
             if(!menu)
             {
@@ -83,6 +86,11 @@ namespace Astra
         void Close(){selected=null; PreviewRange(); CursorState();}
         void Update()
         {
+            if(workshop>=0)
+            {
+                if(Keyboard.current!=null && Keyboard.current.escapeKey.wasPressedThisFrame) workshop=-1;
+                return;
+            }
             if(HandleOptions()) return;
             if(menu || match.Finished) return;
             var key=Keyboard.current;
@@ -108,6 +116,7 @@ namespace Astra
             match.seconds+=dt;
             hp.Heal(dt*talents.Bonus(Talent.Regeneration),MaxHp);
             TickEffects(dt);
+            TickUltimate(dt);
             AnimateSpires();
             AnimateCore();
             coreGem.Rotate(0,40*dt,0);
@@ -169,7 +178,7 @@ namespace Astra
             var input=new Vector3((k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),0,
                                   (k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0));
             var dir=hero.rotation*input.normalized;
-            float length=rules.speed*dt*(1+talents.Bonus(Talent.Steps));
+            float length=rules.speed*dt*(1+talents.Bonus(Talent.Steps)+profile.Speed);
             if(k.shiftKey.wasPressedThisFrame && dash<=0 && !windingUp) StartDodge(input);
             if(dodgeLeft>0)
             {
@@ -178,13 +187,14 @@ namespace Astra
             }
             Locomotion(input);
             PlaceHero(hero.position+dir*length);
+            if(mouse!=null && mouse.rightButton.wasPressedThisFrame) ActivateUltimate();
             if(mouse!=null && mouse.leftButton.isPressed) BeginAttack();
         }
 
         void BeginAttack()
         {
             if(windingUp || swing>0 || !hp.Alive || Free || dodgeLeft>0) return;
-            swing=rules.attackDelay/(1+talents.Bonus(Talent.Haste));
+            swing=AttackPeriod;
             windingUp=true;
             impactDelay=Mathf.Min(choice==1?.20f:.17f,swing*.45f);
             diagonal=choice==0 && !diagonal && Time.time-lastCut<1.4f;
@@ -216,12 +226,17 @@ namespace Astra
             Trail(arc,power<1?2:ElementColor());
             for(int i=0;i<arc.Length;i++) arc[i]=Lerp(p+up,arc[i],.82f)+up*.12f;
             Trail(arc,4);
+            int hitsLanded=0;
             foreach(var f in foes)
             {
                 var offset=f.Pos-p;
-                if(offset.magnitude<=range && Dot(offset.normalized,hero.forward)>=.5f)
+                if(f.hp.Alive && offset.magnitude<=range && Dot(offset.normalized,hero.forward)>=.5f)
+                {
                     HeroImpact(f,HeroDamage()*power);
+                    hitsLanded++;
+                }
             }
+            if(power==1 && hitsLanded>0) hp.Heal(Mathf.Min(8,4*hitsLanded),MaxHp);
         }
 
         float cameraLift;

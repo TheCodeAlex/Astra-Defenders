@@ -243,6 +243,8 @@ MonoBehaviour:
   stompRadius: 4
   healthScale: 0.07
   damageScale: 0.04
+  spellReach: 18
+  spellSpeed: 28
   preparation: 30
   interval: 15
   interact: 4
@@ -272,15 +274,15 @@ MonoBehaviour:
     range: 14
     effect: 2.6
   - cost: 180
-    damage: 70
+    damage: 64
     cooldown: 1.2
     range: 15
-    effect: 3
+    effect: 2.85
   - cost: 260
-    damage: 100
+    damage: 84
     cooldown: 1.1
     range: 16
-    effect: 3.5
+    effect: 3.1
   ice:
   - cost: 100
     damage: 18
@@ -293,29 +295,29 @@ MonoBehaviour:
     range: 12
     effect: 0.25
   - cost: 120
-    damage: 26
+    damage: 30
     cooldown: 1
     range: 13
     effect: 0.3
   - cost: 180
-    damage: 38
+    damage: 43
     cooldown: 0.9
     range: 14
     effect: 0.4
   - cost: 260
-    damage: 55
+    damage: 62
     cooldown: 0.8
     range: 15
     effect: 0.5
   lightning:
   - cost: 100
-    damage: 24
-    cooldown: 1.3
+    damage: 27
+    cooldown: 1.25
     range: 13
     effect: 2
   - cost: 80
-    damage: 32
-    cooldown: 1.3
+    damage: 34
+    cooldown: 1.25
     range: 14
     effect: 3
   - cost: 120

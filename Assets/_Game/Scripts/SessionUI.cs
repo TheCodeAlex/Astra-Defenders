@@ -48,6 +48,7 @@ namespace Astra
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1280*scale)/2,(Screen.height-720*scale)/2),Quaternion.identity,one*scale);
             if(Configuring) {OptionsArt();return;}
+            if(workshop>=0) {OutfitArt();return;}
             if(menu) {MenuArt();return;}
             CombatFeedback(scale);
             BattleArt(scale);

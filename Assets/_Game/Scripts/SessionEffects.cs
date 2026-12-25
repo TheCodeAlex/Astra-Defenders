@@ -71,6 +71,11 @@ namespace Astra
             for(int i=0;i<points.Length;i++)
                 points[i]=Lerp(a,b,i/9f)+(i==0||i==9?zero:Random.insideUnitSphere*.45f);
             Trail(points,kind);
+            for(int i=3;i<8;i+=4)
+            {
+                var fork=Cross(b-a,up).normalized*(i==3?.74f:-.74f);
+                Trail(new[]{points[i],points[i]+fork*.45f+up*.25f,points[i+1]+fork},kind);
+            }
             Sparks(b,2,6,2.1f);
         }
 
@@ -136,7 +141,7 @@ namespace Astra
             var s=idleShots.Count==0?new OrbShot{body=Instantiate(coin).transform}:idleShots.Pop();
             s.body.position=start;
             s.body.localScale=one*diameter;
-            s.body.GetComponent<Renderer>().sharedMaterial=mat;
+            ShapeElement(s.body,mat==danger?3:0);
             if(!s.body.TryGetComponent<TrailRenderer>(out var tail))
             {
                 tail=s.body.gameObject.AddComponent<TrailRenderer>();
@@ -145,7 +150,7 @@ namespace Astra
                 tail.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             tail.sharedMaterial=RuneMaterial(mat==danger?3:0,0);
-            tail.startWidth=diameter*.97f;
+            tail.startWidth=diameter*.54f;
             s.body.gameObject.SetActive(true);
             tail.Clear();
             shots.Add(s);
@@ -154,7 +159,7 @@ namespace Astra
 
         void Fireball(Vector3 start,Foe target,float damage,float radius)
         {
-            var s=NewShot(start,elements[0],.65f);
+            var s=NewShot(start,elements[0],.84f);
             s.target=target;
             s.serial=target.serial;
             s.last=target.Pos+up;
@@ -211,11 +216,13 @@ namespace Astra
             {
                 var s=shots[i];
                 if(s.target!=null && s.target.serial==s.serial && s.target.hp.Alive) s.last=s.target.Pos+up;
+                if((s.last-s.body.position).sqrMagnitude>.0001f) s.body.forward=s.last-s.body.position;
                 s.body.position=MoveTowards(s.body.position,s.last,dt*(s.target!=null?21:13));
                 if(s.body.position!=s.last) continue;
                 if(s.target!=null)
                 {
                     Shock(s.last-up,s.radius,elements[0]);
+                    Embers(s.last-up);
                     foreach(var f in foes)
                         if(Distance(s.last-up,f.Pos)<=s.radius) Hurt(f,s.damage);
                 }

@@ -106,7 +106,7 @@ namespace Astra
             Text(1064,25,90,"ЗОЛОТО",13,Gold);
             Text(1156,22,92,match.gold.ToString(),18,Paper,true);
             Diamond(1046,70,12,Lilac); Diamond(1046,70,6,Ink);
-            Text(1064,54,94,$"УР. {talents.Level}   Души",14,Lilac);
+            Text(1064,54,94,$"Ур. боя  {talents.Level}",14,Lilac);
             Text(1151,54,100,talents.Capped?"Макс.":$"{match.xp} / {talents.Cost}",14,Paper,true);
             Meter(1040,88,200,talents.Capped?1f:(float)match.xp/talents.Cost,Lilac);
             Compass();
@@ -126,16 +126,17 @@ namespace Astra
             Frame(274,651,732,55,Brass);
             Key(282,150,"WASD","Движение");
             Key(437,124,"ЛКМ",choice==1?"Выстрел":"Взмах");
-            CooldownBar(444,111,swing,rules.attackDelay/(1+talents.Bonus(Talent.Haste)),choice==1?school[1]:Gold);
+            CooldownBar(444,111,swing,AttackPeriod,choice==1?school[1]:Gold);
             Key(566,152,"Shift",dash>0?$"{dash:0.0} с":"Рывок",dash<=0);
             CooldownBar(573,138,dash,rules.dashDelay,Mint);
             Key(723,135,"E","Башня",nearby!=null);
             Key(863,135,"Esc","Пауза");
+            MasteryHUD();
             if(saveZoomAt>0)
             {
-                Panel(1030,660,212,37,Ink);
-                Text(1030,664,212,$"Камера   {prefs.zoom:0.#} м",15,Paper,true);
-                Meter(1030,694,212,Mathf.InverseLerp(Preferences.Near,Preferences.Far,prefs.zoom),Mint,3);
+                Panel(1030,596,212,37,Ink);
+                Text(1030,600,212,$"Камера   {prefs.zoom:0.#} м",15,Paper,true);
+                Meter(1030,630,212,Mathf.InverseLerp(Preferences.Near,Preferences.Far,prefs.zoom),Mint,3);
             }
             if(nearby==null) return;
             Frame(483,588,314,44,Gold);
@@ -230,7 +231,11 @@ namespace Astra
         {
             Panel(-1500,-1200,4300,3100,new Color(.01f,.015f,.05f,.64f));
             bool won=match.phase==Phase.Victory;
-            Frame(360,124,560,482,won?Mint:Coral);
+            Frame(360,92,560,514,won?Mint:Coral);
+            string award=won?(profile.Level>previousLevel?$"Уровень героя   {previousLevel} → {profile.Level}"+
+                (profile.Level==3?"   •   ПКМ   "+UltimateName(owner):"   •   +1% к урону"):"Максимальный уровень героя"):
+                "Уровень героя не изменился";
+            Text(360,104,560,award,16,won?Gold:Muted,true);
             Text(360,144,560,won?"Бастион защищён":"Ядро разрушено",32,won?Mint:Coral,true);
             int seconds=(int)match.seconds;
             Text(360,197,560,$"Волна  {match.wave+1} / {match.plans.Length}     •     Время  {seconds/60:D2}:{seconds%60:D2}",18,Gold,true);
@@ -243,7 +248,7 @@ namespace Astra
             }
             Stat(0,"Уничтожено врагов",match.kills.ToString());
             Stat(1,"Суммарный урон",$"{match.dealt:0}");
-            Stat(2,"Уровень героя",talents.Level.ToString());
+            Stat(2,"Уровень в этом бою",talents.Level.ToString());
             Stat(3,"Собрано душ",match.souls.ToString());
             Stat(4,"Заработано золота",match.earned.ToString());
             Stat(5,"Построено башен / улучшений",$"{match.built} / {match.upgraded}");
