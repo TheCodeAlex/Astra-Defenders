@@ -1,6 +1,4 @@
-# Astra Defenders
-
-В разработке после [0.0.0.3v](https://github.com/TheCodeAlex/Astra-Defenders/releases/tag/0.0.0.3v)
+# Astra Defenders · 0.0.0.4v
 
 Защитите Ядро от 20 волн монстров. Выберите рыцаря или мага, стройте башни огня, льда и молнии и сочетайте модификаторы атак.
 
