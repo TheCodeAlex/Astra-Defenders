@@ -28,7 +28,8 @@ namespace Astra
         public float Recovery=>Has(5)?.8f:1;
         public void Win(){if(victories<int.MaxValue) victories++;}
         public static string Key(int id)=>id switch {
-            0=>"Astra.Knight.v1",1=>"Astra.Mage.v1",_=>throw new System.ArgumentOutOfRangeException(nameof(id))};
+            0=>"Astra.Knight.v1",1=>"Astra.Mage.v1",2=>"Astra.Barbarian.v1",3=>"Astra.Ranger.v1",
+            _=>throw new System.ArgumentOutOfRangeException(nameof(id))};
         public static HeroProfile Read(string key)
         {
             var profile=new HeroProfile();

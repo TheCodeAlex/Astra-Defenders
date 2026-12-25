@@ -95,6 +95,7 @@ namespace Astra.Tests
         [TearDown] public void ResetClock()
         {
             Time.captureDeltaTime=0;
+            typeof(Session).GetField("map",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,Battlefield.Forest);
             Time.timeScale=1;
             typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,0);
         }
@@ -256,6 +257,23 @@ namespace Astra.Tests
             Call("StartDodge",Vector3.right);
             yield return new WaitForSeconds(.09f);
             Assert.IsTrue(rig.GetCurrentAnimatorStateInfo(0).IsName("DodgeRight"));
+        }
+
+        [UnityTest] public IEnumerator KeepDoesNotHideHero()
+        {
+            var hero=Read<Transform>("hero");
+            hero.position=Vector3.forward*8;
+            typeof(Session).GetField("pitch",Private).SetValue(game,19f);
+            typeof(Session).GetField("yaw",Private).SetValue(game,0f);
+            yield return new WaitForSeconds(.45f);
+            Assert.Greater(Read<float>("cameraLift"),10);
+            var pos=game.view.transform.position;
+            Assert.Greater(pos.y,5.4f);
+            Assert.IsFalse(Physics.Linecast(pos,hero.position+Vector3.up,out var hit,1<<0),
+                "The keep must not cover the player");
+            hero.position=Vector3.forward*8+Vector3.right*7;
+            yield return new WaitForSeconds(.8f);
+            Assert.Less(Read<float>("cameraLift"),.1f);
         }
 
         [UnityTest] public IEnumerator HeroAttackTiming()
@@ -485,9 +503,55 @@ namespace Astra.Tests
         [UnityTest, Timeout(220000)] public IEnumerator KnightEquipped()=>RunCampaign(0,127,true);
         [UnityTest, Timeout(220000)] public IEnumerator MageEquipped()=>RunCampaign(1,127,true);
 
-        IEnumerator RunCampaign(int who,int seed=41,bool equipped=false)
+        [UnityTest, Timeout(220000)] public IEnumerator BarbarianSnow()=>RunCampaign(2,41,false,Battlefield.Pass);
+        [UnityTest] public IEnumerator FrontierAbilitiesRespectRangeAndVictoryCount()
+        {
+            for(int who=2;who<=3;who++)
+            {
+                typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,who);
+                yield return Start();
+                var hero=Read<Transform>("hero");
+                hero.SetPositionAndRotation(Vector3.forward*18,Quaternion.identity);
+                m.StartWave();
+                m.timer=20;
+                Health Target(Vector3 offset)
+                {
+                    var f=Call("CreateEnemy",Breed.Elite,0,0f);
+                    Get<Transform>(f,"body").position=hero.position+offset;
+                    return Get<Health>(f,"hp");
+                }
+                var front=Target(Vector3.forward*4);
+                var behind=Target(Vector3.back*4);
+                var far=Target(Vector3.forward*12);
+                var outside=Target(Vector3.right*10);
+                float start=front.Value;
+                var profile=Read<HeroProfile>("profile");
+                profile.Win();
+                Assert.IsFalse((bool)Call("ActivateUltimate"));
+                profile.Win();
+                Assert.IsTrue((bool)Call("ActivateUltimate"));
+                Assert.IsFalse((bool)Call("ActivateUltimate"));
+                Assert.Less(front.Value,start);
+                Assert.AreEqual(who==2,behind.Value<start);
+                Assert.AreEqual(who==3,far.Value<start);
+                Assert.AreEqual(start,outside.Value);
+                if(who==2)
+                {
+                    Call("TickUltimate",.3f);
+                    Call("TickUltimate",.3f);
+                    Assert.AreEqual(0,Read<int>("spins"));
+                }
+                Assert.AreEqual(0,Read<HeroProfile[]>("profiles")[who==2?3:2].victories);
+            }
+        }
+        [UnityTest, Timeout(220000)] public IEnumerator RangerEmber()=>RunCampaign(3,41,false,Battlefield.Caldera);
+        [UnityTest, Timeout(220000)] public IEnumerator BarbarianEmber()=>RunCampaign(2,127,true,Battlefield.Caldera);
+        [UnityTest, Timeout(220000)] public IEnumerator RangerSnow()=>RunCampaign(3,127,true,Battlefield.Pass);
+
+        IEnumerator RunCampaign(int who,int seed=41,bool equipped=false,Battlefield arena=Battlefield.Forest)
         {
             typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,who);
+            typeof(Session).GetField("map",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,arena);
             yield return Start();
             var talents=Read<Progression>("talents");
             var plots=Read<List<Plot>>("plots");
@@ -507,11 +571,15 @@ namespace Astra.Tests
             {
                 profile.Win();profile.Win();
                 foreach(int item in new[]{0,2,4}) Assert.IsTrue(profile.Toggle(item));
-                Assert.AreEqual(120,(float)typeof(Session).GetProperty("MaxHp",Private).GetValue(game));
-                health.Heal(profile.ExtraHP,game.rules.heroHP+profile.ExtraHP);
+                Assert.AreEqual(who==2?145:who==3?110:120,(float)typeof(Session).GetProperty("MaxHp",Private).GetValue(game));
+                health.Heal(profile.ExtraHP,(float)typeof(Session).GetProperty("MaxHp",Private).GetValue(game));
             }
             bool alive=true;
-            string name=who==0?"Knight":"Mage";
+            string name=new[]{"Knight","Mage","Barbarian","Ranger"}[who]+" "+arena;
+            Assert.AreEqual(arena,game.Terrain);
+            Assert.AreEqual(1,game.champions.Count(actor=>actor.activeSelf));
+            Assert.IsTrue(game.champions[who].GetComponentInChildren<Animator>().isHuman);
+            Assert.AreEqual(12,plots.Select(p=>p.position).Distinct().Count());
             while(!m.Finished)
             {
                 if(talents.Choosing)
@@ -562,7 +630,7 @@ namespace Astra.Tests
                             hero.rotation=Quaternion.LookRotation(aim);
                             yaw.SetValue(game,hero.eulerAngles.y);
                         }
-                        float range=talents.Range(who==1?game.rules.spellReach:game.rules.reach);
+                        float range=talents.Range(who%2==1?game.rules.spellReach:game.rules.reach+(who==2?.6f:0));
                         if(aim.magnitude>range*.82f)
                         {
                             var dir=aim.normalized;
@@ -574,7 +642,7 @@ namespace Astra.Tests
                             Call("PlaceHero",hero.position+dir*(game.rules.speed*.1f*(1+profile.Speed+talents.Bonus(Talent.Steps))));
                         }
                         if(aim.magnitude<=range) Call("BeginAttack");
-                        if(aim.magnitude<=(who==0?4.7f:18) && (bool)Call("ActivateUltimate")) ultimates++;
+                        if(aim.magnitude<=(who%2==0?4.7f:18) && (bool)Call("ActivateUltimate")) ultimates++;
                     }
                 }
                 Assert.Less(m.seconds,1500);

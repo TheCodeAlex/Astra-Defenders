@@ -5,15 +5,16 @@ namespace Astra
 {
     public partial class Session
     {
-        readonly HeroProfile[] profiles=new HeroProfile[2];
+        readonly HeroProfile[] profiles=new HeroProfile[HeroNames.Length];
         HeroProfile profile;
         int owner,workshop=-1;
         float ultimateLeft,shieldLeft;
         Transform ward;
         Material wardSkin;
-        float AttackPeriod=>(owner==1?.65f:rules.attackDelay)/(1+talents.Bonus(Talent.Haste)+profile.Haste);
-        float UltimatePeriod=>(owner==0?18:22)*profile.Recovery;
-        static string UltimateName(int id)=>id==0?"Щит рассвета":"Звездопад";
+        float AttackPeriod=>BaseDelay(owner)/(1+talents.Bonus(Talent.Haste)+profile.Haste);
+        float UltimatePeriod=>Cooldowns[owner]*profile.Recovery;
+        int spins;
+        float spinDelay;
 
         void InitProfiles()
         {
@@ -28,7 +29,38 @@ namespace Astra
             if(Free || !hp.Alive || !profile.Unlocked || match.phase!=Phase.Fighting ||
                ultimateLeft>0 || dodgeLeft>0 || Configuring) return false;
             var center=hero.position;
-            if(owner==1)
+            if(owner==2)
+            {
+                windingUp=false;
+                stride=null;
+                actionEnd=Time.time+.8f;
+                swing=Mathf.Max(swing,.8f);
+                animator.CrossFadeInFixedTime("Spin",.04f,0,0);
+                spins=3;
+                spinDelay=0;
+                TickUltimate(0);
+            }
+            else if(owner==3)
+            {
+                sound.Play(Cue.Bolt);
+                stride=null;
+                actionEnd=Time.time+.39f;
+                animator.CrossFadeInFixedTime("Shoot",.04f,0,0);
+                var start=center+up;
+                for(int i=-5;i<=5;i++)
+                {
+                    var end=start+Quaternion.Euler(0,8*i,0)*hero.forward*24;
+                    Trail(new[]{start,end},i%2==0?4:5,.38f);
+                }
+                foreach(var f in foes)
+                {
+                    var delta=f.Pos-center;
+                    if(!f.hp.Alive || delta.sqrMagnitude>24*24 || Angle(delta,hero.forward)>40) continue;
+                    Sparks(f.Pos+up,ElementColor(),8,2);
+                    Hurt(f,HeroDamage()*6);
+                }
+            }
+            else if(owner==1)
             {
                 Foe aim=null;
                 float best=float.MaxValue;
@@ -82,6 +114,19 @@ namespace Astra
         {
             ultimateLeft=Mathf.Max(0,ultimateLeft-dt);
             shieldLeft=hp.Alive?Mathf.Max(0,shieldLeft-dt):0;
+            if(!hp.Alive || match.phase!=Phase.Fighting) spins=0;
+            if(spins>0 && (spinDelay-=dt)<=0)
+            {
+                spins--;
+                spinDelay+=.29f;
+                sound.Play(Cue.Slash);
+                Burst(hero.position,6,HeroDamage()*1.45f,null,0);
+                hp.Heal(8,MaxHp);
+                var arc=new Vector3[27];
+                for(int i=0;i<arc.Length;i++)
+                    arc[i]=hero.position+up*(.32f+spins*.53f)+Quaternion.Euler(0,i*12+spins*120,0)*forward*(3+i*.11f);
+                Trail(arc,4,.34f);
+            }
             if(ward)
             {
                 ward.gameObject.SetActive(shieldLeft>0);
@@ -92,7 +137,7 @@ namespace Astra
 
         void MasteryHUD()
         {
-            Color c=owner==0?Gold:Lilac;
+            Color c=RangedHero?Lilac:Gold;
             Frame(22,644,234,64,profile.Unlocked?c:Brass);
             Text(30,648,218,$"Герой   •   Ур. {profile.Level} / {HeroProfile.LevelCap}",14,Paper,true);
             for(int i=0;i<HeroProfile.LevelCap;i++)

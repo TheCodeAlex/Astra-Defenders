@@ -168,6 +168,7 @@ namespace Astra
             flash=.22f;
             sound.Play(Cue.Hurt);
             if(owner==0) immune=.32f;
+            if(owner==2) immune=.22f;
             damage*=(1-profile.Guard)*(shieldLeft>0?.35f:1f);
             if(!hp.Hit(damage*(1-talents.Bonus(Talent.StoneSkin)))) {Flinch();return;}
             dodgeLeft=actionEnd=0;
@@ -223,7 +224,7 @@ namespace Astra
                 Debug.LogWarning("Rejoining lane "+f.lane);
                 f.chasing=false;
                 f.stuck=0;
-                moved=routes[f.lane]*Mathf.Max(4,from.magnitude);
+                moved=ArenaLayout.Road(map,routes[f.lane],Mathf.Clamp(Dot(from,routes[f.lane]),4,45));
             }
             f.body.position=moved;
         }
@@ -258,7 +259,7 @@ namespace Astra
                 }
                 var lane=routes[f.lane];
                 float distance=Distance(f.Pos,hero.position);
-                float leash=Distance(hero.position,lane*Mathf.Clamp(Dot(hero.position,lane),0,45));
+                float leash=Distance(hero.position,ArenaLayout.Road(map,lane,Mathf.Clamp(Dot(hero.position,lane),0,45)));
                 float aggro=f.chasing?(f.Ranged?10:6):(f.Ranged?6:3);
                 f.chasing=hp.Alive && leash<=8 && distance<=aggro;
                 float radius=f.Ranged?8:f.Boss?2:1.55f;
@@ -275,8 +276,10 @@ namespace Astra
                     float progress=Dot(f.Pos,lane);
                     if(!f.chasing && progress>7)
                     {
-                        float waypoint=progress>26?24:progress>14?12:5;
-                        point=lane*waypoint+Cross(lane,up)*f.offset;
+                        float waypoint=map==Battlefield.Forest?(progress>26?24:progress>14?12:5):progress-2;
+                        point=ArenaLayout.Road(map,lane,waypoint,-f.offset);
+                        if(map!=Battlefield.Forest && (point-f.Pos).sqrMagnitude>.001f)
+                            f.body.rotation=Quaternion.LookRotation(point-f.Pos);
                     }
                     Navigate(f,point,Mathf.Min(diff.magnitude-reach,f.stats.speed*speed*dt));
                 }

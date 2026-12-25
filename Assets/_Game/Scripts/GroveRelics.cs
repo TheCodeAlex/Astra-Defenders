@@ -5,7 +5,31 @@ namespace Astra
 {
     sealed partial class Grove
     {
-        Mesh crownCoin,blade;
+        Mesh crownCoin,blade,bolt;
+
+        public void Quarrel(Transform item)
+        {
+            if(!bolt)
+            {
+                basis=Quaternion.Euler(90,0,0);
+                Round(down*.58f,.043f,.043f,1,12,8);
+                Round(up*.38f,.135f,0,.37f,21,4,45);
+                Round(up*.32f,.08f,.08f,.08f,20);
+                for(int i=0;i<3;i++)
+                {
+                    var wing=Rad(i*120)*.16f;
+                    var a=down*.6f;
+                    Face(a,a+wing,a+up*.35f,20);
+                    Face(a,a+up*.35f,a+wing,20);
+                }
+                bolt=Bake("Falcon bolt");
+            }
+            item.GetComponent<MeshFilter>().sharedMesh=bolt;
+            item.GetComponent<Renderer>().sharedMaterial=paint;
+            item.localScale=one;
+            item.GetComponent<TrailRenderer>().startWidth=.11f;
+            item.Find("Plume").gameObject.SetActive(false);
+        }
 
         public void GoldPiece(Transform item)
         {

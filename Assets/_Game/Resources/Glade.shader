@@ -1,5 +1,6 @@
 Shader "Astra/Glade"
 {
+    Properties { _Biome("Landscape",Float)=0 }
     SubShader
     {
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
@@ -15,6 +16,7 @@ Shader "Astra/Glade"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             struct V {float4 p:POSITION;};
+            float _Biome;
             struct F {float4 p:SV_POSITION;float3 world:TEXCOORD0;float fog:TEXCOORD1;};
             F Vert(V v)
             {
@@ -44,6 +46,15 @@ Shader "Astra/Glade"
                 float sun=smoothstep(.35,.7,patches+.09*Noise(p*.32+_Time.y*.045)-edges*.20);
                 half3 grass=lerp(half3(.043,.185,.115),half3(.237,.43,.105),sun);
                 grass=lerp(grass,half3(.35,.29,.135),1-smoothstep(2.58,3.55+.87*patches,road));
+                if(_Biome>1.5)
+                {
+                    float fissure=abs(Noise(p*.24+patches*.36)-.5);
+                    float heat=(1-smoothstep(.002,.026,fissure))*smoothstep(.38,.62,Noise(p*.11));
+                    grass=lerp(half3(.048,.028,.052),half3(.22,.073,.059),sun);
+                    grass+=half3(1.7,.17,.014)*heat*(.84+.16*sin(_Time.y*2+p.x));
+                }
+                else if(_Biome>.5)
+                    grass=lerp(half3(.21,.42,.65),half3(.78,.89,.98),sun);
                 Light light=GetMainLight(TransformWorldToShadowCoord(f.world));
                 grass*=lerp(half3(.43,.58,.67),half3(1,1,1),light.shadowAttenuation);
                 return half4(MixFog(grass,f.fog),1);

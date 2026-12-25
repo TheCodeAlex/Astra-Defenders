@@ -46,14 +46,19 @@ namespace Astra
                 var v=Point(pos);
                 Panel(v.x-size/2,v.y-size/2,size,size,c);
             }
-            var matrix=GUI.matrix;
-            RotateUI(cx,cy,-yaw);
             var laneColor=new Color(.27f,.4f,.43f,.55f);
-            Panel(cx-4,cy-70,8,140,laneColor);
-            Panel(cx-70,cy-4,140,8,laneColor);
-            GUI.matrix=matrix;
             for(int i=0;i<4;i++)
             {
+                int stepSize=map==Battlefield.Forest?45:5;
+                for(int z=0;z<45;z+=stepSize)
+                {
+                    var a=Point(ArenaLayout.Road(map,routes[i],z));
+                    var d=Point(ArenaLayout.Road(map,routes[i],z+stepSize))-a;
+                    var matrix=GUI.matrix;
+                    RotateUI(a.x,a.y,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg);
+                    Panel(a.x,a.y-4,d.magnitude+.5f,8,laneColor);
+                    GUI.matrix=matrix;
+                }
                 var pos=Point(routes[i]*45);
                 var labelPos=(pos-new Vector2(cx,cy))*1.26f;
                 bool active=(match.Plan.mask & (1<<i))!=0;
@@ -65,8 +70,7 @@ namespace Astra
                     var soft=c;soft.a=.48f*(1-pulse);
                     Diamond(pos.x,pos.y,10+11*pulse,soft);
                     Diamond(pos.x,pos.y,9,c);
-                    var towards=new Vector2(cx,cy)-pos;
-                    var pip=pos+towards*(.12f+.63f*pulse);
+                    var pip=Point(ArenaLayout.Road(map,routes[i],45*(.88f-.63f*pulse)));
                     Diamond(pip.x,pip.y,4,c);
                 }
             }
@@ -88,7 +92,7 @@ namespace Astra
             Meter(66,50,201,match.core.Value/rules.coreHP,CoreColor,6);
             for(int i=1;i<4;i++) Panel(65+i*50.25f,50,2,6,Ink);
             Panel(37,76,16,5,Coral);Panel(43,70,5,17,Coral);
-            Text(66,61,108,hp.Alive?(choice==0?"РЫЦАРЬ":"МАГ"):"ВОЗРОЖДЕНИЕ",13,flash>0?Coral:Muted);
+            Text(66,61,108,hp.Alive?HeroNames[owner]:"ВОЗРОЖДЕНИЕ",13,flash>0?Coral:Muted);
             Text(154,60,126,hp.Alive?$"{Mathf.CeilToInt(hp.Value)} / {MaxHp}":$"{revive:0.0} с",15,Paper,true);
             Meter(66,88,201,hp.Value/MaxHp,Coral);
             if(healUntil>Time.time || coreAlarm>Time.time)
@@ -125,8 +129,8 @@ namespace Astra
             }
             Frame(274,651,732,55,Brass);
             Key(282,150,"WASD","Движение");
-            Key(437,124,"ЛКМ",choice==1?"Выстрел":"Взмах");
-            CooldownBar(444,111,swing,AttackPeriod,choice==1?school[1]:Gold);
+            Key(437,124,"ЛКМ",RangedHero?"Выстрел":"Взмах");
+            CooldownBar(444,111,swing,AttackPeriod,RangedHero?school[1]:Gold);
             Key(566,152,"Shift",dash>0?$"{dash:0.0} с":"Рывок",dash<=0);
             CooldownBar(573,138,dash,rules.dashDelay,Mint);
             Key(723,135,"E","Башня",nearby!=null);
@@ -238,7 +242,7 @@ namespace Astra
             Text(360,104,560,award,16,won?Gold:Muted,true);
             Text(360,144,560,won?"Бастион защищён":"Ядро разрушено",32,won?Mint:Coral,true);
             int seconds=(int)match.seconds;
-            Text(360,197,560,$"Волна  {match.wave+1} / {match.plans.Length}     •     Время  {seconds/60:D2}:{seconds%60:D2}",18,Gold,true);
+            Text(360,199,560,$"{MapNames[(int)map]}   •   Волна {match.wave+1} / {match.plans.Length}   •   {seconds/60:D2}:{seconds%60:D2}",17,Gold,true);
             void Stat(int row,string name,string value)
             {
                 float y=250+row*34;

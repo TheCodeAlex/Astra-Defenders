@@ -83,7 +83,7 @@ namespace Astra
                 champions[menuHover].GetComponentInChildren<Animator>().CrossFadeInFixedTime("Idle",.18f,0,0);
             menuHover=index;
             if(index>=0)
-                champions[index].GetComponentInChildren<Animator>().CrossFadeInFixedTime(index==0?"Guard":"Salute",.15f,0,0);
+                champions[index].GetComponentInChildren<Animator>().CrossFadeInFixedTime(index%2==0?"Guard":"Salute",.15f,0,0);
         }
     }
 }

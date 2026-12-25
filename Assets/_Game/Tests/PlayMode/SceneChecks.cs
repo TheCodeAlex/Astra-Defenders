@@ -14,12 +14,13 @@ namespace Astra.Tests
             yield return null;
             var menu=Object.FindAnyObjectByType<Session>();
             Assert.IsTrue(menu.menu);
+            Assert.AreEqual(4,menu.champions.Length);
             foreach(var hero in menu.champions)
             {
-                var a=hero.GetComponentInChildren<Animator>();
+                var a=hero.GetComponentInChildren<Animator>(true);
                 Assert.IsTrue(a.isHuman);
                 Assert.IsNotNull(a.runtimeAnimatorController);
-                foreach(var renderer in hero.GetComponentsInChildren<Renderer>())
+                foreach(var renderer in hero.GetComponentsInChildren<Renderer>(true))
                     Assert.AreEqual("Universal Render Pipeline/Lit",renderer.sharedMaterial.shader.name);
             }
             yield return SceneManager.LoadSceneAsync("Arena_01");

@@ -17,12 +17,16 @@ namespace Astra
         Texture2D palette;
         Material paint;
         Quaternion basis=Quaternion.identity;
+        Battlefield map;
+        bool paving;
+        Vector3 Warp(Vector3 p)=>p+right*ArenaLayout.Bend(map,p.z);
         float Range(float a,float b)=>Mathf.Lerp(a,b,(float)rng.NextDouble());
         int Pick(int first,int count)=>first+rng.Next(count);
         static Vector3 Rad(float degrees)=>Quaternion.Euler(0,degrees,0)*forward;
 
         void Face(Vector3 a,Vector3 b,Vector3 c,int k)
         {
+            if(paving){a=Warp(a);b=Warp(b);c=Warp(c);}
             int n=v.Count;
             v.Add(basis*a); v.Add(basis*b); v.Add(basis*c);
             Vector2 point=new((k+.5f)/64f,.5f);
@@ -166,6 +170,14 @@ namespace Astra
 
         void Fir(Vector3 p,float h)
         {
+            if(map==Battlefield.Caldera)
+            {
+                float radius=h*.135f;
+                Round(p,radius,radius*.76f,h*.65f,13,6);
+                Round(p+up*h*.65f,radius*.76f,radius*.74f,h*.018f,31,6);
+                Round(p+up*h*.668f,radius*.74f,radius*.49f,h*.23f,14,6);
+                return;
+            }
             Round(p,h*.06f,h*.025f,h*.64f,12,5);
             int k=Pick(5,3);
             float turn=Range(0,60);
@@ -173,6 +185,8 @@ namespace Astra
             {
                 float r=h*(.26f-.038f*j);
                 Round(p+up*h*(.17f+j*.166f),r,0,h*.40f,k+j,8,turn+j*24);
+                if(map==Battlefield.Pass)
+                    Round(p+up*h*(.245f+j*.166f),r*.87f,0,h*.34f,28,8,turn+j*24);
             }
         }
 
@@ -210,6 +224,7 @@ namespace Astra
 
         void Lane()
         {
+            paving=map!=Battlefield.Forest;
             // Staggered paving blocks and worn stone curbs.
             for(int j=0;j<46;j++)
             {
@@ -228,9 +243,10 @@ namespace Astra
                     Block(new(sign*2.88f,0,z),.34f,Range(.055f,.14f),.96f,Pick(15,3),Range(-5,5));
                 }
             }
+            paving=false;
             for(int n=0;n<3;n++)
             {
-                Vector3 p=new(n==1?-5:5,0,10+n*12);
+                var p=ArenaLayout.Pad(map,forward,n);
                 Round(p,1.98f,1.89f,.14f,14,12);
                 Round(p+up*.14f,1.79f,1.75f,.05f,19,12);
                 Round(p+up*.19f,1.68f,1.64f,.04f,15,12);
@@ -307,6 +323,7 @@ namespace Astra
 
         public void Create(Session session)
         {
+            map=session.Terrain;
             string[] colors={
                 "427856","589453","6C9D46","799F43","A8BC54",  // meadow
                 "123C3E","174841","1B5B4C","237052","388354","559657","85AC60",
@@ -318,6 +335,7 @@ namespace Astra
                 "266452","398454","75A43E","ACCD54",
                 "19536A","267D76","33A18B","79D8AE"
             };
+            if(map!=Battlefield.Forest) TintLandscape(colors);
             palette=new Texture2D(64,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
             for(int i=0;i<colors.Length;i++)
             {
@@ -328,7 +346,9 @@ namespace Astra
             paint=new Material(Shader.Find("Universal Render Pipeline/Lit"));
             paint.SetTexture("_BaseMap",palette);
             paint.SetFloat("_Smoothness",.02f);
-            RenderSettings.fogColor=new Color(.62f,.79f,.84f);
+            RenderSettings.fogColor=map switch {
+                Battlefield.Pass=>new Color(.72f,.84f,.99f),Battlefield.Caldera=>new Color(.76f,.38f,.3f),
+                _=>new Color(.62f,.79f,.84f)};
             RenderSettings.fogStartDistance=30; RenderSettings.fogEndDistance=101;
             session.view.backgroundColor=RenderSettings.fogColor;
             if(RenderSettings.sun) RenderSettings.sun.intensity=1.16f;
@@ -342,6 +362,7 @@ namespace Astra
                         root.GetComponent<Renderer>().enabled=false; break;
                     case "Clearing":
                         ground=new Material(Resources.Load<Shader>("Glade"));
+                        ground.SetFloat("_Biome",(int)map);
                         root.GetComponent<Renderer>().sharedMaterial=ground;
                         break;
                 }
@@ -369,8 +390,9 @@ namespace Astra
                 for(int i=0;i<4;i++)
                 {
                     basis=Quaternion.Euler(0,90*i,0);
-                    Gate(); Meadow();
-                    Orchard(i);
+                    Gate();
+                    if(map==Battlefield.Forest){Meadow();Orchard(i);}
+                    else Frontier(session);
                     Batch("Wildflowers and ruins "+i);
                 }
             }

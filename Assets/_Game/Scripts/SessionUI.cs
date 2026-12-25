@@ -59,7 +59,8 @@ namespace Astra
             {
                 Frame(378,185,524,390,Brass);
                 Text(378,215,524,"Пауза",36,Gold,true);
-                Text(378,278,524,$"Волна {match.wave+1}     Побеждено {match.kills}",20,Paper,true);
+                Text(378,265,524,MapNames[(int)map],18,Mint,true);
+                Text(378,295,524,$"Волна {match.wave+1}     Побеждено {match.kills}",17,Paper,true);
                 if(Button(455,340,370,"Продолжить")){paused=false;Time.timeScale=1;CursorState();}
                 if(Button(455,405,370,"Настройки")) OpenOptions();
                 if(Button(455,470,370,"Выбор героя")) Load("MainMenu");

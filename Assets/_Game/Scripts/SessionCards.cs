@@ -14,12 +14,12 @@ namespace Astra
 
         string Title(Talent t)=>t switch
         {
-            Talent.Volley=>choice==1?"Двойной выстрел":"Эхо клинка",
+            Talent.Volley=>RangedHero?"Двойной выстрел":"Эхо клинка",
             Talent.Blast=>"Ударная волна",
-            Talent.Orbit=>choice==1?"Звёздные сферы":"Вихрь клинков",
-            Talent.Fire=>choice==1?"Огненный шар":"Огненный клинок",
-            Talent.Ice=>choice==1?"Ледяной шар":"Ледяной клинок",
-            Talent.Spark=>choice==1?"Грозовой шар":"Клинок грозы",
+            Talent.Orbit=>RangedHero?"Звёздные сферы":"Вихрь клинков",
+            Talent.Fire=>owner==3?"Огненный болт":RangedHero?"Огненный шар":"Огненный клинок",
+            Talent.Ice=>owner==3?"Ледяной болт":RangedHero?"Ледяной шар":"Ледяной клинок",
+            Talent.Spark=>owner==3?"Грозовой болт":RangedHero?"Грозовой шар":"Клинок грозы",
             Talent.Meteor=>"Огненный дождь",
             _=>Cards[(int)t]
         };
@@ -29,7 +29,7 @@ namespace Astra
             switch(t)
             {
                 case Talent.Volley:
-                    return (choice==1?"Второй шар за выстрел":"Повторный взмах через 0,18 с")+
+                    return (RangedHero?"Второй снаряд за выстрел":"Повторный взмах через 0,18 с")+
                         $"\n{mods.Extra(rank)*100:0}% от урона атаки";
                 case Talent.Blast:
                     return $"Взрыв в радиусе {mods.splashRadius:0.#} м\n{rank*mods.splashPower*100:0}% урона соседям";

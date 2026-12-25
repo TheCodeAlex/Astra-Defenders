@@ -114,11 +114,12 @@ namespace Astra
         {
             var root=new GameObject("Sunlit pollen");
             root.transform.SetParent(transform,false);
-            root.transform.position=up*.2f;
+            bool snow=Terrain==Battlefield.Pass;
+            root.transform.position=up*(snow?8:.2f);
             var ps=root.AddComponent<ParticleSystem>();
             ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             var main=ps.main;
-            main.maxParticles=menu?36:380;
+            main.maxParticles=menu?36:snow?1050:380;
             main.startLifetime=new ParticleSystem.MinMaxCurve(4,8);
             main.startSize=new ParticleSystem.MinMaxCurve(.045f,.135f);
             main.startSpeed=0;
@@ -127,16 +128,16 @@ namespace Astra
             shape.shapeType=ParticleSystemShapeType.Box;
             shape.scale=menu?new Vector3(12,1,8):new Vector3(76,1,76);
             var emission=ps.emission;
-            emission.rateOverTime=menu?5:58;
+            emission.rateOverTime=menu?5:snow?165:58;
             var drift=ps.velocityOverLifetime;
             drift.enabled=true;
-            drift.x=.23f;drift.y=.34f;drift.z=.12f;
+            drift.x=snow?.62f:.23f;drift.y=snow?-1.35f:.34f;drift.z=.12f;
             var size=ps.sizeOverLifetime;
             size.enabled=true;
             size.size=new ParticleSystem.MinMaxCurve(1,new AnimationCurve(
                 new Keyframe(0,0),new Keyframe(.24f,1),new Keyframe(.72f,.76f),new Keyframe(1,0)));
             var renderer=root.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial=RuneMaterial(4,1);
+            renderer.sharedMaterial=RuneMaterial(snow?1:Terrain==Battlefield.Caldera?0:4,1);
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             ps.Play();
         }

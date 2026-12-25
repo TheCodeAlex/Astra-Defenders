@@ -98,7 +98,18 @@ public static class FirstMap
         EditorUtility.SetDirty(controller);
     }
 
-    static GameObject Hero(string name,string item)
+    [MenuItem("Astra/Refresh additional heroes")]
+    public static void ExtraHeroes()
+    {
+        const string folder=Root+"Resources/Champions";
+        if(!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(Root+"Resources","Champions");
+        Hero("barbarian","axe_2handed","barbarian");
+        Hero("rogue_hooded","crossbow_1handed","rogue");
+        MotionLibrary.Generate();
+        Debug.Log("ASTRA_HEROES_OK");
+    }
+
+    static GameObject Hero(string name,string item,string texture=null)
     {
         var root=new GameObject(name);
         var body=(GameObject)PrefabUtility.InstantiatePrefab(Asset<GameObject>(Kit+name+".prefab"),root.transform);
@@ -108,10 +119,13 @@ public static class FirstMap
         var hand=body.GetComponentsInChildren<Transform>(true).First(t=>t.name=="handslot.r");
         PrefabUtility.InstantiatePrefab(Asset<GameObject>(Kit+item+".prefab"),hand);
         foreach(var r in root.GetComponentsInChildren<Renderer>(true))
-            r.sharedMaterials=r.sharedMaterials.Select(_=>Asset<Material>(Kit+name+"_texture.mat")).ToArray();
+            r.sharedMaterials=r.sharedMaterials.Select(_=>Asset<Material>(Kit+(texture??name)+"_texture.mat")).ToArray();
         foreach(var component in root.GetComponentsInChildren<Component>(true))
             if(component is Animator || component is Renderer) PrefabUtility.RecordPrefabInstancePropertyModifications(component);
-        return Save(root,name);
+        if(texture==null) return Save(root,name);
+        var saved=PrefabUtility.SaveAsPrefabAsset(root,Root+"Resources/Champions/"+name+".prefab");
+        Object.DestroyImmediate(root);
+        return saved;
     }
 
     static GameObject Enemy()

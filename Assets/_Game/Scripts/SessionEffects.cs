@@ -54,7 +54,7 @@ namespace Astra
         readonly Stack<OrbShot> idleShots=new();
         readonly List<(LineRenderer ring,float until,float span,float size)> pulses=new();
         readonly Stack<LineRenderer> idleLines=new();
-        readonly List<(LineRenderer line,float end)> activeLines=new();
+        readonly List<(LineRenderer line,float end,float duration)> activeLines=new();
         const int LineBudget=72;
 
         void DisposeEffects()
@@ -79,7 +79,7 @@ namespace Astra
             Sparks(b,2,6,2.1f);
         }
 
-        void Trail(Vector3[] points,int kind)
+        void Trail(Vector3[] points,int kind,float duration=.18f)
         {
             if(activeLines.Count>=LineBudget) return;
             LineRenderer line;
@@ -100,7 +100,7 @@ namespace Astra
             line.startWidth=.31f; line.endWidth=.12f;
             line.positionCount=points.Length;
             line.SetPositions(points);
-            activeLines.Add((line,Time.time+.18f));
+            activeLines.Add((line,Time.time+duration,duration));
         }
 
         LineRenderer Ring(Vector3 center,float radius,Material material,float width)
@@ -198,7 +198,7 @@ namespace Astra
             for(int i=activeLines.Count-1;i>=0;i--)
             {
                 var effect=activeLines[i];
-                float fade=(effect.end-Time.time)/.18f;
+                float fade=(effect.end-Time.time)/effect.duration;
                 if(fade>0){effect.line.widthMultiplier=fade;continue;}
                 effect.line.gameObject.SetActive(false);
                 idleLines.Push(effect.line);

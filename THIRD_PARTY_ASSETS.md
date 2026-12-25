@@ -6,6 +6,8 @@
 
 ## KayKit Adventurers — Kay Lousberg
 
+Для варвара и следопыта импортируются barbarian, rogue_hooded, axe_2handed, crossbow_1handed, соответствующие материалы, текстуры и клипы 2H_Melee_Attack_Chop, 2H_Melee_Attack_Spin и 1H_Ranged_Shooting. Игровые префабы в Resources/Champions ссылаются на локальный пакет. После импорта их можно пересобрать через Astra → Refresh additional heroes. Рельефы RimeSeal и EmberSeal созданы для проекта в Blender.
+
 - [Страница автора](https://kaylousberg.itch.io/kaykit-adventurers). Автор указывает CC0 для базового набора. Канал приобретения локальной копии и условия конкретной поставки не установлены, поэтому исходники пакета исключены из Git.
 - Локальная поставка KayKit - Adventurers Character Pack for Unity.unitypackage. Версия в имени отсутствует. SHA-256 D0530D86C173CE538ED214D87B35A78CFD66C1670FE84D56A752D9231A0247C8.
 - Выборочный импорт через Tools/ImportKayKit.ps1. В проекте используются рыцарь, маг, меч, посох, аватар, текстуры и материалы. Помимо Idle, Running_A, 1H_Melee_Attack_Slice_Horizontal и Spellcast_Shoot подключены боковой бег, ходьба назад, уклонения, боевая стойка, реакция на урон, диагональный удар и поднятие посоха. MotionLibrary.Generate также подключает Take Damage из соответствующих наборов монстров.

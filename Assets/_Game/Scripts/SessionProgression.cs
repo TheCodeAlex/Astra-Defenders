@@ -8,8 +8,8 @@ namespace Astra
     public partial class Session
     {
         Progression talents;
-        float MaxHp=>rules.heroHP+talents.Bonus(Talent.Vitality)+profile.ExtraHP;
-        float HeroDamage()=>talents.Attack(rules,Random.value)*profile.Damage;
+        float MaxHp=>BaseHealth(owner)+talents.Bonus(Talent.Vitality)+profile.ExtraHP;
+        float HeroDamage()=>talents.Attack(rules,Random.value)*profile.Damage*Power(owner);
         static readonly string[] Cards={
             "Жизненная сила","Регенерация","Целитель","Усиленное лечение","Каменная кожа",
             "Мощь","Быстрые удары","Точность","Сокрушение","Длинная рука",
@@ -65,6 +65,7 @@ namespace Astra
         {
             var position=hero.position+up+hero.right*offset;
             var orb=MagicOrb(position,hero.rotation,ElementColor(),.65f);
+            if(owner==3) grove.Quarrel(orb);
             bolts.Add(new Bolt{body=orb,remaining=talents.Range(rules.spellReach),damage=HeroDamage()*power});
         }
         void MoveBolts(float dt)
@@ -72,7 +73,7 @@ namespace Astra
             for(int i=bolts.Count-1;i>=0;i--)
             {
                 var b=bolts[i];
-                float length=Mathf.Min(b.remaining,dt*rules.spellSpeed);
+                float length=Mathf.Min(b.remaining,dt*rules.spellSpeed*(owner==3?1.5f:1));
                 var from=b.body.position-up;
                 var dir=b.body.forward;
                 Foe aim=null;

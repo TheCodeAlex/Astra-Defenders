@@ -146,7 +146,7 @@ namespace Astra
             while(satellitesHero.Count<count)
             {
                 var item=MagicOrb(hero.position+up,Quaternion.identity,2,.48f);
-                if(choice==0) grove.SpectralBlade(item);
+                if(!RangedHero) grove.SpectralBlade(item);
                 satellitesHero.Add(item);
             }
             float previous=orbitAngle;

@@ -6,7 +6,9 @@ namespace Astra
     {
         static readonly string[,] items={
             {"Клинок зари","Шпага ветра","Латы бастиона","Панцирь стража","Перо сокола","Печать солнца"},
-            {"Посох кометы","Жезл бури","Мантия жизни","Плащ сумерек","Крыло феи","Звёздные часы"}
+            {"Посох кометы","Жезл бури","Мантия жизни","Плащ сумерек","Крыло феи","Звёздные часы"},
+            {"Клык горы","Секира бури","Шкура медведя","Кираса предков","Коготь рыси","Руна ярости"},
+            {"Глаз ястреба","Тетива ветра","Жилет охотника","Плащ разведки","След волка","Клык дракона"}
         };
         static readonly string[] traits={"+12% урона","+15% скорости атаки","+20 здоровья","−14% получаемого урона","+8% скорости бега","−20% отката ульты"};
         static readonly string[] slots={"ОРУЖИЕ","ДОСПЕХ","ТАЛИСМАН"};
@@ -49,9 +51,9 @@ namespace Astra
         void OutfitArt()
         {
             var p=profiles[workshop];
-            bool knight=workshop==0;
-            float x=knight?607:31,l=knight?408:872;
-            var c=knight?Gold:Mint;
+            bool leftSide=workshop%2==0;
+            float x=leftSide?607:31,l=leftSide?408:872;
+            var c=leftSide?Gold:Mint;
             Frame(x,26,642,668,Brass);
             Text(x+26,45,380,"СНАРЯЖЕНИЕ",24,Paper);
             Text(x+409,51,214,"Один предмет в ячейке",14,Muted,true);
@@ -80,19 +82,19 @@ namespace Astra
             }
             Panel(x+26,497,590,1,Brass);
             Text(x+26,508,590,"ПКМ   /   "+UltimateName(workshop)+"     •     "+(p.Unlocked?"Открыто":"Уровень 3 за две победы"),18,c);
-            Text(x+26,546,590,knight?"Удар по кругу, +30 здоровья и −65% входящего урона на 5 с.":"Удар по группе в направлении взгляда. Замедляет на 3 с.",15,Paper);
-            Text(x+26,575,590,$"Перезарядка   {(knight?18:22)*p.Recovery:0.#} с",14,Muted);
+            Text(x+26,546,590,UltimateInfo[workshop],15,Paper);
+            Text(x+26,575,590,$"Перезарядка   {Cooldowns[workshop]*p.Recovery:0.#} с",14,Muted);
             Text(x+26,617,590,"Победа в 20 волнах даёт +1 уровень и +1% урона до ур. 10.",15,Gold);
             Text(x+26,646,590,"Души, уровни боя и карточки действуют только в текущем матче.",14,Muted);
 
             Frame(l-181,41,362,105,c);
-            Text(l-181,50,362,(knight?"РЫЦАРЬ":"МАГ")+"   •   УРОВЕНЬ "+p.Level,21,c,true);
+            Text(l-181,50,362,HeroNames[workshop]+"   •   УРОВЕНЬ "+p.Level,21,c,true);
             for(int i=0;i<HeroProfile.LevelCap;i++)
                 Panel(l-148+i*30,95,26,6,i<p.Level?c:Ocean);
             Text(l-171,106,342,$"Побед   {p.victories}    •    "+(p.Max?"Максимальный уровень":"Уровень за победу"),14,Paper,true);
             Frame(l-182,514,364,101,Brass);
-            Text(l-178,519,356,$"Здоровье  {rules.heroHP+p.ExtraHP}    •    Урон  {rules.strike*p.Damage:0.#}",16,Paper,true);
-            Text(l-178,549,356,$"Атак в секунду  {(1+p.Haste)/(knight?rules.attackDelay:.65f):0.00}    •    Бег  {rules.speed*(1+p.Speed):0.#} м/с",14,Paper,true);
+            Text(l-178,519,356,$"Здоровье  {BaseHealth(workshop)+p.ExtraHP}    •    Урон  {rules.strike*Power(workshop)*p.Damage:0.#}",16,Paper,true);
+            Text(l-178,549,356,$"Атак в секунду  {(1+p.Haste)/BaseDelay(workshop):0.00}    •    Бег  {rules.speed*(1+p.Speed):0.#} м/с",14,Paper,true);
             Text(l-178,578,356,$"Защита предметов   {p.Guard*100:0}%",14,Muted,true);
             if(Button(l-182,634,170,"Назад")) {workshop=-1;return;}
             if(Button(l,634,182,"В бой")){choice=workshop;Load("Arena_01");}

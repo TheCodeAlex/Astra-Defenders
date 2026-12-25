@@ -18,7 +18,10 @@ namespace Astra
             else if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraLoad")>=0)
                 StartCoroutine(LoadProbe());
             else if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraSmoke")>=0)
+            {
+                Application.runInBackground=true;
                 StartCoroutine(Probe());
+            }
         }
 
         IEnumerator Capture(string name,float wait=.8f)
@@ -82,6 +85,18 @@ namespace Astra
             {
                 yield return new WaitForSecondsRealtime(3);
                 yield return Capture("Selection");
+                ShowHero(2);
+                if(!champions[1].activeSelf || champions[0].activeSelf){Application.Quit(45);yield break;}
+                ShowHero(3);
+                map=Battlefield.Pass;
+                yield return Capture("Frontiers",.55f);
+                workshop=2;
+                Equip(2,2);
+                yield return Capture("BarbarianGear",.22f);
+                if(profiles[2].ExtraHP!=20 || profiles[3].ExtraHP!=0){Application.Quit(43);yield break;}
+                workshop=-1;
+                ShowHero(0);ShowHero(1);
+                map=Battlefield.Forest;
                 workshop=0;
                 Equip(0,0);Equip(0,2);Equip(0,4);
                 yield return Capture("KnightGear",.28f);
@@ -145,6 +160,11 @@ namespace Astra
             {
                 Debug.LogError("ASTRA invalid scene or rig "+choice);
                 Application.Quit(2);
+                yield break;
+            }
+            if(choice>=2)
+            {
+                yield return FrontierPreview();
                 yield break;
             }
             if(step==2)
@@ -370,6 +390,38 @@ namespace Astra
             yield return Capture("Results",.32f);
             if(match.phase!=Phase.Defeat){Application.Quit(14);yield break;}
             Debug.Log("ASTRA_UI_OK");
+            choice=2;map=Battlefield.Pass;
+            Load("Arena_01");
+        }
+
+        IEnumerator FrontierPreview()
+        {
+            string title=choice==2?"Pass":"Caldera";
+            if(!Build(nearby,0,0) || profile.Unlocked || !Resources.Load<GameObject>(choice==2?"RimeSeal":"EmberSeal"))
+            {Application.Quit(41);yield break;}
+            yaw=0;pitch=19;
+            hero.position=forward*8;
+            yield return Capture(title,.55f);
+            if(cameraLift<10 || view.transform.position.y<5.4f)
+            {Debug.LogError("ASTRA keep blocks camera");Application.Quit(46);yield break;}
+            Debug.Log("ASTRA_KEEP_CLEAR "+title);
+            hero.position=forward*33+right*ArenaLayout.Bend(map,33);
+            yaw=choice==2?14:-22;pitch=9;
+            yield return Capture(title+"Gate",.32f);
+            yaw=0;pitch=22;hero.position=forward*11;
+            match.StartWave();match.timer=10;
+            var target=CreateEnemy(Breed.Elite,0,0);
+            target.body.position=hero.position+forward*3;
+            yield return null;
+            BeginAttack();
+            yield return Capture(title+"Attack",choice==2?.31f:.2f);
+            if(!animator.GetCurrentAnimatorStateInfo(0).IsName(choice==2?"Cleave":"Shoot"))
+            {Application.Quit(44);yield break;}
+            profile.Win();profile.Win();
+            if(!ActivateUltimate() || ActivateUltimate()) {Application.Quit(42);yield break;}
+            yield return Capture(title+"Ultimate",.08f);
+            Debug.Log("ASTRA_FRONTIER_OK "+title);
+            if(choice==2){choice=3;map=Battlefield.Caldera;Load("Arena_01");yield break;}
             Debug.Log("ASTRA_SMOKE_OK");
             Application.Quit(0);
         }

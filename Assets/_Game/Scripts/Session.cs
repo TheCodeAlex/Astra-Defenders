@@ -41,14 +41,16 @@ namespace Astra
             talents=new Progression(rules.growth);
             InitOptions();
             InitProfiles();
+            InitRoster();
+            if(!menu && map!=Battlefield.Forest)
+                for(int i=0;i<pads.Length;i++)
+                    pads[i].position=ArenaLayout.Pad(map,routes[i/3],i%3)+up*pads[i].position.y;
             grove=gameObject.AddComponent<Grove>();
             grove.Create(this);
             if(menu)
             {
                 view.fieldOfView=49;
                 view.transform.rotation=Quaternion.Euler(1.5f,0,0);
-                for(int i=0;i<champions.Length;i++)
-                    champions[i].transform.position+=right*(i==0?-.5f:.5f);
             }
             hp=new Health(MaxHp);
             foreach(var t in pads) plots.Add(new Plot{position=t.position});
@@ -196,12 +198,13 @@ namespace Astra
             if(windingUp || swing>0 || !hp.Alive || Free || dodgeLeft>0) return;
             swing=AttackPeriod;
             windingUp=true;
-            impactDelay=Mathf.Min(choice==1?.20f:.17f,swing*.45f);
+            impactDelay=Mathf.Min(owner==2?.29f:RangedHero?.20f:.17f,swing*.45f);
             diagonal=choice==0 && !diagonal && Time.time-lastCut<1.4f;
             lastCut=Time.time;
-            actionEnd=Time.time+Mathf.Min(.46f,swing);
+            actionEnd=Time.time+Mathf.Min(owner==2?.65f:.46f,swing);
             stride=null;
-            animator.CrossFadeInFixedTime(choice==1?"Cast":diagonal?"Diagonal":"Attack",.045f,0,0);
+            string motion=owner switch {1=>"Cast",2=>"Cleave",3=>"Shoot",_=>diagonal?"Diagonal":"Attack"};
+            animator.CrossFadeInFixedTime(motion,.045f,0,0);
         }
 
         void AdvanceAttack(float dt)
@@ -210,7 +213,7 @@ namespace Astra
             if(!hp.Alive || selected!=null){windingUp=false;return;}
             if((impactDelay-=dt)>0) return;
             windingUp=false;
-            if(choice==1){Cast();return;}
+            if(RangedHero){Cast();return;}
             Slash(1);
             if(talents.Rank(Talent.Volley)>0) echoDelay=.18f;
         }
@@ -220,9 +223,10 @@ namespace Astra
             sound.Play(Cue.Slash);
             var p=hero.position;
             var arc=new Vector3[13];
-            float range=talents.Range(rules.reach);
+            float range=talents.Range(rules.reach+(owner==2?.6f:0));
+            float halfArc=owner==2?90:60;
             for(int i=0;i<arc.Length;i++)
-                arc[i]=p+up*(power<1?.65f:diagonal?1.95f-i*.13f:1)+Quaternion.Euler(0,i*10-60,0)*hero.forward*range;
+                arc[i]=p+up*(power<1?.65f:diagonal?1.95f-i*.13f:1)+Quaternion.Euler(0,(i-6)*halfArc/6,0)*hero.forward*range;
             Trail(arc,power<1?2:ElementColor());
             for(int i=0;i<arc.Length;i++) arc[i]=Lerp(p+up,arc[i],.82f)+up*.12f;
             Trail(arc,4);
@@ -230,7 +234,7 @@ namespace Astra
             foreach(var f in foes)
             {
                 var offset=f.Pos-p;
-                if(f.hp.Alive && offset.magnitude<=range && Dot(offset.normalized,hero.forward)>=.5f)
+                if(f.hp.Alive && offset.magnitude<=range && Dot(offset.normalized,hero.forward)>=(owner==2?0:.5f))
                 {
                     HeroImpact(f,HeroDamage()*power);
                     hitsLanded++;
@@ -252,13 +256,19 @@ namespace Astra
             var target=hero.position+up*1.8f+Quaternion.Euler(0,yaw,0)*right*.95f;
             // Lift only when a large model lies behind the hero in the camera corridor.
             float required=0;
+            var inverse=Quaternion.Euler(0,-yaw,0);
             void Avoid(Vector3 center,float radius,float height)
             {
-                var p=Quaternion.Euler(0,-yaw,0)*(center-target);
-                if(p.z>-.3f || p.z< -9 || Mathf.Abs(p.x)>radius) return;
+                var p=inverse*(center-target);
+                if(p.z>-.3f || p.z< -cameraRange-radius || Mathf.Abs(p.x)>radius) return;
                 float angle=Mathf.Atan2(height-1.8f,Mathf.Max(.35f,-p.z-radius*.55f))*Mathf.Rad2Deg;
                 required=Mathf.Max(required,Mathf.Min(65,angle+6)-pitch);
             }
+            // The keep's collider stops at the plinth. The battlements and floating gem extend above it.
+            Avoid(zero,2.85f,5.3f);
+            Avoid(coreGem.position,1.56f,8.2f);
+            foreach(var rock in grove.outcrops)
+                Avoid(rock.center,2.65f,rock.height);
             if(king!=null) Avoid(king.Pos,2.1f,4.9f);
             foreach(var foe in foes)
                 if(foe.breed==Breed.Elite && foe.hp.Alive) Avoid(foe.Pos,1.3f,3.35f);

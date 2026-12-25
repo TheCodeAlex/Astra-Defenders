@@ -4,6 +4,13 @@ namespace Astra.Tests
 {
     public class ProfileTests
     {
+        [Test] public void AllFourHeroesKeepSeparateSaves()
+        {
+            var keys=new System.Collections.Generic.HashSet<string>();
+            for(int i=0;i<4;i++) Assert.IsTrue(keys.Add(HeroProfile.Key(i)));
+            Assert.AreEqual("Astra.Knight.v1",HeroProfile.Key(0));
+            Assert.AreEqual("Astra.Mage.v1",HeroProfile.Key(1));
+        }
         [Test] public void LegacySoulsDoNotCreateVictories()
         {
             const string key="Astra.Test.OldProfile";

@@ -32,8 +32,8 @@ namespace Astra
 
     public partial class Session
     {
-        readonly string[] recordKeys={"Astra.Best.Knight.v1","Astra.Best.Mage.v1"};
-        readonly BestRun[] records=new BestRun[2];
+        readonly string[] recordKeys={"Astra.Best.Knight.v1","Astra.Best.Mage.v1","Astra.Best.Barbarian.v1","Astra.Best.Ranger.v1"};
+        readonly BestRun[] records=new BestRun[HeroNames.Length];
         bool newBest,runRecorded;
         int previousLevel;
 
