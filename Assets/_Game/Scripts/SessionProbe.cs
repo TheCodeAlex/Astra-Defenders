@@ -16,10 +16,15 @@ namespace Astra
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraMix")>=0)
                 StartCoroutine(MixCheck());
             else if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraLoad")>=0)
+            {
+                Application.runInBackground=true;
                 StartCoroutine(LoadProbe());
+            }
             else if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraSmoke")>=0)
             {
                 Application.runInBackground=true;
+                // This opt-in test uses virtual devices, even when the editor takes focus.
+                InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
                 StartCoroutine(Probe());
             }
         }
@@ -90,22 +95,28 @@ namespace Astra
                 ShowHero(3);
                 map=Battlefield.Pass;
                 yield return Capture("Frontiers",.55f);
-                workshop=2;
+                SetWorkshop(2);
                 Equip(2,2);
                 yield return Capture("BarbarianGear",.22f);
                 if(profiles[2].ExtraHP!=20 || profiles[3].ExtraHP!=0){Application.Quit(43);yield break;}
-                workshop=-1;
+                SetWorkshop(3);
+                for(int i=0;i<5;i++) profiles[3].Win();
+                Equip(3,1);Equip(3,3);Equip(3,5);
+                yield return Capture("RangerGear",.28f);
+                TurnHero(155);
+                yield return Capture("RangerBack",.28f);
+                SetWorkshop(-1);
                 ShowHero(0);ShowHero(1);
                 map=Battlefield.Forest;
-                workshop=0;
+                SetWorkshop(0);
                 Equip(0,0);Equip(0,2);Equip(0,4);
                 yield return Capture("KnightGear",.28f);
                 if(profiles[1].ExtraHP!=0 || profiles[0].ExtraHP!=20){Application.Quit(36);yield break;}
-                workshop=1;
+                SetWorkshop(1);
                 for(int i=0;i<5;i++) profiles[1].Win();
                 Equip(1,1);Equip(1,3);Equip(1,5);
                 yield return Capture("MageGear",.28f);
-                workshop=-1;
+                SetWorkshop(-1);
                 Debug.Log("ASTRA_GEAR_OK");
                 OpenOptions();
                 yield return Capture("Settings",.4f);

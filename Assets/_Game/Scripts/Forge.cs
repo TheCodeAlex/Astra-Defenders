@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using static UnityEngine.Vector3;
+
+namespace Astra
+{
+    // The Blender meshes encode the palette column in UV.x. No material instances per actor.
+    sealed class Forge : MonoBehaviour
+    {
+        static readonly string[] Helms={"SunCrest","MoonCrest","HornCrest","HawkCrest"};
+        static readonly string[] Coats={"LionPlate","StarMantle","BearHide","ForestCoat"};
+        static readonly string[] Weapons={"DawnBlade","CometStaff","MountainFang","HawkBow"};
+        static readonly string[] Alternatives={"DawnRapier","StormRod","TempestAxe","WindBow"};
+        static readonly string[] Shrines={"OakShrine","IceShrine","ForgeShrine"};
+        readonly Dictionary<string,Mesh> meshes=new();
+        readonly List<Texture2D> textures=new();
+        readonly Material[] finishes=new Material[3];
+        readonly MeshRenderer[] arms=new MeshRenderer[4],coats=new MeshRenderer[4],pins=new MeshRenderer[4];
+        readonly MeshRenderer[] plates=new MeshRenderer[4];
+
+        void Awake()
+        {
+            string[] palette=Resources.Load<TextAsset>("Forge/Palette").text.Trim().Split(' ');
+            for(int i=0;i<finishes.Length;i++)
+            {
+                var albedo=new Texture2D(32,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
+                var glow=new Texture2D(32,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
+                textures.Add(albedo);textures.Add(glow);
+                for(int j=0;j<palette.Length;j++)
+                {
+                    if(!ColorUtility.TryParseHtmlString("#"+palette[j],out var c)) throw new FormatException("Forge palette");
+                    if(i==1 && j>=5 && j<=8) c=Color.Lerp(c,new Color(1,.74f,.25f),.32f);
+                    if(i==2 && j>=5 && j<=8) c=Color.Lerp(new Color(.18f,.31f,.58f),new Color(.78f,1,1),(j-5)/3f);
+                    albedo.SetPixel(j,0,c);
+                    bool lit=j is 11 or 14 or 17 or 20 or 28 or 29 || (i>0 && j==8);
+                    glow.SetPixel(j,0,lit?c:Color.black);
+                }
+                albedo.Apply(false,true);glow.Apply(false,true);
+                var mat=finishes[i]=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                mat.name="Astra forge "+i;
+                mat.SetTexture("_BaseMap",albedo);
+                mat.SetFloat("_Metallic",i==0?.08f:.26f);
+                mat.SetFloat("_Smoothness",i==0?.21f:.42f);
+                mat.EnableKeyword("_EMISSION");
+                mat.SetTexture("_EmissionMap",glow);
+                mat.SetColor("_EmissionColor",Color.white*(i==0?.46f:1.2f));
+                mat.enableInstancing=true;
+            }
+        }
+
+        Mesh Model(string key)
+        {
+            if(meshes.TryGetValue(key,out var result)) return result;
+            var source=Resources.Load<GameObject>("Forge/"+key);
+            if(!source) throw new InvalidOperationException("Missing Forge/"+key);
+            return meshes[key]=source.GetComponentInChildren<MeshFilter>().sharedMesh;
+        }
+
+        MeshRenderer Mount(Transform anchor,string key,Vector3 position,Quaternion rotation,float scale=1)
+        {
+            var obj=new GameObject(key,typeof(MeshFilter),typeof(MeshRenderer));
+            obj.transform.SetParent(anchor,false);
+            obj.transform.SetLocalPositionAndRotation(position,rotation);
+            obj.transform.localScale=one*scale;
+            obj.GetComponent<MeshFilter>().sharedMesh=Model(key);
+            var r=obj.GetComponent<MeshRenderer>();
+            r.sharedMaterial=finishes[0];
+            return r;
+        }
+
+        public void Dress(Transform actor,int id,HeroProfile profile,bool preview)
+        {
+            var bones=actor.GetComponentsInChildren<Transform>(true);
+            Transform Anchor(string socket)=>Array.Find(bones,b=>b.name==socket);
+            var hand=Anchor("handslot.r");
+            var chest=Anchor("chest");
+            var head=Anchor("head");
+            if(!hand || !chest || !head) throw new InvalidOperationException("Incomplete rig: "+actor.name);
+            foreach(var r in hand.GetComponentsInChildren<Renderer>(true)) r.enabled=false;
+            Mount(head,Helms[id],zero,Quaternion.identity);
+            coats[id]=Mount(chest,Coats[id],zero,Quaternion.identity);
+            plates[id]=Mount(chest,"Lamellar",zero,Quaternion.identity);
+            pins[id]=Mount(chest,"Clasp"+id,zero,Quaternion.identity);
+            // The crossbow points down local Z. Other weapons extend along local Y.
+            var display=!preview?Quaternion.identity:id switch
+            {
+                0=>Quaternion.Euler(30,0,-20),
+                1=>Quaternion.Euler(30,0,-49),
+                2=>Quaternion.Euler(21,0,-24),
+                _=>Quaternion.Euler(-22,-18,0)
+            };
+            arms[id]=Mount(hand,Weapons[id],zero,display);
+            Refresh(id,profile);
+        }
+
+        public void Refresh(int id,HeroProfile profile)
+        {
+            void Set(MeshRenderer r,string name,int slot)
+            {
+                r.GetComponent<MeshFilter>().sharedMesh=Model(name);
+                r.name=name;
+                r.sharedMaterial=finishes[profile.Has(slot)?1:profile.Has(slot+1)?2:0];
+            }
+            Set(arms[id],profile.Has(1)?Alternatives[id]:Weapons[id],0);
+            Set(coats[id],Coats[id],2);
+            Set(plates[id],profile.Has(3)?"Aegis":"Lamellar",2);
+            plates[id].enabled=profile.Has(2) || profile.Has(3);
+            Set(pins[id],profile.Has(4)?"SwiftCharm":profile.Has(5)?"StarCharm":"Clasp"+id,4);
+        }
+
+        public void Landscape(Session session,Grove grove)
+        {
+            if(session.menu)
+            {
+                foreach(int side in new[]{-1,1})
+                    Mount(transform,"Standard",new Vector3(side*5.2f,0,3.8f),Quaternion.Euler(0,180+side*24,0),1.26f);
+                return;
+            }
+            Mount(transform,"CoreLanterns",zero,Quaternion.identity);
+            for(int i=0;i<4;i++)
+            {
+                var lane=Quaternion.Euler(0,90*i,0)*forward;
+                void Monument(float z,float side,float scale)
+                {
+                    var p=ArenaLayout.Road(session.Terrain,lane,z,side);
+                    Mount(transform,Shrines[(int)session.Terrain],p,Quaternion.LookRotation(-p),scale);
+                    grove.scenery.Add((p,1.14f*scale+.2f,3.7f*scale));
+                }
+                Monument(17,-6.8f,.78f);
+                Monument(28,6.8f,.86f);
+                Monument(40,7.5f,1.3f);
+                Monument(40,-7.5f,1.3f);
+            }
+        }
+
+        void OnDestroy()
+        {
+            foreach(var mat in finishes) if(mat) Destroy(mat);
+            foreach(var tex in textures) Destroy(tex);
+        }
+    }
+}

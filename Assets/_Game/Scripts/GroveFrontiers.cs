@@ -5,7 +5,7 @@ namespace Astra
 {
     sealed partial class Grove
     {
-        public readonly System.Collections.Generic.List<(Vector3 center,float height)> outcrops=new();
+        public readonly System.Collections.Generic.List<(Vector3 center,float radius,float height)> scenery=new();
 
         void TintLandscape(string[] colors)
         {
@@ -45,7 +45,7 @@ namespace Astra
             {
                 var p=new Vector3(15+9*(j%4)+Range(-1,1),0,15+8*(j/4)+Range(-1,1));
                 float h=j%4==0?1.7f:Range(2,6);
-                if(h>1.8f) outcrops.Add((basis*p,h+.15f));
+                if(h>1.8f) scenery.Add((basis*p,2.65f,h+.15f));
                 Round(p,2.65f,2.26f,.19f,ice?28:13,10);
                 if(!ice) Round(p+up*.19f,2.1f,1.97f,.04f,31,10);
                 for(int n=0;n<7;n++)

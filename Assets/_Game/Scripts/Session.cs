@@ -22,6 +22,7 @@ namespace Astra
         Transform hero;
         Animator animator;
         Grove grove;
+        Forge forge;
         float yaw, pitch=23, dash, swing, revive, immune, flash;
         float impactDelay;
         bool windingUp;
@@ -47,6 +48,10 @@ namespace Astra
                     pads[i].position=ArenaLayout.Pad(map,routes[i/3],i%3)+up*pads[i].position.y;
             grove=gameObject.AddComponent<Grove>();
             grove.Create(this);
+            forge=gameObject.AddComponent<Forge>();
+            forge.Landscape(this,grove);
+            for(int i=0;i<champions.Length;i++)
+                if(menu || i==choice) forge.Dress(champions[i].transform,i,profiles[i],menu);
             if(menu)
             {
                 view.fieldOfView=49;
@@ -90,7 +95,7 @@ namespace Astra
         {
             if(workshop>=0)
             {
-                if(Keyboard.current!=null && Keyboard.current.escapeKey.wasPressedThisFrame) workshop=-1;
+                if(Keyboard.current!=null && Keyboard.current.escapeKey.wasPressedThisFrame) SetWorkshop(-1);
                 return;
             }
             if(HandleOptions()) return;
@@ -267,8 +272,8 @@ namespace Astra
             // The keep's collider stops at the plinth. The battlements and floating gem extend above it.
             Avoid(zero,2.85f,5.3f);
             Avoid(coreGem.position,1.56f,8.2f);
-            foreach(var rock in grove.outcrops)
-                Avoid(rock.center,2.65f,rock.height);
+            foreach(var obstacle in grove.scenery)
+                Avoid(obstacle.center,obstacle.radius,obstacle.height);
             if(king!=null) Avoid(king.Pos,2.1f,4.9f);
             foreach(var foe in foes)
                 if(foe.breed==Breed.Elite && foe.hp.Alive) Avoid(foe.Pos,1.3f,3.35f);

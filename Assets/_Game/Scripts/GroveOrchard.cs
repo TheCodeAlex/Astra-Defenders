@@ -34,11 +34,12 @@ namespace Astra
             for(int n=0;n<28;n++)
             {
                 var p=new Vector3(Range(8,47),.015f,Range(9,44));
-                float scale=Range(.4f,.86f);
+                // At a low camera angle shrubs by the keep must stay below the hero's cape emblem.
+                float scale=Range(.4f,.86f)*Mathf.Lerp(.44f,1,Mathf.InverseLerp(18,36,p.magnitude));
                 for(int j=0;j<3;j++)
                 {
                     var q=p+Rad(j*120+n*17)*scale*.76f;
-                    Crown(q-down*.22f,scale*Range(.59f,.94f),j==1&&n%4==0?scheme:38);
+                    Crown(q+up*.085f,scale*Range(.59f,.94f),j==1&&n%4==0?scheme:38);
                 }
                 for(int j=0;j<7;j++)
                 {

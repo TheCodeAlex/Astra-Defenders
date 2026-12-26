@@ -4,6 +4,44 @@ namespace Astra
 {
     public partial class Session
     {
+        Quaternion fittingPose;
+        bool turning;
+        float dragX;
+        void SetWorkshop(int id)
+        {
+            if(workshop>=0) champions[workshop].transform.rotation=fittingPose;
+            turning=false;
+            PreviewPose(-1);
+            workshop=id;
+            if(id>=0) fittingPose=champions[id].transform.rotation;
+        }
+
+        void TurnHero(float degrees)
+        {
+            champions[workshop].transform.Rotate(Vector3.up,degrees,Space.World);
+        }
+
+        void InspectHero(float x)
+        {
+            var ev=Event.current;
+            if(ev.button!=0) return;
+            var area=new Rect(x-197,147,394,365);
+            if(ev.type==EventType.MouseDown && area.Contains(ev.mousePosition))
+            {
+                turning=true;
+                dragX=ev.mousePosition.x;
+                ev.Use();
+            }
+            if(!turning) return;
+            if(ev.type==EventType.MouseDrag)
+            {
+                TurnHero((dragX-ev.mousePosition.x)*.8f);
+                dragX=ev.mousePosition.x;
+                ev.Use();
+            }
+            if(ev.rawType==EventType.MouseUp || ev.type==EventType.MouseLeaveWindow) turning=false;
+        }
+
         static readonly string[,] items={
             {"Клинок зари","Шпага ветра","Латы бастиона","Панцирь стража","Перо сокола","Печать солнца"},
             {"Посох кометы","Жезл бури","Мантия жизни","Плащ сумерек","Крыло феи","Звёздные часы"},
@@ -23,6 +61,17 @@ namespace Astra
                 RotateUI(x,y,36);
                 Panel(x-2,y-13,4,19,c);Diamond(x,y-13,3,c);
                 if(workshop==1) {Diamond(x,y-9,9,c);Diamond(x,y-9,5,Ink);}
+                else if(workshop==2)
+                {
+                    Panel(x-9,y-12,18,6,c);
+                    Diamond(x-8,y-9,6,c);Diamond(x+8,y-9,6,c);
+                }
+                else if(workshop==3)
+                {
+                    Panel(x-10,y-6,20,3,c);
+                    Panel(x-10,y-5,2,6,c);Panel(x+8,y-5,2,6,c);
+                    Panel(x-10,y,20,1,c);
+                }
                 else Panel(x-8,y+5,16,3,c);
                 Panel(x-1,y+7,2,7,c);
             }
@@ -43,6 +92,7 @@ namespace Astra
         bool Equip(int id,int item)
         {
             if(!menu || !profiles[id].Toggle(item)) return false;
+            forge.Refresh(id,profiles[id]);
             if(!isolated) profiles[id].Save(HeroProfile.Key(id));
             sound.Play(Cue.Gold);
             return true;
@@ -53,6 +103,7 @@ namespace Astra
             var p=profiles[workshop];
             bool leftSide=workshop%2==0;
             float x=leftSide?607:31,l=leftSide?408:872;
+            InspectHero(l);
             var c=leftSide?Gold:Mint;
             Frame(x,26,642,668,Brass);
             Text(x+26,45,380,"СНАРЯЖЕНИЕ",24,Paper);
@@ -95,8 +146,8 @@ namespace Astra
             Frame(l-182,514,364,101,Brass);
             Text(l-178,519,356,$"Здоровье  {BaseHealth(workshop)+p.ExtraHP}    •    Урон  {rules.strike*Power(workshop)*p.Damage:0.#}",16,Paper,true);
             Text(l-178,549,356,$"Атак в секунду  {(1+p.Haste)/BaseDelay(workshop):0.00}    •    Бег  {rules.speed*(1+p.Speed):0.#} м/с",14,Paper,true);
-            Text(l-178,578,356,$"Защита предметов   {p.Guard*100:0}%",14,Muted,true);
-            if(Button(l-182,634,170,"Назад")) {workshop=-1;return;}
+            Text(l-178,578,356,$"Защита  {p.Guard*100:0}%    •    Вращение мышью с ЛКМ",14,turning?Gold:Muted,true);
+            if(Button(l-182,634,170,"Назад")) {SetWorkshop(-1);return;}
             if(Button(l,634,182,"В бой")){choice=workshop;Load("Arena_01");}
         }
     }

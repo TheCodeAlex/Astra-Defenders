@@ -79,7 +79,7 @@ namespace Astra
                 if(GUI.Button(gear,GUIContent.none,GUIStyle.none))
                 {
                     sound.Play(Cue.Tap);
-                    workshop=id;PreviewPose(-1);return;
+                    SetWorkshop(id);return;
                 }
             }
             if(Event.current.type==EventType.Repaint) PreviewPose(hovered);
