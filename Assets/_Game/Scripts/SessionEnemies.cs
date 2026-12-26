@@ -128,12 +128,16 @@ namespace Astra
             return f;
         }
 
-        void Hurt(Foe f,float damage)
+        void Hurt(Foe f,float damage)=>ApplyHit(f,new DamageRoll(damage));
+
+        void ApplyHit(Foe f,DamageRoll hit)
         {
             if(!f.hp.Alive || match.Finished) return;
-            float applied=damage*(1-f.stats.armor);
-            ShowDamage(f,Mathf.Min(f.hp.Value,applied));
-            match.dealt+=Mathf.Min(f.hp.Value,applied);
+            float applied=hit.amount*(1-f.stats.armor);
+            float dealt=Mathf.Min(f.hp.Value,applied);
+            if(hit.critical && dealt>0) sound.Play(Cue.Critical);
+            ShowDamage(f,dealt,hit.critical);
+            match.dealt+=dealt;
             if(!f.hp.Hit(applied))
             {
                 if(f.strikeIn<=0 && f.windup<=0 && f.motionTime<=0 && Time.time>=f.reactionReady &&

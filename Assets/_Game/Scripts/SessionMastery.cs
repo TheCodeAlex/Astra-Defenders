@@ -58,7 +58,7 @@ namespace Astra
                     var delta=f.Pos-center;
                     if(!f.hp.Alive || delta.sqrMagnitude>24*24 || Angle(delta,hero.forward)>40) continue;
                     Sparks(f.Pos+up,ElementColor(),8,2);
-                    Hurt(f,HeroDamage()*6);
+                    ApplyHit(f,HeroDamage()*6);
                 }
             }
             else if(owner==1)

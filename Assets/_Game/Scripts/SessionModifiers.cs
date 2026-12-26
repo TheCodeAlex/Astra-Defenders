@@ -42,18 +42,18 @@ namespace Astra
             return Rank(Talent.Spark)>0?2:1;
         }
 
-        // Secondary hits go directly through Hurt. They cannot trigger another chain or blast.
-        void HeroImpact(Foe f,float damage)
+        // Secondary hits go directly through ApplyHit. They cannot trigger another chain or blast.
+        void HeroImpact(Foe f,DamageRoll damage)
         {
             if(!f.hp.Alive || match.Finished) return;
             Vector3 center=f.Pos;
             int fire=Rank(Talent.Fire),ice=Rank(Talent.Ice),spark=Rank(Talent.Spark),blast=Rank(Talent.Blast);
-            Hurt(f,damage*(1+ice*mods.icePower));
+            ApplyHit(f,damage*(1+ice*mods.icePower));
             if(fire>0 && f.hp.Alive)
             {
                 if(f.burnTicks<=0) f.burnTimer=1;
                 f.burnTicks=mods.burnSeconds;
-                f.burnPower=Mathf.Max(f.burnPower,damage*mods.burnPower*fire);
+                f.burnPower=Mathf.Max(f.burnPower,damage.amount*mods.burnPower*fire);
                 Embers(center);
             }
             if(ice>0 && f.hp.Alive)
@@ -70,7 +70,7 @@ namespace Astra
                     if(next==null) break;
                     adjacent.Add(next);
                     Beam(center+up,next.Pos+up,2);
-                    Hurt(next,damage*mods.lightningPower);
+                    ApplyHit(next,damage*mods.lightningPower);
                 }
             }
             if(blast>0) Burst(center,mods.splashRadius,damage*mods.splashPower*blast,f,ElementColor());
@@ -91,12 +91,12 @@ namespace Astra
             return result;
         }
 
-        void Burst(Vector3 point,float radius,float damage,Foe except,int color)
+        void Burst(Vector3 point,float radius,DamageRoll damage,Foe except,int color)
         {
             Shock(point,radius,elements[color]);
             foreach(var other in foes)
                 if(other!=except && other.hp.Alive && (other.Pos-point).sqrMagnitude<=radius*radius)
-                    Hurt(other,damage);
+                    ApplyHit(other,damage);
         }
 
         void Embers(Vector3 point)

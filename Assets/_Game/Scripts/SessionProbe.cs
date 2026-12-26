@@ -361,6 +361,35 @@ namespace Astra
             {Application.Quit(31);yield break;}
             Debug.Log("ASTRA_GATE_OK");
             yield return Capture("Monsters");
+            // Prime the rolling audio buffers before the transient and isolate the cue in this test.
+            var voice=sound.Voice(Cue.Critical);
+            var sources=GetComponents<AudioSource>();
+            foreach(var source in sources) if(source!=voice) source.mute=true;
+            var samples=new float[2048];
+            voice.GetOutputData(samples,0);
+            AudioListener.GetOutputData(samples,0);
+            yield return new WaitForSecondsRealtime(.18f);
+            float peak=0,output=0;
+            HeroImpact(foes[0],talents.RollAttack(rules,0));
+            Hurt(foes[1],20);
+            float started=Time.realtimeSinceStartup;
+            bool captured=false;
+            while(Time.realtimeSinceStartup-started<.38f)
+            {
+                yield return null;
+                voice.GetOutputData(samples,0);
+                foreach(float sample in samples) peak=Mathf.Max(peak,Mathf.Abs(sample));
+                AudioListener.GetOutputData(samples,0);
+                foreach(float sample in samples) output=Mathf.Max(output,Mathf.Abs(sample));
+                if(!captured && Time.realtimeSinceStartup-started>.12f)
+                {
+                    captured=true;
+                    yield return Capture("CriticalHit",.01f);
+                }
+            }
+            foreach(var source in sources) if(source!=voice) source.mute=false;
+            Debug.Log($"ASTRA_CRITICAL peak={peak:F6} output={output:F6} gain={voice.volume:F3}");
+            if(output<.0001f){Application.Quit(49);yield break;}
             hero.position=forward*31+right*3;
             yaw=-12; pitch=8;
             yield return Capture("Gate",.35f);

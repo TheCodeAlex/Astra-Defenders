@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Astra
 {
-    public enum Cue { Slash,Cast,Dash,Fire,Ice,Bolt,Hurt,Build,Gold,Heal,Tap,Horn,Clear,Level,Alarm,Win,Loss }
+    public enum Cue { Slash,Cast,Dash,Fire,Ice,Bolt,Hurt,Build,Gold,Heal,Critical,Tap,Horn,Clear,Level,Alarm,Win,Loss }
 
     // One voice per cue prevents overlapping copies of the same sound during large waves.
     public sealed class Soundscape
@@ -11,7 +11,7 @@ namespace Astra
         readonly AudioSource[] channels=new AudioSource[(int)Cue.Loss+1];
         readonly float[] next=new float[(int)Cue.Loss+1];
         readonly float[] gain=new float[(int)Cue.Loss+1];
-        readonly float[] pitch={1,1.08f,1,1.12f,1.14f,1.08f,.82f,1.16f,1,1,1.32f,1,1,1,.65f,1,1};
+        readonly float[] pitch={1,1.08f,1,1.12f,1.14f,1.08f,.82f,1.16f,1,1,1,1.32f,1,1,1,.65f,1,1};
         Phase last=Phase.Waiting;
         Preferences settings;
         float mix,weight;
@@ -79,16 +79,16 @@ namespace Astra
             float now=Time.unscaledTime;
             if(next[i]>now || Bus(cue)<=0 || !channels[i].clip) return false;
             bool tower=cue==Cue.Fire || cue==Cue.Bolt || cue==Cue.Ice;
-            next[i]=now+(tower?.28f:cue==Cue.Tap?.055f:cue==Cue.Hurt?.34f:cue==Cue.Gold?.12f:.16f);
+            next[i]=now+(cue==Cue.Critical?.40f:tower?.28f:cue==Cue.Tap?.055f:cue==Cue.Hurt?.34f:cue==Cue.Gold?.12f:.16f);
             var channel=channels[i];
             float level=cue switch {
-                Cue.Tap=>.24f,Cue.Gold=>.22f,Cue.Heal=>.36f,Cue.Alarm=>.51f,
+                Cue.Critical=>.31f,Cue.Tap=>.24f,Cue.Gold=>.22f,Cue.Heal=>.36f,Cue.Alarm=>.51f,
                 Cue.Horn=>.38f,Cue.Slash or Cue.Cast=>.39f,Cue.Hurt=>.37f,
                 Cue.Win or Cue.Loss=>.64f,_=>tower?.29f:.42f
             };
             gain[i]=level*Mathf.Lerp(1,.17f,Mathf.InverseLerp(6,40,distance));
             channel.volume=gain[i]*Bus(cue);
-            channel.pitch=pitch[i]*(tower||cue==Cue.Slash||cue==Cue.Cast?1f+((variant++%5)-2)*.026f:1);
+            channel.pitch=pitch[i]*(tower||cue==Cue.Slash||cue==Cue.Cast||cue==Cue.Critical?1f+((variant++%5)-2)*.026f:1);
             channel.Play();
             return true;
         }

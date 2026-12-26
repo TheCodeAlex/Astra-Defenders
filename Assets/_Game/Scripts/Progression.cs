@@ -3,6 +3,19 @@ using UnityEngine;
 
 namespace Astra
 {
+    // Keep the original roll with the damage through travel time, armor and secondary hits.
+    public readonly struct DamageRoll
+    {
+        public readonly float amount;
+        public readonly bool critical;
+        public DamageRoll(float amount,bool critical=false)
+        {
+            this.amount=amount;
+            this.critical=critical;
+        }
+        public static DamageRoll operator *(DamageRoll hit,float factor)=>new(hit.amount*factor,hit.critical);
+    }
+
     public enum Category { Health, Attack, Modifier, Utility }
 
     public enum Talent
@@ -61,10 +74,11 @@ namespace Astra
         public float OrbChance=>Mathf.Clamp01(growth.orbChance+Bonus(Talent.Healer));
         public float OrbHeal=>growth.orbHeal*(1+Bonus(Talent.Healing));
         public float Range(float distance)=>distance*(1+Bonus(Talent.Reach));
-        public float Attack(Rules r,float roll)
+        public float Attack(Rules r,float roll)=>RollAttack(r,roll).amount;
+        public DamageRoll RollAttack(Rules r,float roll)
         {
             bool crit=roll<r.crit+Bonus(Talent.Precision);
-            return r.strike*(1+Bonus(Talent.Power))*(crit?r.multiplier+Bonus(Talent.Crushing):1);
+            return new DamageRoll(r.strike*(1+Bonus(Talent.Power))*(crit?r.multiplier+Bonus(Talent.Crushing):1),crit);
         }
 
         // The two carries are independent hundredths, reset on each new session.

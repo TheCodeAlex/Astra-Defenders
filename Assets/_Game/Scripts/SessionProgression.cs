@@ -9,7 +9,7 @@ namespace Astra
     {
         Progression talents;
         float MaxHp=>BaseHealth(owner)+talents.Bonus(Talent.Vitality)+profile.ExtraHP;
-        float HeroDamage()=>talents.Attack(rules,Random.value)*profile.Damage*Power(owner);
+        DamageRoll HeroDamage()=>talents.RollAttack(rules,Random.value)*profile.Damage*Power(owner);
         static readonly string[] Cards={
             "Жизненная сила","Регенерация","Целитель","Усиленное лечение","Каменная кожа",
             "Мощь","Быстрые удары","Точность","Сокрушение","Длинная рука",
@@ -51,7 +51,7 @@ namespace Astra
             public Vector3 origin;
             public float traveled;
             public float remaining;
-            public float damage;
+            public DamageRoll damage;
         }
         readonly List<Bolt> bolts=new();
         void Cast()
@@ -103,7 +103,7 @@ namespace Astra
                         {
                             if(neighbour==aim || !neighbour.hp.Alive ||
                                (neighbour.Pos-aim.Pos).sqrMagnitude>2.2f*2.2f) continue;
-                            Hurt(neighbour,b.damage*.4f);
+                            ApplyHit(neighbour,b.damage*.4f);
                             Trail(new[]{aim.Pos+up,neighbour.Pos+up*.8f},ElementColor());
                         }
                     }

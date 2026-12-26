@@ -194,7 +194,7 @@ namespace Astra.Tests
         {
             var audio=Read<Soundscape>("sound");
             Assert.IsTrue(audio.Ready);
-            Assert.AreEqual(19,game.GetComponents<AudioSource>().Length);
+            Assert.AreEqual(2+System.Enum.GetValues(typeof(Cue)).Length,game.GetComponents<AudioSource>().Length);
             foreach(var source in game.GetComponents<AudioSource>())
                 Assert.Greater(source.clip.length,.05f);
             var settings=Read<Preferences>("prefs").Copy();
@@ -202,6 +202,17 @@ namespace Astra.Tests
             audio.SetMix(settings);
             Assert.IsTrue(audio.Play(Cue.Fire));
             Assert.IsFalse(audio.Play(Cue.Fire));
+            Assert.IsTrue(audio.Play(Cue.Critical));
+            Assert.IsFalse(audio.Play(Cue.Critical));
+            Assert.Greater(audio.Voice(Cue.Critical).volume,0);
+            Assert.Less(audio.Voice(Cue.Critical).clip.length,.4f);
+            settings.effects=0;
+            settings.ui=1;
+            audio.SetMix(settings);
+            Assert.AreEqual(0,audio.Voice(Cue.Critical).volume);
+            settings.effects=.7f;
+            settings.ui=0;
+            audio.SetMix(settings);
             Assert.IsFalse(audio.Play(Cue.Tap));
             Assert.Greater(audio.Voice(Cue.Fire).volume,0);
             settings.master=0;audio.SetMix(settings);
@@ -476,7 +487,7 @@ namespace Astra.Tests
             Get<Transform>(a,"body").position=hero.position+hero.forward*3;
             Get<Transform>(b,"body").position=Get<Transform>(a,"body").position+hero.right*1.5f;
             Get<Transform>(c,"body").position=Get<Transform>(a,"body").position+hero.right*3;
-            Call("HeroImpact",a,20f);
+            Call("HeroImpact",a,new DamageRoll(20f));
             Assert.AreEqual(28,Get<Health>(a,"hp").Value,.01f);
             Assert.AreEqual(38,Get<Health>(b,"hp").Value,.01f);
             Assert.AreEqual(50,Get<Health>(c,"hp").Value,.01f);
@@ -550,6 +561,71 @@ namespace Astra.Tests
             Call("TickModifiers",.2f);
             Assert.Less(Get<Health>(f,"hp").Value,first);
             yield return null;
+        }
+
+        [UnityTest] public IEnumerator CriticalFeedback()
+        {
+            var talents=Read<Progression>("talents");
+            var audio=Read<Soundscape>("sound");
+            var target=Call("CreateEnemy",Breed.Armored,0,0f);
+            var hero=Read<Transform>("hero");
+            Get<Transform>(target,"body").position=hero.position+hero.forward*4;
+            var hits=Read<System.Array>("hits");
+            var heavy=talents.RollAttack(game.rules,game.rules.crit)*3;
+            var light=talents.RollAttack(game.rules,0)*.5f;
+            Assert.IsFalse(heavy.critical);
+            Assert.IsTrue(light.critical);
+            Call("HeroImpact",target,heavy);
+            Assert.AreEqual(0,audio.Voice(Cue.Critical).volume);
+            Call("HeroImpact",target,light);
+            Assert.Greater(audio.Voice(Cue.Critical).volume,0);
+            Assert.IsFalse(audio.Play(Cue.Critical),"Same-frame burst must not restart the sound");
+            Call("Hurt",target,5f);
+            Assert.AreEqual(2,Read<int>("nextHit"));
+            var ordinary=hits.GetValue(0);
+            var critical=hits.GetValue(1);
+            Assert.IsFalse(Get<bool>(ordinary,"critical"));
+            Assert.IsTrue(Get<bool>(critical,"critical"));
+            Assert.AreEqual("52",Get<string>(ordinary,"label"));
+            Assert.AreEqual("12!",Get<string>(critical,"label"));
+            var color=(Color)critical.GetType().GetProperty("Tint").GetValue(critical);
+            Assert.Greater(color.r,.95f);
+            Assert.Less(color.g,.35f);
+            Assert.Less(color.b,.35f);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator CriticalProjectile()
+        {
+            typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,1);
+            yield return Start();
+            var audio=Read<Soundscape>("sound");
+            var hero=Read<Transform>("hero");
+            var target=Call("CreateEnemy",Breed.Armored,0,0f);
+            var other=Call("CreateEnemy",Breed.Armored,0,0f);
+            var point=hero.position+hero.forward*4;
+            Get<Transform>(target,"body").position=point;
+            Get<Transform>(other,"body").position=point+hero.right*1.6f;
+            var original=game.rules;
+            game.rules=Object.Instantiate(original);
+            try
+            {
+                game.rules.crit=2;
+                Call("Cast");
+                Assert.AreEqual(0,audio.Voice(Cue.Critical).volume);
+                game.rules.crit=0;
+                Call("MoveBolts",.4f);
+                Assert.Greater(audio.Voice(Cue.Critical).volume,0);
+                var hits=Read<System.Array>("hits");
+                Assert.AreEqual(2,Read<int>("nextHit"));
+                Assert.IsTrue(Get<bool>(hits.GetValue(0),"critical"));
+                Assert.IsTrue(Get<bool>(hits.GetValue(1),"critical"));
+            }
+            finally
+            {
+                Object.Destroy(game.rules);
+                game.rules=original;
+            }
         }
 
         [UnityTest] public IEnumerator RigsAndImpact()
