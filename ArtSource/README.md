@@ -20,3 +20,7 @@ Unity загружает модели из `Assets/_Game/Resources/Forge`. В к
 - Крепления `head`, `chest` и `handslot.r` берутся из скелета KayKit. У арбалета продольная ось Z, у остальных видов оружия Y. Исходные префабы KayKit не изменены.
 
 Проверки PlayMode `ForgeFollowsEquipmentAndRig` и `ShrinesStayOutsidePaths` проверяют смену вещей, вращение модели и расположение ориентиров. Флаг `-astraSmoke` включает дополнительные локальные снимки в Windows-сборке.
+
+## Боевые значки
+
+`./ArtSource/BattleEmblems.ps1` заново рисует `Assets/_Game/Resources/BattleEmblems.png` через WPF в Windows. Атлас состоит из четырёх рядов по четыре ячейки. В начале идут рывок и четыре способности в порядке героев, затем монета, душа и замок. Далее семь модификаторов в порядке перечисления Talent от Volley до Meteor. Последняя ячейка свободна. Затемнение и блик готовности рисует шейдер AbilitySweep.

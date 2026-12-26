@@ -297,6 +297,34 @@ namespace Astra.Tests
             Assert.AreEqual(14,Read<float>("cameraRange"),.1f);
         }
 
+        [UnityTest] public IEnumerator ArcherImpactAndCombatHUD()
+        {
+            Assert.AreEqual(512,Read<Texture2D>("emblems").width);
+            Assert.AreEqual("Astra/AbilitySweep",Read<Material>("sweep").shader.name);
+            var hero=Read<Transform>("hero");
+            var point=hero.position+Vector3.up;
+            var shots=Read<IList>("shots");
+            Call("EnemyShot",point+Vector3.forward*7,point,20f,true);
+            var marker=Get<Transform>(shots[0],"impact");
+            Assert.IsTrue(marker.gameObject.activeSelf);
+            hero.position+=Vector3.right*3;
+            Call("TickEffects",.25f);
+            Assert.AreEqual(point.x,marker.position.x,.01f);
+            Assert.That(Get<Transform>(shots[0],"closing").localScale.x,Is.InRange(.4f,.6f));
+            Call("TickEffects",.4f);
+            Assert.AreEqual(Read<Health>("hp").Value,game.rules.heroHP);
+            Assert.IsFalse(marker.gameObject.activeSelf);
+            Call("EnemyShot",point,Vector3.up,20f,false);
+            Assert.IsFalse(marker.gameObject.activeSelf);
+            Call("ClearShots");
+            Call("EnemyShot",point,hero.position+Vector3.up,20f,true);
+            Assert.AreSame(marker,Get<Transform>(shots[0],"impact"));
+            Assert.IsTrue(marker.gameObject.activeSelf);
+            Call("ClearShots");
+            Assert.IsFalse(marker.gameObject.activeSelf);
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator DodgeMotionAndEnemyRelease()
         {
             var hero=Read<Transform>("hero");

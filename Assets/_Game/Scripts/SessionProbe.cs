@@ -80,6 +80,10 @@ namespace Astra
             float total=0;
             foreach(float dt in times) total+=dt;
             Debug.Log($"ASTRA_LOAD {Screen.width}x{Screen.height} gpu={SystemInfo.graphicsDeviceName} towers={spires.Count} target=80 kills={match.kills} frames={times.Count} fps={times.Count/total:F1} p95ms={1000*times[(int)(.95f*times.Count)]:F1}");
+            // Exercise the same HUD at the load-test window scale, after the FPS sample.
+            testUltimate=true;
+            dash=rules.dashDelay*.35f;
+            ultimateLeft=UltimatePeriod*.65f;
             yield return Capture("Stress",.04f);
             Application.Quit(0);
         }
@@ -298,6 +302,18 @@ namespace Astra
                 if(!ActivateUltimate() || !wardSkin.shader.isSupported || shieldLeft<=0)
                 {Application.Quit(38);yield break;}
                 yield return Capture("DawnShield",.37f);
+                if(!emblems || !sweep || !sweep.shader.isSupported){Application.Quit(56);yield break;}
+                // Deterministic mid-sweep for both clocks in the isolated desktop probe.
+                dash=rules.dashDelay*.5f;
+                ultimateLeft=UltimatePeriod*.25f;
+                prefs.showFPS=true;
+                EnemyShot(hero.position+hero.forward*7+up*1.6f,hero.position+hero.forward*2+up,1,true);
+                yield return Capture("Cooldowns",.10f);
+                dash=ultimateLeft=.05f;
+                yield return Capture("Ready",.18f);
+                if(dash>0 || ultimateLeft>0 || Time.time-dashReadyAt>.42f || Time.time-ultimateReadyAt>.42f)
+                {Application.Quit(57);yield break;}
+                Debug.Log("ASTRA_HUD_OK");
                 choice=1; Load("Arena_01");yield break;
             }
             Time.timeScale=1;
@@ -442,6 +458,9 @@ namespace Astra
             if(!fxShader || !fxShader.isSupported){Application.Quit(25);yield break;}
             if(falling.Count==0 || satellitesHero.Count!=3 || rainTimer<=0) {Application.Quit(11);yield break;}
             Debug.Log("ASTRA_MODIFIERS_OK");
+            paused=true;Time.timeScale=0;CursorState();
+            yield return Capture("PauseSkills",.1f);
+            paused=false;Time.timeScale=1;CursorState();
             profile.Win(500);profile.Win(500);
             if(!ActivateUltimate() || ultimateLeft<=0) {Application.Quit(40);yield break;}
             yield return Capture("Starfall",.075f);

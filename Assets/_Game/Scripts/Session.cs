@@ -62,6 +62,7 @@ namespace Astra
             if(!menu)
             {
                 SetupEnemies();
+                InitCombatHUD();
                 hero=champions[choice].transform;
                 yaw=90*match.Plan.lanes[0];
                 var facing=Quaternion.Euler(0,yaw,0);
@@ -140,6 +141,7 @@ namespace Astra
             float dt=Time.deltaTime;
             match.seconds+=dt;
             hp.Heal(dt*talents.Bonus(Talent.Regeneration),MaxHp);
+            UpdateHealthTrails(dt);
             TickEffects(dt);
             TickUltimate(dt);
             AnimateSpires();
@@ -147,6 +149,7 @@ namespace Astra
             coreGem.Rotate(0,40*dt,0);
             flash-=dt;
             swing-=dt;
+            if(dash>0 && dash<=dt) dashReadyAt=Time.time;
             dash-=dt;
             immune-=dt;
             if(!hp.Alive)

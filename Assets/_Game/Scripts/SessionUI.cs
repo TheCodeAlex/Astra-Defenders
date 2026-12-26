@@ -57,8 +57,9 @@ namespace Astra
             GUI.matrix=screenMatrix;
             if((draft??prefs).showFPS)
             {
-                Panel(0,0,86,24,Ink);
-                Text(0,-1,86,fpsText,13,Mint,true);
+                int x=menu || planning || Configuring?0:20;
+                Panel(x,0,86,18,Ink);
+                Text(x,-3,86,fpsText,12,Mint,true);
             }
         }
         void DrawScreen(float scale)
@@ -68,18 +69,15 @@ namespace Astra
             if(menu) {MenuArt();return;}
             if(godPanel) {GodModePanel();return;}
             if(planning) {Board();return;}
+            // The live HUD has no buttons. Skip IMGUI input and layout passes during combat.
+            if(!Free && Event.current.type!=EventType.Repaint) return;
             CombatFeedback(scale);
             BattleArt(scale);
-            SkillStatus();
-            if(testRun && !Free)
-            {
-                Panel(22,112,245,32,Ink);
-                Text(22,114,245,"F1   •   ТЕСТ"+(heroImmortal?"   •   Герой ∞":"")+(coreImmortal?"   •   Ядро ∞":""),14,Gold,true);
-            }
             if(talents.Choosing) {ShowCards(); return;}
             if(match.Finished) {Results();return;}
             if(paused)
             {
+                PauseSkills();
                 Frame(378,185,524,390,Brass);
                 Text(378,215,524,"Пауза",36,Gold,true);
                 Text(378,265,524,MapNames[(int)map],18,Mint,true);

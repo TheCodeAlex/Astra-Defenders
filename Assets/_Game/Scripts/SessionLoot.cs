@@ -71,6 +71,7 @@ namespace Astra
                 prize.rotation=Quaternion.Euler(0,Time.time*131+(i%7)*51,0)*Quaternion.Euler(77,0,0);
                 if(!clear && !Attracted(prize,radius,dt)) continue;
                 talents.Collect(match,loot[i].gold,loot[i].souls);
+                pickupTime=Time.time;
                 sound.Play(Cue.Gold);
                 prize.gameObject.SetActive(false);
                 savedCoins.Push(prize);

@@ -144,15 +144,18 @@ namespace Astra
         void BattleArt(float scale)
         {
             VitalityHUD();
-            Frame(436,14,408,80,match.Plan.bossLane>=0?Coral:Brass);
-            Text(436,15,408,$"ВОЛНА  {match.wave+1:D2} / {match.plans.Length}      •      {LaneNames()}",18,Paper,true);
-            Text(436,41,408,match.phase==Phase.Waiting?$"До атаки   {Mathf.CeilToInt(match.timer)} с"+(match.wave>0?"      [Пробел] начать":""):$"На поле   {foes.Count}      В пути   {match.pending}",15,Gold,true);
+            bool waiting=match.phase==Phase.Waiting;
+            Panel(470,18,340,58,HudGlass);
+            Text(470,17,340,$"ВОЛНА  {match.wave+1:D2} / {match.plans.Length}     •     {LaneNames()}",16,Paper,true);
+            string info=waiting?$"До атаки   {Mathf.CeilToInt(match.timer)} с"+(match.wave>0?"      [Пробел] начать":"      [E] построить башню"):
+                $"На поле   {foes.Count}      В пути   {match.pending}";
+            Text(470,40,340,info,14,Gold,true);
             for(int i=0;i<match.plans.Length;i++)
             {
-                float x=458+364f*i/(match.plans.Length-1);
-                var color=i==match.wave?Gold:i<match.wave?Mint:match.plans[i].bossLane>=0?Coral:new Color(.32f,.4f,.51f);
-                if(match.plans[i].bossLane>=0 || i==match.wave) Diamond(x,79,8,color);
-                else Panel(x-5,78,10,3,color);
+                float x=490+300f*i/(match.plans.Length-1);
+                var color=i==match.wave?Gold:i<match.wave?Mint:match.plans[i].bossLane>=0?Coral:new Color(.38f,.46f,.58f);
+                if(match.plans[i].bossLane>=0 || i==match.wave) Diamond(x,70,6,color);
+                else Panel(x-4,69,8,2,color);
             }
             if(king!=null)
             {
@@ -170,7 +173,7 @@ namespace Astra
                 Frame(493,125,294,39,Coral);
                 Text(493,128,294,"БОСС   /   "+directions[match.Plan.bossLane].ToUpper(),17,Coral,true);
             }
-            ResourcesHUD();
+            Compass();
             int crowd=0;
             var anchor=view.WorldToViewportPoint(hero.position+up*1.35f);
             float heroX=640+(anchor.x-.5f)*Screen.width/scale;
@@ -183,7 +186,8 @@ namespace Astra
                 if(screen.z<=0) continue;
                 float px=640+(screen.x-.5f)*Screen.width/scale;
                 float py=360+(.5f-screen.y)*Screen.height/scale;
-                if(py<158 || py>620 || px>1050) continue;
+                if(py<158 || py>620 || (px>1060 && py<210) || (px<270 && py<225) ||
+                    (py>570 && (px<190 || px>1060))) continue;
                 if(Mathf.Abs(px-heroX)<48 && Mathf.Abs(py-heroY+15)<29) continue;
                 Panel(px-27,py-2,54,9,Ink);
                 Meter(px-25,py,50,f.hp.Value/f.max,Coral,5);

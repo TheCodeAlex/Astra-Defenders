@@ -88,13 +88,5 @@ namespace Astra
                 Text(x-50,y,100,h.label,size,c,true);
             }
         }
-
-        void CooldownBar(float x,float width,float remaining,float total,Color c)
-        {
-            float ready=Mathf.Clamp01(1-remaining/total);
-            Panel(x,694,width,3,Ink);
-            Panel(x,694,width*ready,3,c);
-            if(remaining>0) Diamond(x+width*ready,695,5,Paper);
-        }
     }
 }

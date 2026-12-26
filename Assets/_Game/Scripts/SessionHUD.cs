@@ -36,6 +36,8 @@ namespace Astra
                 compass.SetPixels32(pixels);compass.Apply(false,true);
             }
             const float cx=1156,cy=215;
+            var saved=GUI.matrix;
+            GUI.matrix*=Matrix4x4.TRS(new Vector3(1177,100),Quaternion.identity,one*.85f)*Matrix4x4.Translate(new Vector3(-cx,-cy));
             GUI.DrawTexture(new Rect(cx-96,cy-96,192,192),compass);
             Vector2 Point(Vector3 pos)
             {
@@ -82,71 +84,111 @@ namespace Astra
             var me=Point(hero.position);
             Diamond(me.x,me.y,10,Ink);Diamond(me.x,me.y,7,Color.white);
             for(int i=0;i<4;i++) Panel(me.x-i,me.y-11+i,1+2*i,1,Color.white);
+            GUI.matrix=saved;
+        }
+
+        static readonly Color HudGlass=new(.018f,.05f,.105f,.76f);
+        Texture2D emblems;
+        Material sweep;
+        float pickupTime=-1;
+        float coreTrail=1,heroTrail=1;
+        float dashReadyAt=-1,ultimateReadyAt=-1;
+
+        void UpdateHealthTrails(float dt)
+        {
+            coreTrail=Mathf.Max(match.core.Value/rules.coreHP,coreTrail-dt*.42f);
+            heroTrail=Mathf.Max(hp.Value/MaxHp,heroTrail-dt*.55f);
+        }
+
+        void InitCombatHUD()
+        {
+            emblems=Resources.Load<Texture2D>("BattleEmblems");
+            sweep=new Material(Resources.Load<Shader>("AbilitySweep"));
+        }
+
+        // Atlas rows start at the upper left. One texel of padding keeps neighbouring tiles out.
+        void Emblem(int tile,float cx,float cy,float size)
+        {
+            const float pad=1f/512;
+            var uv=new Rect(tile%4*.25f+pad,(3-tile/4)*.25f+pad,.25f-2*pad,.25f-2*pad);
+            GUI.DrawTextureWithTexCoords(new Rect(cx-size/2,cy-size/2,size,size),emblems,uv);
         }
 
         void VitalityHUD()
         {
-            Frame(22,18,264,88,Brass);
-            Diamond(45,42,16,CoreColor);Diamond(45,42,9,Ocean);Diamond(45,42,4,CoreColor);
-            Text(66,22,82,"ЯДРО",13,CoreColor);
-            Text(154,21,126,$"{Mathf.CeilToInt(match.core.Value)} / {rules.coreHP}",15,Paper,true);
-            Meter(66,50,201,match.core.Value/rules.coreHP,CoreColor,6);
-            for(int i=1;i<4;i++) Panel(65+i*50.25f,50,2,6,Ink);
-            Panel(37,76,16,5,Coral);Panel(43,70,5,17,Coral);
-            Text(66,61,108,hp.Alive?HeroNames[owner]:"ВОЗРОЖДЕНИЕ",13,flash>0?Coral:Muted);
-            Text(154,60,126,hp.Alive?$"{Mathf.CeilToInt(hp.Value)} / {MaxHp}":$"{revive:0.0} с",15,Paper,true);
-            Meter(66,88,201,hp.Value/MaxHp,Coral);
+            const int x=20, y=18, width=220;
+            Panel(x,y,width,94,HudGlass);
+            Panel(x,y,width,1,Brass);
+            void HealthRow(int top,string title,string value,float fraction,float trail,Color tint)
+            {
+                Text(x+34,top,105,title,12,tint);
+                Text(x+119,top-1,96,value,13,Paper,true);
+                Meter(x+38,top+22,170,fraction,tint,4);
+                if(trail>fraction) Panel(x+38+170*fraction,top+22,170*(trail-fraction),4,Paper);
+            }
+            Diamond(x+19,y+18,13,CoreColor);
+            Diamond(x+19,y+18,8,Ocean);
+            Diamond(x+19,y+18,4,CoreColor);
+            HealthRow(y+1,"ЯДРО",$"{Mathf.CeilToInt(match.core.Value)} / {rules.coreHP}",match.core.Value/rules.coreHP,coreTrail,CoreColor);
+            for(int i=1;i<4;i++) Panel(x+37+i*42.5f,y+23,2,4,Ink);
+            Panel(x+12,y+46,14,4,Coral);Panel(x+17,y+41,4,14,Coral);
+            HealthRow(y+31,hp.Alive?HeroNames[owner]:"ВОЗВРАТ",
+                hp.Alive?$"{Mathf.CeilToInt(hp.Value)} / {MaxHp}":$"{revive:0.0} с",hp.Value/MaxHp,heroTrail,Coral);
+            if(flash>0) Panel(x,y+31,3,26,Coral);
+
+            float pop=Mathf.Clamp01(1-(Time.time-pickupTime)/.35f);
+            float size=20+6*Mathf.Sin(Mathf.PI*pop);
+            Emblem(5,x+19,y+76,size);
+            Text(x+33,y+62,72,match.gold.ToString(),15,Color.Lerp(Gold,Color.white,pop));
+            Panel(x+99,y+67,1,18,Brass);
+            Emblem(6,x+117,y+75,size);
+            Text(x+130,y+62,88,talents.Capped?match.souls.ToString():$"{match.xp} / {talents.Cost}",14,Color.Lerp(Lilac,Color.white,pop));
+            Meter(x+134,y+88,74,talents.Capped?1f:(float)match.xp/talents.Cost,Lilac,2);
+        }
+
+        void NoticeHUD()
+        {
+            int y=117;
             if(healUntil>Time.time || coreAlarm>Time.time)
             {
                 bool alarm=coreAlarm>Time.time;
-                Panel(22,112,264,32,Ink);
-                Text(22,114,264,alarm?$"Ядро под ударом  •  {match.core.Value/rules.coreHP:P0}":$"+{lastHeal:0.#} здоровья",15,alarm?Coral:Mint,true);
+                Panel(20,y,220,25,HudGlass);
+                Text(20,y,220,alarm?$"Ядро под ударом  •  {match.core.Value/rules.coreHP:P0}":$"+{lastHeal:0.#} здоровья",13,alarm?Coral:Mint,true);
+                y+=29;
             }
-        }
-
-        void ResourcesHUD()
-        {
-            Frame(1022,18,236,88,Brass);
-            Diamond(1046,41,14,Gold); Diamond(1046,41,7,Brass);
-            Text(1064,25,90,"ЗОЛОТО",13,Gold);
-            Text(1156,22,92,match.gold.ToString(),18,Paper,true);
-            Diamond(1046,70,12,Lilac); Diamond(1046,70,6,Ink);
-            Text(1064,54,94,$"Ур. боя  {talents.Level}",14,Lilac);
-            Text(1151,54,100,talents.Capped?"Макс.":$"{match.xp} / {talents.Cost}",14,Paper,true);
-            Meter(1040,88,200,talents.Capped?1f:(float)match.xp/talents.Cost,Lilac);
-            Compass();
+            if(testRun)
+            {
+                Panel(20,y,220,25,HudGlass);
+                Text(20,y,220,"F1   •   ТЕСТ"+(heroImmortal?"   •   Герой ∞":"")+(coreImmortal?"   •   Ядро ∞":""),13,Gold,true);
+                y+=29;
+            }
+            SkillStatus(y);
         }
 
         void Controls()
         {
             if(Free) return;
-            void Key(float x,float w,string key,string title,bool ready=true)
+            NoticeHUD();
+            bool opening=match.phase==Phase.Waiting && match.wave==0;
+            Panel(20,596,142,106,new Color(.016f,.04f,.09f,.64f));
+            void Key(int row,string key,string title,bool highlight=false)
             {
-                float keyWidth=key.Length>3?54:key.Length==1?28:41;
-                Panel(x,660,w,37,Ink);
-                Panel(x+5,665,keyWidth,27,ready?Ocean:Ink);
-                Text(x+5,665,keyWidth,key,14,ready?Gold:Muted,true);
-                Text(x+8+keyWidth,664,w-10-keyWidth,title,key=="ЛКМ"?14:15,ready?Paper:Muted,true);
+                int y=602+24*row;
+                Panel(27,y,48,21,highlight?Gold:new Color(.06f,.13f,.21f,.85f));
+                Text(27,y-2,48,key,12,highlight?Ink:Gold,true);
+                Text(79,y-2,83,title,13,highlight?Gold:Paper);
             }
-            Frame(274,651,732,55,Brass);
-            Key(282,150,"WASD","Движение");
-            Key(437,124,"ЛКМ",RangedHero?"Выстрел":"Взмах");
-            CooldownBar(444,111,swing,AttackPeriod,RangedHero?school[1]:Gold);
-            Key(566,152,"Shift",dash>0?$"{dash:0.0} с":"Рывок",dash<=0);
-            CooldownBar(573,138,dash,rules.dashDelay,Mint);
-            Key(723,135,"E","Стройка",hp.Alive);
-            Key(863,135,"Esc","Пауза");
-            if(match.phase==Phase.Waiting && match.wave==0)
-            {
-                Frame(458,558,364,42,Brass);
-                Text(458,564,364,"[E]   Открыть карту строительства",17,Gold,true);
-            }
-            MasteryHUD();
+            Key(0,"WASD","Движение");
+            Key(1,"ЛКМ",RangedHero?"Выстрел":"Взмах");
+            if(swing>0) Meter(27,645,48,1-swing/AttackPeriod,RangedHero?school[1]:Gold,2);
+            Key(2,"E / B","Стройка",opening);
+            Key(3,"Esc","Пауза");
+            AbilityHUD();
             if(saveZoomAt>0)
             {
-                Panel(1030,596,212,37,Ink);
-                Text(1030,600,212,$"Камера   {prefs.zoom:0.#} м",15,Paper,true);
-                Meter(1030,630,212,Mathf.InverseLerp(Preferences.Near,Preferences.Far,prefs.zoom),Mint,3);
+                Panel(1090,200,170,28,HudGlass);
+                Text(1090,200,170,$"Камера   {prefs.zoom:0.#} м",14,Paper,true);
+                Meter(1090,227,170,Mathf.InverseLerp(Preferences.Near,Preferences.Far,prefs.zoom),Mint,2);
             }
         }
 

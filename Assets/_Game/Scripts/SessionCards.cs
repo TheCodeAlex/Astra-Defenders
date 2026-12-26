@@ -47,9 +47,10 @@ namespace Astra
             }
         }
 
-        // Draw the four category emblems using the same atlas-free geometry as the HUD.
-        void Crest(float x,float y,Category c,Color color)
+        // Category crests frame the larger upgrade cards.
+        void Crest(float x,float y,Talent talent,Color color)
         {
+            var c=Progression.Group(talent);
             Diamond(x,y,51,new Color(color.r,color.g,color.b,.34f));
             Diamond(x,y,47,Ink);
             if(c==Category.Health)
@@ -66,12 +67,7 @@ namespace Astra
             }
             else if(c==Category.Modifier)
             {
-                for(int i=0;i<4;i++)
-                {
-                    var v=Quaternion.Euler(0,0,i*90)*right*15;
-                    Diamond(x+v.x,y+v.y,7,color);
-                }
-                Diamond(x,y,12,color);
+                Emblem(ModifierTile(talent),x,y,38);
             }
             else
             {
@@ -98,7 +94,7 @@ namespace Astra
                 Frame(x,260,282,290,color);
                 Panel(x+2,262,278,286,new Color(color.r,color.g,color.b,hover?.16f:.045f));
                 Text(x,271,282,categoryNames[(int)group],14,color,true);
-                Crest(x+141,335,group,color);
+                Crest(x+141,335,t,color);
                 Text(x,372,282,Title(t),21,Paper,true);
                 string[] info=Details(t,rank+1).Split('\n');
                 Text(x,410,282,info[0],16,Color.white,true);
@@ -110,20 +106,47 @@ namespace Astra
             }
         }
 
-        void SkillStatus()
+        static int ModifierTile(Talent talent)=>8+(int)talent-(int)Talent.Volley;
+
+        void PauseSkills()
         {
-            if(Free) return;
-            int row=0;
+            int count=0;
+            for(int i=(int)Talent.Volley;i<talents.ranks.Length;i++)
+                if(talents.ranks[i]>0) count++;
+            Frame(70,185,284,134+35*count,Brass);
+            Emblem(0,104,219,44);
+            Text(134,204,205,"Shift   •   Рывок",15,Mint);
+            Emblem(1+owner,104,269,44);
+            Text(134,245,206,"ПКМ   •   "+UltimateName(owner),15,Gold);
+            Text(134,267,206,UltimateAvailable?$"Перезарядка {UltimatePeriod:0.#} с":"С уровня героя 3",13,Muted);
+            int y=309;
             for(int i=(int)Talent.Volley;i<talents.ranks.Length;i++)
             {
                 var t=(Talent)i;
                 if(Rank(t)==0) continue;
-                float y=155+row++*34;
-                Panel(24,y,235,31,Ink);
-                Diamond(40,y+15,7,Gold);
-                string value=t==Talent.Meteor && rainTimer>0?$"{rainTimer:0.0} с":$"×{Rank(t)}";
-                Text(53,y+2,157,Title(t),14,Paper);
-                Text(202,y+2,55,value,14,Gold,true);
+                Emblem(ModifierTile(t),104,y+13,24);
+                Text(134,y,167,Title(t),14,Paper);
+                Text(302,y,45,"×"+Rank(t),14,Gold,true);
+                y+=35;
+            }
+        }
+
+        void SkillStatus(int y)
+        {
+            int x=20;
+            for(int i=(int)Talent.Volley;i<talents.ranks.Length;i++)
+            {
+                var t=(Talent)i;
+                if(Rank(t)==0) continue;
+                bool rain=t==Talent.Meteor;
+                int width=rain?39:28;
+                Panel(x,y,width,37,HudGlass);
+                Emblem(ModifierTile(t),x+width/2,y+12,19);
+                if(rain && rainTimer>0)
+                    Text(x,y+15,width,$"{rainTimer:0.0}",11,Paper,true);
+                else
+                    for(int n=0;n<Rank(t);n++) Diamond(x+width/2+(n-(Rank(t)-1)*.5f)*6,y+29,3.8f,Gold);
+                x+=width+2;
             }
         }
     }

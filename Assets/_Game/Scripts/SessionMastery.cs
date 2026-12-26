@@ -113,6 +113,7 @@ namespace Astra
 
         void TickUltimate(float dt)
         {
+            if(ultimateLeft>0 && ultimateLeft<=dt) ultimateReadyAt=Time.time;
             ultimateLeft=Mathf.Max(0,ultimateLeft-dt);
             shieldLeft=hp.Alive?Mathf.Max(0,shieldLeft-dt):0;
             if(!hp.Alive || match.phase!=Phase.Fighting) spins=0;
@@ -136,21 +137,48 @@ namespace Astra
             }
         }
 
-        void MasteryHUD()
+        void AbilityHUD()
         {
-            Color c=RangedHero?Lilac:Gold;
-            Frame(22,644,234,64,UltimateAvailable?c:Brass);
-            Text(30,648,218,$"Герой   •   Ур. {profile.Level} / {HeroProfile.LevelCap}",14,Paper,true);
-            for(int i=0;i<HeroProfile.LevelCap;i++)
-                Panel(40+i*20,675,17,4,i<profile.Level?c:Ocean);
-            Text(30,680,218,profile.Progress,13,Muted,true);
-            bool ready=UltimateAvailable && ultimateLeft<=0 && match.phase==Phase.Fighting;
-            Frame(1024,644,234,64,ready?c:Brass);
-            Text(1030,648,222,"ПКМ   •   "+UltimateName(owner),15,ready?c:Muted,true);
-            string info=!UltimateAvailable?"С уровня героя 3":shieldLeft>0?$"Защита   {shieldLeft:0.0} с":
-                ultimateLeft>0?$"Перезарядка   {ultimateLeft:0.0} с":ready?"Готово":"Доступно в бою";
-            Text(1030,674,222,info,14,Paper,true);
-            Meter(1038,699,206,UltimateAvailable?1-ultimateLeft/UltimatePeriod:0,c,3);
+            Color accent=owner switch {0=>Gold,1=>Lilac,2=>Amber,_=>new Color(.62f,1,.54f)};
+            Ability(1134,0,"Shift",dash,rules.dashDelay,Mint,dashReadyAt,false,hp.Alive);
+            Ability(1220,owner+1,"ПКМ",ultimateLeft,UltimatePeriod,accent,ultimateReadyAt,
+                !UltimateAvailable,hp.Alive && match.phase==Phase.Fighting);
+            if(shieldLeft>0)
+            {
+                Panel(1186,570,68,23,HudGlass);
+                Text(1186,569,68,$"Щит {shieldLeft:0.0}",12,Gold,true);
+                Meter(1186,592,68,shieldLeft/5,Gold,2);
+            }
+        }
+
+        void Ability(int x,int tile,string binding,float left,float period,Color tint,float readyAt,bool locked,bool active)
+        {
+            if(Event.current.type!=EventType.Repaint) return;
+            const int y=632, size=72;
+            bool available=active && !locked;
+            float pulse=available && left<=0?Mathf.Clamp01(1-(Time.time-readyAt)/.42f):0;
+            GUI.color=available?Color.white:new Color(.55f,.61f,.7f,1);
+            Emblem(tile,x,y,size);
+            GUI.color=Color.white;
+            if(left>0 || pulse>0)
+            {
+                sweep.SetFloat("_Remaining",Mathf.Clamp01(left/period));
+                sweep.SetFloat("_Flash",pulse);
+                sweep.SetColor("_Tint",tint);
+                Graphics.DrawTexture(new Rect(x-size/2,y-size/2,size,size),Texture2D.whiteTexture,sweep);
+            }
+            if(locked)
+            {
+                Panel(x-13,y-13,26,26,Ink);
+                Emblem(7,x,y,21);
+            }
+            Panel(x-24,y+24,48,20,Ink);
+            Text(x-24,y+22,48,binding,12,available && left<=0?tint:Muted,true);
+            if(locked || left>0)
+            {
+                Panel(x-31,y+46,62,22,HudGlass);
+                Text(x-31,y+44,62,locked?"С ур. 3":$"{Mathf.Ceil(left*10)/10:0.0} с",13,Paper,true);
+            }
         }
     }
 }

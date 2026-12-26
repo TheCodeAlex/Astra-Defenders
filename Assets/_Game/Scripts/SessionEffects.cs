@@ -86,6 +86,7 @@ namespace Astra
                 return hazard;
             }
         }
+        const float ArcherImpactRadius=1.25f;
         sealed class OrbShot
         {
             public Transform body;
@@ -94,6 +95,8 @@ namespace Astra
             public Vector3 last;
             public float damage,radius;
             public bool heroTarget;
+            public Transform impact,closing;
+            public float distance;
         }
         readonly List<OrbShot> shots=new();
         readonly Stack<OrbShot> idleShots=new();
@@ -109,6 +112,7 @@ namespace Astra
             DisposeRunes();
             if(hazard) Destroy(hazard);
             if(compass) Destroy(compass);
+            if(sweep) Destroy(sweep);
         }
 
         void Beam(Vector3 a,Vector3 b,int kind,int level=1)
@@ -222,11 +226,27 @@ namespace Astra
             s.last=point;
             s.damage=damage;
             s.heroTarget=heroTarget;
+            if(!heroTarget) return;
+            // Keep the marker at the position locked in by the archer. The hero can dodge out.
+            if(!s.impact)
+            {
+                s.impact=Symbol(transform,point,ArcherImpactRadius/.977f,3,2);
+                s.impact.name="Archer impact";
+                s.closing=Symbol(s.impact,point,1,3,4);
+                s.closing.localRotation=Quaternion.identity;
+                s.closing.localPosition=back*.01f;
+            }
+            s.impact.position=point-up*.83f;
+            s.impact.gameObject.SetActive(true);
+            s.closing.localScale=one;
+            s.distance=Mathf.Max(.01f,Distance(start,point));
         }
 
         void ReturnShot(int i)
         {
             var shot=shots[i];
+            if(shot.heroTarget) shot.impact.gameObject.SetActive(false);
+            shot.heroTarget=false;
             shot.body.gameObject.SetActive(false);
             idleShots.Push(shot);
             shots.RemoveAt(i);
@@ -266,6 +286,7 @@ namespace Astra
                 if(s.target!=null && s.target.serial==s.serial && s.target.hp.Alive) s.last=s.target.Pos+up;
                 if((s.last-s.body.position).sqrMagnitude>.0001f) s.body.forward=s.last-s.body.position;
                 s.body.position=MoveTowards(s.body.position,s.last,dt*(s.target!=null?21:13));
+                if(s.heroTarget) s.closing.localScale=one*(Distance(s.body.position,s.last)/s.distance);
                 if(s.body.position!=s.last) continue;
                 if(s.target!=null)
                 {
@@ -276,7 +297,8 @@ namespace Astra
                 }
                 else if(s.heroTarget)
                 {
-                    if(Distance(hero.position,s.last-up)<=1.25f) HitHero(s.damage);
+                    Sparks(s.last-up,3,5,1.8f);
+                    if(Distance(hero.position,s.last-up)<=ArcherImpactRadius) HitHero(s.damage);
                 }
                 else HitCore(s.damage);
                 ReturnShot(i);
