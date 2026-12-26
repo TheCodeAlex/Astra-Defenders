@@ -6,26 +6,70 @@ namespace Astra
 {
     public partial class Session
     {
-        readonly Dictionary<Plot,Transform> spires=new();
-        readonly List<(Transform tower,Transform stone,int order)> satellites=new();
+        sealed class TowerVisual
+        {
+            public Transform crystal,aura,finial,latest;
+            public float builtAt,shotAt=-10;
+        }
+        readonly Dictionary<Plot,TowerVisual> spires=new();
+
+        void RaiseTower(Plot plot)
+        {
+            if(plot.level==1)
+            {
+                var gem=forge.Tower(plot);
+                var aura=Symbol(gem.parent,gem.position,1.56f,plot.kind,9+plot.kind);
+                spires.Add(plot,new TowerVisual{crystal=gem,aura=aura,latest=gem.parent});
+            }
+            var tower=spires[plot];
+            if(plot.level>1)
+            {
+                // A second purchase can arrive before the first part finishes unfolding.
+                tower.latest.localScale=one;
+                tower.latest=forge.Upgrade(tower.crystal,plot.kind,plot.level);
+                if(plot.level==5) tower.finial=tower.latest;
+            }
+            tower.builtAt=Time.time;
+            TrackTower(tower.crystal.parent);
+            Shock(plot.position,.95f+plot.level*.3f,elements[plot.kind]);
+            Sparks(plot.position+up*(plot.level==5?4.7f:2.9f),plot.kind,6+plot.level*2,2);
+        }
+
         void AnimateSpires()
         {
             foreach(var pair in spires)
             {
                 var plot=pair.Key;
-                var crystal=pair.Value;
+                var tower=pair.Value;
+                var crystal=tower.crystal;
+                float age=Mathf.Clamp01((Time.time-tower.builtAt)/.39f);
+                if(age<1 || tower.latest.localScale!=one)
+                {
+                    float lift=Mathf.SmoothStep(.35f,1,age)+.11f*Mathf.Sin(age*Mathf.PI);
+                    tower.latest.localScale=age<1?new Vector3(lift,lift,lift):one;
+                }
+                float flash=Mathf.Clamp01(1-(Time.time-tower.shotAt)*4);
                 float t=Time.time*2+plot.position.x;
                 crystal.localPosition=up*(3.46f+(plot.kind==0?.045f:.13f)*Mathf.Sin(t));
                 crystal.localRotation=Quaternion.Euler(0,t*(plot.kind==2?72:24),0);
-                float grow=1+.048f*(plot.level-1);
+                float grow=1+.048f*(plot.level-1)+.09f*flash;
                 crystal.localScale=plot.kind==0?new Vector3(grow,grow+.13f*Mathf.Sin(6*t),grow):one*grow;
+                if(tower.finial)
+                    tower.finial.localRotation=Quaternion.Euler(0,t*(plot.kind==2?38:plot.kind==1?-12:8),0);
+                tower.aura.localPosition=crystal.localPosition;
+                tower.aura.rotation=view.transform.rotation;
+                tower.aura.localScale=one*(1.56f+.21f*(plot.level-1)+.06f*Mathf.Sin(t*3)+.55f*flash);
             }
-            foreach(var item in satellites)
-            {
-                float angle=Time.time*85+item.order*90;
-                item.stone.localPosition=up*(3.1f+.24f*Mathf.Sin(angle*Mathf.Deg2Rad*2))+
-                    Quaternion.Euler(0,angle,0)*forward*1.1f;
-            }
+        }
+
+        Vector3 Discharge(Plot plot)
+        {
+            var tower=spires[plot];
+            tower.shotAt=Time.time;
+            var muzzle=tower.crystal.position;
+            if(!planning && (muzzle-view.transform.position).sqrMagnitude<26*26)
+                Sparks(muzzle,plot.kind,2*plot.level,1.15f+.26f*plot.level);
+            return muzzle;
         }
 
         Material hazard;
@@ -60,18 +104,20 @@ namespace Astra
 
         void DisposeEffects()
         {
+            if(towerAtlas){towerAtlas.Release();Destroy(towerAtlas);}
             DisposeRunes();
             if(hazard) Destroy(hazard);
             if(compass) Destroy(compass);
         }
 
-        void Beam(Vector3 a,Vector3 b,int kind)
+        void Beam(Vector3 a,Vector3 b,int kind,int level=1)
         {
-            if(kind!=2){Trail(new[]{a,b},kind);return;}
+            float width=1+.14f*(level-1);
+            if(kind!=2){Trail(new[]{a,b},kind,width:width);return;}
             var points=new Vector3[10];
             for(int i=0;i<points.Length;i++)
                 points[i]=Lerp(a,b,i/9f)+(i==0||i==9?zero:Random.insideUnitSphere*.45f);
-            Trail(points,kind);
+            Trail(points,kind,width:width);
             for(int i=3;i<8;i+=4)
             {
                 var fork=Cross(b-a,up).normalized*(i==3?.74f:-.74f);
@@ -80,7 +126,7 @@ namespace Astra
             Sparks(b,2,6,2.1f);
         }
 
-        void Trail(Vector3[] points,int kind,float duration=.18f)
+        void Trail(Vector3[] points,int kind,float duration=.18f,float width=1)
         {
             if(activeLines.Count>=LineBudget) return;
             LineRenderer line;
@@ -98,7 +144,7 @@ namespace Astra
             }
             line.sharedMaterial=RuneMaterial(kind,0);
             line.widthMultiplier=1;
-            line.startWidth=.31f; line.endWidth=.12f;
+            line.startWidth=.31f*width; line.endWidth=.12f*width;
             line.positionCount=points.Length;
             line.SetPositions(points);
             activeLines.Add((line,Time.time+duration,duration));
@@ -158,9 +204,9 @@ namespace Astra
             return s;
         }
 
-        void Fireball(Vector3 start,Foe target,float damage,float radius)
+        void Fireball(Vector3 start,Foe target,float damage,float radius,int level)
         {
-            var s=NewShot(start,elements[0],.84f);
+            var s=NewShot(start,elements[0],.74f+.10f*level);
             s.target=target;
             s.serial=target.serial;
             s.last=target.Pos+up;

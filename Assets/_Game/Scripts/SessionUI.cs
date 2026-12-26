@@ -72,22 +72,7 @@ namespace Astra
         {
             if(!match.Buy(plot,kind,level)) return false;
             sound.Play(Cue.Build);
-            if(level==0)
-            {
-                var gem=forge.Tower(plot);
-                spires.Add(plot,gem);
-                Glow(gem,1.68f,kind);
-            }
-            else
-            {
-                var gem=spires[plot];
-                var satellite=Instantiate(coin,gem.parent).transform;
-                satellite.localScale=one*.32f;
-                satellite.GetComponent<Renderer>().sharedMaterial=elements[kind];
-                satellites.Add((gem.parent,satellite,level));
-            }
-            TrackTower(spires[plot].parent);
-            Shock(plot.position,.95f+plot.level*.3f,elements[kind]);
+            RaiseTower(plot);
             return true;
         }
     }

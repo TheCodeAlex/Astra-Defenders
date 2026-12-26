@@ -301,10 +301,11 @@ namespace Astra
                 p.cooldown=tier.cooldown;
                 sound.Play(p.kind==0?Cue.Fire:p.kind==1?Cue.Ice:Cue.Bolt,Distance(hero.position,p.position));
                 float damage=tier.damage*(1+talents.Bonus(Talent.Engineer));
-                if(p.kind!=0) Beam(p.position+up*3,aim.Pos+up,p.kind);
+                var muzzle=Discharge(p);
+                if(p.kind!=0) Beam(muzzle,aim.Pos+up,p.kind,p.level);
                 if(p.kind==0)
                 {
-                    Fireball(p.position+up*3,aim,damage,tier.effect);
+                    Fireball(muzzle,aim,damage,tier.effect,p.level);
                 }
                 else if(p.kind==1)
                 {

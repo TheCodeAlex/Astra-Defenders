@@ -24,7 +24,7 @@ Shader "Astra/Rune"
             F Vert(V v)
             {
                 F f; f.pos=TransformObjectToHClip(v.vertex.xyz); f.uv=v.uv;
-                if(_Kind>=6)
+                if(_Kind>=6 && _Kind<8.5)
                 {
                     // Orient the plume in the projected direction of the 3D projectile.
                     float3 center=TransformObjectToWorld(float3(0,0,0));
@@ -47,6 +47,38 @@ Shader "Astra/Rune"
                 float r=length(p);
                 float t=_Time.y;
                 float3 tint=_Tint.rgb;
+                // Tower auras share a single quad with the halo, no extra particle systems.
+                if(_Kind>8.5)
+                {
+                    clip(1-r);
+                    float a=atan2(p.y,p.x+.0001);
+                    float light=pow(saturate(1-r),2.25);
+                    float spark=0;
+                    if(_Kind<9.5)
+                    {
+                        float y=p.y+.18;
+                        float x=p.x+.09*sin(y*9-6*t);
+                        float flame=sin(21*x+sin(11*y-7*t)*1.6)+sin(9*x+12*y-10*t);
+                        spark=smoothstep(.04,.23,.5-abs(x)-y*.48+flame*.08)*smoothstep(0,.35,y);
+                        tint=lerp(float3(1,.08,.006),float3(1,.71,.04),saturate(.88-y+.2*flame));
+                    }
+                    else if(_Kind<10.5)
+                    {
+                        float ray=pow(saturate(.5+.5*cos(a*6+t)),24);
+                        float diamond=abs(r-.64)+sqrt(saturate(1-cos(a*6+t)))*.21;
+                        spark=ray*.42+(1-smoothstep(.036,.058,diamond))*.87;
+                        tint=lerp(tint,1,spark*.76);
+                    }
+                    else
+                    {
+                        float k=floor(t*13);
+                        float zig=sin(8*a+k)*.08+sin(19*a-k)*.039+sin(37*a+2*k)*.022;
+                        float arc=abs(r-.58+zig);
+                        spark=(1-smoothstep(.008,.028,arc))*smoothstep(-.4,.6,sin(a*3+5*t));
+                        tint=lerp(tint,float3(1,.85,.39),spark);
+                    }
+                    return half4(lerp(tint,1,light*.65),saturate(light*.86+spark*(1-smoothstep(.55,.99,r))));
+                }
                 if(_Kind>=6)
                 {
                     p=float2((p.x-.43)*6,p.y*3.48);

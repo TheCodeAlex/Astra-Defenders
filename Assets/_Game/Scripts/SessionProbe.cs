@@ -220,6 +220,13 @@ namespace Astra
                 paused=false;Time.timeScale=1;CursorState();
                 BeginPlanning();
                 yield return Capture("Board",.25f);
+                var previous=RenderTexture.active;
+                RenderTexture.active=towerAtlas;
+                var ranks=new Texture2D(towerAtlas.width,towerAtlas.height,TextureFormat.RGB24,false);
+                ranks.ReadPixels(new Rect(0,0,ranks.width,ranks.height),0,0);
+                RenderTexture.active=previous;
+                File.WriteAllBytes(Path.Combine(Application.dataPath,"..","TowerRanks.png"),ranks.EncodeToPNG());
+                Destroy(ranks);
                 SelectPlot(StartPad);
                 preview=1;
                 yield return Capture("BuildRange",.45f);
@@ -443,11 +450,20 @@ namespace Astra
             BeginPlanning();
             SelectPlot(plots[4]);
             yield return Capture("DefenseGrid",.45f);
+            SelectPlot(plots[3]);
+            yield return Capture("PyreUpgrade",.19f);
+            SelectPlot(plots[2]);
+            yield return Capture("CoilUpgrade",.19f);
             Close();
-            hero.position=forward*20;
-            yaw=0;pitch=11;
-            for(int k=0;k<3;k++) forge.Tower(new Plot{position=forward*25+right*(k-1)*4.6f,kind=k});
-            yield return Capture("TowerModels",.25f);
+            hero.position=forward*22+right*16;
+            yaw=0;pitch=14;
+            for(int k=0;k<3;k++)
+            {
+                var sample=new Plot{position=hero.position+forward*9+right*(k-1)*5.2f,kind=k};
+                for(int rank=0;rank<5;rank++)
+                    if(!Build(sample,k,rank)){Application.Quit(48);yield break;}
+            }
+            yield return Capture("TowerModels",.6f);
             Debug.Log("ASTRA_SMOKE_OK");
             Application.Quit(0);
         }

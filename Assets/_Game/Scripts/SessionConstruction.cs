@@ -40,7 +40,7 @@ namespace Astra
                     if(r && r.forceRenderingOff!=hide) r.forceRenderingOff=hide;
             }
             Show(zero,2.7f,8.5f,coreRenderers);
-            foreach(var pair in towerRenderers) Show(pair.Key.position,1.52f,5.1f,pair.Value);
+            foreach(var pair in towerRenderers) Show(pair.Key.position,1.84f,5.95f,pair.Value);
         }
 
         void BeginPlanning()
@@ -96,14 +96,23 @@ namespace Astra
                 {
                     float y=318+68*i;
                     Panel(28,y,344,56,Ocean);
-                    Diamond(50,y+28,12,school[i]);
-                    Text(71,y+12,104,names[i],17,school[i]);
+                    Portrait(26,y-3,62,i,1);
+                    Text(92,y+12,94,names[i],17,school[i]);
                     Text(180,y+14,186,i==0?"Взрыв по площади":i==1?"Замедление":"Цепной разряд",15,Paper);
                 }
                 if(match.wave==0 && match.phase==Phase.Waiting)
                     Text(25,533,350,"Первая башня запускает волну",16,Gold,true);
             }
             else Construction();
+            if(selected!=null && selected.level>0 && selected.level<5)
+            {
+                var tiers=rules.Tower(selected.kind);
+                if(tiers[selected.level-1].range<tiers[selected.level].range)
+                {
+                    Frame(957,646,292,46,Brass);
+                    Text(957,654,292,"Внешний круг — после улучшения",14,Paper,true);
+                }
+            }
             bool battle=match.phase==Phase.Fighting;
             Text(22,578,356,$"Волна {match.wave+1}     •     {LaneNames()}",17,Paper,true);
             Text(22,608,356,battle?"Бой продолжается":$"До атаки   {Mathf.CeilToInt(match.timer)} с",16,battle?Coral:Mint,true);

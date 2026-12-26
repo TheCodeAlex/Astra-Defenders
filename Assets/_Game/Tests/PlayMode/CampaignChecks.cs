@@ -295,6 +295,51 @@ namespace Astra.Tests
             Assert.IsTrue(rig.GetCurrentAnimatorStateInfo(0).IsName("DodgeRight"));
         }
 
+        [UnityTest] public IEnumerator TowerArtAtEveryLevel()
+        {
+            Time.captureDeltaTime=1f/60;
+            m.gold=5000;
+            var plots=Read<List<Plot>>("plots");
+            var parts=new HashSet<Mesh>();
+            var towers=Read<IDictionary>("spires");
+            Call("BeginPlanning");
+            for(int kind=0;kind<3;kind++)
+            {
+                var plot=plots[3*kind];
+                Call("SelectPlot",plot);
+                Transform previous=null;
+                float glow=0;
+                for(int rank=1;rank<=5;rank++)
+                {
+                    Assert.IsTrue((bool)Call("Build",plot,kind,rank-1));
+                    var tower=towers[plot];
+                    var latest=Get<Transform>(tower,"latest");
+                    var crystal=Get<Transform>(tower,"crystal");
+                    var aura=Get<Transform>(tower,"aura");
+                    Assert.AreEqual(rank+2,crystal.parent.GetComponentsInChildren<MeshRenderer>().Length);
+                    Assert.IsTrue(parts.Add(latest.GetComponent<MeshFilter>().sharedMesh));
+                    Assert.AreEqual(9+kind,aura.GetComponent<Renderer>().sharedMaterial.GetFloat("_Kind"));
+                    float emission=crystal.GetComponent<Renderer>().sharedMaterial.GetColor("_EmissionColor").r;
+                    Assert.Greater(emission,glow);
+                    glow=emission;
+                    if(previous) Assert.AreEqual(Vector3.one,previous.localScale,"Previous stage still shrinking");
+                    previous=latest;
+                    yield return null;
+                }
+                Assert.IsNotNull(Get<Transform>(towers[plot],"finial"));
+                Assert.IsFalse((bool)Call("Build",plot,kind,5));
+            }
+            Assert.AreEqual(15,parts.Count);
+            var ice=Get<Transform>(towers[plots[3]],"finial");
+            var start=ice.localRotation;
+            yield return new WaitForSeconds(.45f);
+            Assert.AreEqual(Vector3.one,ice.localScale);
+            Assert.Greater(Quaternion.Angle(start,ice.localRotation),1);
+            Assert.IsFalse(Read<Camera>("portraitCamera"));
+            Call("Close");
+            Assert.IsFalse(Read<Transform>("rangeField").gameObject.activeSelf);
+        }
+
         [UnityTest] public IEnumerator RemoteTowersAndLevels()
         {
             var plots=Read<List<Plot>>("plots");
@@ -331,7 +376,7 @@ namespace Astra.Tests
             Assert.Greater(m.seconds,time);
             Assert.IsTrue(Read<bool>("planning"));
             Assert.AreEqual(before,hero.position);
-            Assert.AreEqual(3,Read<Dictionary<Plot,Transform>>("spires").Values.Select(t=>t.name).Distinct().Count());
+            Assert.AreEqual(12,Read<IDictionary>("spires").Count);
             m.xp=45;
             Call("CheckLevel");
             Assert.IsFalse(game.view.orthographic);

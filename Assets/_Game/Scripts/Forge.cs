@@ -20,11 +20,33 @@ namespace Astra
         readonly MeshRenderer[] plates=new MeshRenderer[4];
         static readonly string[] Bases={"InfernoKiln","GlacierLotus","ThunderCoil"};
         static readonly string[] Crowns={"Sunfire","FrostHeart","StormWheel"};
+        static readonly string[,] Additions={
+            {"KilnVents","TriplePyre","CinderHorns","SolarDiadem"},
+            {"FrostLeaves","SnowHex","RimeSpears","PolarStar"},
+            {"Capacitors","InductionLoops","ArcPylons","StormDynamo"}
+        };
+        readonly Material[] radiance=new Material[5];
 
-        public Transform Tower(Plot plot)
+        public Transform Tower(Plot plot,Transform parent=null)
         {
-            var shell=Mount(transform,Bases[plot.kind],plot.position,Quaternion.identity);
-            return Mount(shell.transform,Crowns[plot.kind],up*3.46f,Quaternion.identity).transform;
+            var shell=Mount(parent?parent:transform,Bases[plot.kind],plot.position,Quaternion.identity);
+            var crown=Mount(shell.transform,Crowns[plot.kind],up*3.46f,Quaternion.identity);
+            for(int rank=2;rank<=plot.level;rank++) Upgrade(crown.transform,plot.kind,rank);
+            return crown.transform;
+        }
+
+        public Transform Upgrade(Transform crown,int kind,int rank)
+        {
+            var addition=Mount(crown.parent,Additions[kind,rank-2],zero,Quaternion.identity);
+            if(!radiance[rank-1])
+            {
+                var mat=radiance[rank-1]=new Material(finishes[0]){name="Tower radiance "+rank};
+                mat.SetColor("_EmissionColor",Color.white*(.46f+.10f*(rank*rank-1)));
+            }
+            crown.GetComponent<Renderer>().sharedMaterial=radiance[rank-1];
+            crown.localScale=one*(1+.048f*(rank-1));
+            addition.sharedMaterial=radiance[rank-1];
+            return addition.transform;
         }
 
         public Transform Crossbow=>arms[3].transform;
@@ -146,6 +168,7 @@ namespace Astra
 
         void OnDestroy()
         {
+            foreach(var mat in radiance) if(mat) Destroy(mat);
             foreach(var mat in finishes) if(mat) Destroy(mat);
             foreach(var tex in textures) Destroy(tex);
         }

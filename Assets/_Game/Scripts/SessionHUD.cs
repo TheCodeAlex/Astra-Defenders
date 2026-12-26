@@ -9,6 +9,7 @@ namespace Astra
         readonly Color[] school={new(1,.46f,.23f),new(.39f,.89f,1),new(.82f,.62f,1)};
         Texture2D compass;
         LineRenderer rangeCircle;
+        Transform rangeField;
         int preview;
         Color CoreColor=>match.CoreStage switch{0=>Mint,1=>Gold,2=>Amber,_=>Coral};
 
@@ -154,12 +155,19 @@ namespace Astra
             if(selected==null || paused || talents.Choosing || match.Finished)
             {
                 if(rangeCircle) rangeCircle.gameObject.SetActive(false);
+                if(rangeField) rangeField.gameObject.SetActive(false);
                 return;
             }
             var kind=selected.level>0?selected.kind:preview;
             var tiers=rules.Tower(kind);
             float reach=tiers[Mathf.Min(selected.level,tiers.Length-1)].range;
-            if(!rangeCircle) rangeCircle=Ring(zero,1,elements[kind],.19f);
+            if(!rangeField) rangeField=Symbol(transform,zero,1,kind,3);
+            rangeField.gameObject.SetActive(true);
+            rangeField.position=selected.position+up*.37f;
+            float current=selected.level>0?tiers[selected.level-1].range:reach;
+            rangeField.localScale=one*(current/.977f);
+            rangeField.GetComponent<Renderer>().sharedMaterial=RuneMaterial(kind,3);
+            if(!rangeCircle) rangeCircle=Ring(zero,1,elements[kind],.42f);
             rangeCircle.gameObject.SetActive(true);
             rangeCircle.transform.position=selected.position+up*.36f;
             rangeCircle.transform.localScale=one*reach;
@@ -188,10 +196,11 @@ namespace Astra
                 Color c=school[k];
                 Panel(40,y,320,78,active?Ocean:new Color(.055f,.102f,.16f));
                 Panel(40,y,3,78,c);
-                Diamond(63,y+23,11,c);
-                Text(82,y+6,115,names[k],18,c);
-                Text(195,y+7,164,can?t.cost+" зол.":"Не хватает "+(t.cost-match.gold),15,can?Gold:Coral,true);
-                Text(55,y+39,300,$"{t.damage} урона     •     {t.range} м     •     {t.cooldown:0.##} с",15,Paper);
+                Portrait(42,y+1,76,k,1);
+                Text(120,y+6,115,names[k],18,c);
+                Text(208,y+7,146,can?t.cost+" зол.":"Не хватает "+(t.cost-match.gold),15,can?Gold:Coral,true);
+                float damage=t.damage*(1+talents.Bonus(Talent.Engineer));
+                Text(120,y+39,236,$"{damage:0.#} урона   •   {t.range} м   •   {t.cooldown:0.##} с",14,Paper);
                 if(can && GUI.Button(rect,GUIContent.none,GUIStyle.none) && Build(plot,k,level)) { PreviewRange(); return; }
             }
             if(Button(40,top+85+rows*88,320,"Снять выбор")) ClearPlot();
@@ -204,20 +213,36 @@ namespace Astra
             bool last=n>=tiers.Length;
             Tier current=tiers[n-1], next=last?current:tiers[n];
             Color c=school[kind];
-            Frame(24,156,361,413,c);
-            Text(24,168,361,names[kind]+"   •   Уровень "+n,21,c,true);
+            Frame(24,156,352,413,c);
+            Text(42,160,174,names[kind],20,c);
             for(int i=0;i<tiers.Length;i++)
-                Diamond(156+24*i,221,11,i<n?c:Ocean);
-            Text(39,246,155,"Параметры",14,Muted,true);
-            Text(188,246,78,"Сейчас",14,Paper,true);
-            Text(275,246,92,last?"Макс.":"Ур. "+(n+1),14,c,true);
+                Diamond(240+i*25,178,11,i<n?c:Ocean);
+            Panel(40,200,320,109,new Color(.055f,.102f,.16f));
+            if(last)
+            {
+                Portrait(39,196,116,kind,n);
+                Text(151,218,196,"Уровень 5",21,c,true);
+                Text(151,257,196,"Высший ранг",16,Gold,true);
+            }
+            else
+            {
+                Portrait(62,194,115,kind,n);
+                Portrait(222,194,115,kind,n+1);
+                Panel(182,251,33,2,Gold);
+                Diamond(214,252,9,Gold);
+                Text(42,199,28,n.ToString(),16,Paper,true);
+                Text(326,199,28,(n+1).ToString(),16,c,true);
+            }
+            Text(43,311,147,"Параметры",14,Muted);
+            Text(189,311,78,"Сейчас",14,Paper,true);
+            Text(272,311,86,last?"Макс.":"Ур. "+(n+1),14,c,true);
             void Pair(int i,string title,float a,float b,string units="")
             {
-                float y=279+i*36;
-                if(i%2==0) Panel(39,y,330,34,Ocean);
-                Text(51,y+2,144,title,15,Paper);
-                Text(188,y+2,78,$"{a:0.##}{units}",15,Muted,true);
-                Text(275,y+2,92,last?"—":$"{b:0.##}{units}",15,c,true);
+                float y=339+i*26;
+                if(i%2==0) Panel(39,y,322,26,Ocean);
+                Text(45,y-1,144,title,15,Paper);
+                Text(189,y-1,78,$"{a:0.##}{units}",15,Paper,true);
+                Text(272,y-1,86,last?"—":$"{b:0.##}{units}",15,b==a?Muted:c,true);
             }
             float bonus=1+talents.Bonus(Talent.Engineer);
             Pair(0,"Урон",current.damage*bonus,next.damage*bonus);
@@ -226,11 +251,11 @@ namespace Astra
             if(kind==0) Pair(3,"Радиус взрыва",current.effect,next.effect," м");
             if(kind==1) Pair(3,"Замедление",current.effect*100,next.effect*100,"%");
             if(kind==2) Pair(3,"Целей в цепи",current.effect,next.effect);
-            if(last) Text(24,450,361,"Максимальный уровень",17,Mint,true);
+            if(last) Text(24,457,352,"Улучшения завершены",17,Mint,true);
             else if(match.gold<next.cost)
-                Text(24,450,361,$"Цена {next.cost}   •   Не хватает {next.cost-match.gold} зол.",16,Coral,true);
-            else if(Button(40,438,329,$"Улучшить   •   {next.cost} зол.") && Build(plot,kind,n)){PreviewRange();return;}
-            if(Button(40,501,329,"Снять выбор")) ClearPlot();
+                Text(24,457,352,$"Цена {next.cost}   •   Не хватает {next.cost-match.gold} зол.",16,Coral,true);
+            else if(Button(40,450,320,$"Улучшить   •   {next.cost} зол.") && Build(plot,kind,n)){PreviewRange();return;}
+            if(Button(40,507,320,"Снять выбор")) ClearPlot();
         }
 
         void Results()
