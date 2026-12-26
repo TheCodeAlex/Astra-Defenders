@@ -11,6 +11,7 @@ namespace Astra
     public partial class Session
     {
         static int step;
+        Plot StartPad=>plots[match.Plan.lanes[0]*3];
         void Awake()
         {
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraMix")>=0)
@@ -167,7 +168,7 @@ namespace Astra
                 Load("Arena_01");
                 yield break;
             }
-            if(plots.Count!=12 || !animator || !animator.isHuman || !animator.runtimeAnimatorController || nearby==null)
+            if(plots.Count!=12 || !animator || !animator.isHuman || !animator.runtimeAnimatorController || Distance(hero.position,StartPad.position)>rules.interact)
             {
                 Debug.LogError("ASTRA invalid scene or rig "+choice);
                 Application.Quit(2);
@@ -217,9 +218,10 @@ namespace Astra
                 SaveOptions();
                 if(!paused || Time.timeScale!=0 || prefs.sensitivity!=1.4f){Application.Quit(23);yield break;}
                 paused=false;Time.timeScale=1;CursorState();
-                selected=nearby;
+                BeginPlanning();
+                yield return Capture("Board",.25f);
+                SelectPlot(StartPad);
                 preview=1;
-                CursorState();
                 yield return Capture("BuildRange",.45f);
                 if(!rangeCircle || !rangeCircle.gameObject.activeSelf){Application.Quit(12);yield break;}
                 Close();
@@ -239,11 +241,11 @@ namespace Astra
                 }
                 Debug.Log("ASTRA_ORB_OK");
             }
-            if(!Build(nearby,choice,0)) { Application.Quit(3); yield break; }
+            if(!Build(StartPad,choice,0)) { Application.Quit(3); yield break; }
             if(choice==0)
             {
-                selected=nearby;
-                CursorState();
+                BeginPlanning();
+                SelectPlot(StartPad);
                 yield return Capture("Upgrade",.45f);
                 Close();
             }
@@ -384,8 +386,8 @@ namespace Astra
             match.core.Hit(765);
             hero.position=forward*13;
             yaw=180; pitch=12;
-            yield return Capture("CameraLift",.4f);
-            if(cameraLift<=0){Application.Quit(15);yield break;}
+            yield return Capture("FixedPitch",.4f);
+            if(Mathf.Abs(Mathf.DeltaAngle(view.transform.eulerAngles.x,pitch))>.1f){Application.Quit(15);yield break;}
             hero.position=new Vector3(12,0,11);
             yaw=226; pitch=9;
             yield return Capture("Keep",.85f);
@@ -408,12 +410,12 @@ namespace Astra
         IEnumerator FrontierPreview()
         {
             string title=choice==2?"Pass":"Caldera";
-            if(!Build(nearby,0,0) || profile.Unlocked || !Resources.Load<GameObject>(choice==2?"RimeSeal":"EmberSeal"))
+            if(!Build(StartPad,0,0) || profile.Unlocked || !Resources.Load<GameObject>(choice==2?"RimeSeal":"EmberSeal"))
             {Application.Quit(41);yield break;}
             yaw=0;pitch=19;
             hero.position=forward*8;
             yield return Capture(title,.55f);
-            if(cameraLift<10 || view.transform.position.y<5.4f)
+            if(!coreMasonry.forceRenderingOff || Mathf.Abs(Mathf.DeltaAngle(view.transform.eulerAngles.x,pitch))>.1f)
             {Debug.LogError("ASTRA keep blocks camera");Application.Quit(46);yield break;}
             Debug.Log("ASTRA_KEEP_CLEAR "+title);
             hero.position=forward*33+right*ArenaLayout.Bend(map,33);
@@ -433,6 +435,19 @@ namespace Astra
             yield return Capture(title+"Ultimate",.08f);
             Debug.Log("ASTRA_FRONTIER_OK "+title);
             if(choice==2){choice=3;map=Battlefield.Caldera;Load("Arena_01");yield break;}
+            match.gold=10000;
+            for(int i=0;i<plots.Count;i++)
+                while(plots[i].level<1+i%5)
+                    if(!Build(plots[i],plots[i].level==0?i%3:plots[i].kind,plots[i].level))
+                    {Application.Quit(47);yield break;}
+            BeginPlanning();
+            SelectPlot(plots[4]);
+            yield return Capture("DefenseGrid",.45f);
+            Close();
+            hero.position=forward*20;
+            yaw=0;pitch=11;
+            for(int k=0;k<3;k++) forge.Tower(new Plot{position=forward*25+right*(k-1)*4.6f,kind=k});
+            yield return Capture("TowerModels",.25f);
             Debug.Log("ASTRA_SMOKE_OK");
             Application.Quit(0);
         }

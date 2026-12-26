@@ -34,7 +34,7 @@ namespace Astra
             talents.Check(match);
             if(!talents.Choosing) return;
             sound.Play(Cue.Level);
-            Time.timeScale=0; nearby=null; Close();
+            Time.timeScale=0; Close();
         }
 
         void Pick(int i)
@@ -48,6 +48,8 @@ namespace Astra
         class Bolt
         {
             public Transform body;
+            public Vector3 origin;
+            public float traveled;
             public float remaining;
             public float damage;
         }
@@ -64,18 +66,20 @@ namespace Astra
         void Shoot(float offset,float power)
         {
             var position=hero.position+up+hero.right*offset;
-            var orb=MagicOrb(position,hero.rotation,ElementColor(),.65f);
+            var muzzle=owner==3?forge.Crossbow.position+hero.forward*.92f+up*.13f+hero.right*offset:position;
+            var orb=MagicOrb(muzzle,hero.rotation,ElementColor(),.65f);
             if(owner==3) grove.Quarrel(orb);
-            bolts.Add(new Bolt{body=orb,remaining=talents.Range(rules.spellReach),damage=HeroDamage()*power});
+            bolts.Add(new Bolt{body=orb,origin=position-up,remaining=talents.Range(rules.spellReach),damage=HeroDamage()*power});
         }
         void MoveBolts(float dt)
         {
             for(int i=bolts.Count-1;i>=0;i--)
             {
                 var b=bolts[i];
-                float length=Mathf.Min(b.remaining,dt*rules.spellSpeed*(owner==3?1.5f:1));
-                var from=b.body.position-up;
                 var dir=b.body.forward;
+                var from=b.origin+dir*b.traveled;
+                float lead=owner==3 && b.traveled==0?Mathf.Max(0,Dot(b.body.position-from,dir)):0;
+                float length=Mathf.Min(b.remaining,lead+dt*rules.spellSpeed*(owner==3?1.5f:1));
                 Foe aim=null;
                 float nearest=float.MaxValue;
                 foreach(var f in foes)
@@ -84,7 +88,10 @@ namespace Astra
                     float t=Mathf.Clamp(Dot(f.Pos-from,dir),0,length);
                     if(t<nearest && Distance(f.Pos,from+dir*t)<.85f) {aim=f;nearest=t;}
                 }
-                b.body.position+=dir*length;
+                // Sweep the full distance from the hero so point-blank enemies cannot be skipped.
+                b.traveled+=length;
+                var tip=b.origin+up+dir*b.traveled;
+                b.body.position=tip;
                 b.remaining-=length;
                 if(aim!=null)
                 {

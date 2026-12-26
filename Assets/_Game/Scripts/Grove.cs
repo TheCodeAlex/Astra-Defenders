@@ -73,54 +73,7 @@ namespace Astra
             }
         }
 
-        readonly Mesh[] trims=new Mesh[3];
         Mesh crystal;
-        public void Adorn(Transform tower,int kind)
-        {
-            if(!trims[kind])
-            {
-                basis=Quaternion.identity;
-                Round(up*.38f,.76f,.66f,.24f,14,10);
-                Round(up*.62f,.72f,.72f,.08f,19,10);
-                Round(up*2.08f,.67f,.78f,.24f,14,10);
-                Round(up*2.58f,.78f,.71f,.07f,13,10);
-                for(int j=0;j<6;j++)
-                {
-                    float angle=60*j;
-                    var pt=Rad(angle)*.585f;
-                    Block(pt+up*.7f,.28f,1.38f,.12f,14,angle);
-                    Block(pt*1.12f+up*1.05f,.105f,.76f,.04f,kind==1?21:20,angle);
-                    Block(pt*1.09f+up*.78f,.27f,.14f,.10f,19,angle);
-                }
-                int spokes=kind==0?4:kind==1?6:3;
-                for(int j=0;j<spokes;j++)
-                {
-                    float angle=360*j/spokes;
-                    var pt=Rad(angle)*.71f+up*2.58f;
-                    if(kind==0)
-                    {
-                        Block(pt,.28f,.42f,.34f,14,angle);
-                        Round(pt+up*.42f,.194f,0,.37f,19,4,angle+45);
-                    }
-                    else if(kind==1)
-                        Round(pt,.16f,0,j%2==0?.93f:.55f,21,5,angle);
-                    else
-                    {
-                        Block(pt,.14f,1.04f,.18f,13,angle);
-                        Round(pt+up*1.04f,.17f,0,.31f,20,5,angle);
-                    }
-                }
-                trims[kind]=Bake("Tower trim "+kind);
-            }
-            var detail=new GameObject("Filigree",typeof(MeshFilter),typeof(MeshRenderer));
-            detail.transform.SetParent(tower,false);
-            detail.GetComponent<MeshFilter>().sharedMesh=trims[kind];
-            detail.GetComponent<Renderer>().sharedMaterial=paint;
-            var gem=tower.Find("Crystal");
-            gem.GetComponent<MeshFilter>().sharedMesh=crystal;
-            gem.localScale=kind==1?new(.74f,1.1f,.74f):kind==2?new(.60f,.91f,.60f):one*.83f;
-        }
-
         void CutCrystal(Transform gem)
         {
             basis=Quaternion.identity;
@@ -305,6 +258,7 @@ namespace Astra
                 Block(Rad(angle)*4.83f+up*.095f,1.17f,.022f,1.1f,Pick(15,3),angle);
                 Block(Rad(angle)*3.78f+up*.11f,.19f,.01f,.19f,21,angle+45);
             }
+            Batch("Keep base");
             Round(zero,2.52f,2.28f,.61f,13,12);
             Round(up*.61f,2.28f,2.26f,.13f,19,12);
             Round(up*.74f,1.99f,1.89f,3.06f,14,12);
@@ -385,6 +339,7 @@ namespace Astra
                 foreach(var pad in session.pads) pad.GetComponent<Renderer>().enabled=false;
                 CutCrystal(session.coreGem);
                 Keep();
+                Batch("Core masonry");
                 for(int i=0;i<4;i++){basis=Quaternion.Euler(0,90*i,0); Lane();}
                 Batch("Kingsway");
                 for(int i=0;i<4;i++)

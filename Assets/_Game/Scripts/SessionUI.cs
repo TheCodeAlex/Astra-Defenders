@@ -50,6 +50,7 @@ namespace Astra
             if(Configuring) {OptionsArt();return;}
             if(workshop>=0) {OutfitArt();return;}
             if(menu) {MenuArt();return;}
+            if(planning) {Board();return;}
             CombatFeedback(scale);
             BattleArt(scale);
             SkillStatus();
@@ -65,7 +66,7 @@ namespace Astra
                 if(Button(455,405,370,"Настройки")) OpenOptions();
                 if(Button(455,470,370,"Выбор героя")) Load("MainMenu");
             }
-            else if(selected!=null) Construction();
+
         }
         bool Build(Plot plot,int kind,int level)
         {
@@ -73,12 +74,9 @@ namespace Astra
             sound.Play(Cue.Build);
             if(level==0)
             {
-                var tower=Instantiate(turret,plot.position,Quaternion.identity);
-                var gem=tower.transform.Find("Crystal");
+                var gem=forge.Tower(plot);
                 spires.Add(plot,gem);
-                GetComponent<Grove>().Adorn(tower.transform,kind);
                 Glow(gem,1.68f,kind);
-                tower.transform.Find("Crystal").GetComponent<Renderer>().sharedMaterial=elements[kind];
             }
             else
             {
@@ -88,6 +86,7 @@ namespace Astra
                 satellite.GetComponent<Renderer>().sharedMaterial=elements[kind];
                 satellites.Add((gem.parent,satellite,level));
             }
+            TrackTower(spires[plot].parent);
             Shock(plot.position,.95f+plot.level*.3f,elements[kind]);
             return true;
         }

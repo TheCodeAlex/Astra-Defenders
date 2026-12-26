@@ -175,7 +175,7 @@ namespace Astra
             stride=null;
             revive=rules.respawn;
             hero.gameObject.SetActive(false);
-            nearby=null; Close();
+            Close();
         }
 
         bool Stomp(Foe f,float dt)

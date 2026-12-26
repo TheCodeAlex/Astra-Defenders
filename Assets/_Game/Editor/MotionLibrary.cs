@@ -35,7 +35,7 @@ public static class MotionLibrary
         Kay("Diagonal","1H_Melee_Attack_Slice_Diagonal",.47f);
         Kay("Cleave","2H_Melee_Attack_Chop",.65f);
         Kay("Spin","2H_Melee_Attack_Spin",.8f);
-        Kay("Shoot","1H_Ranged_Shooting",.39f);
+        Kay("Shoot","1H_Ranged_Shoot",.39f);
         foreach(string dir in new[]{"Forward","Backward","Right","Left"})
             Kay("Dodge"+dir,"Dodge_"+dir,.32f);
         foreach(var name in new[]{"Spore","Scorpling","Golem Earth","Gloom","Grim Reaper","Scorpion King"})

@@ -6,6 +6,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 
 namespace Astra.Tests
@@ -43,6 +44,41 @@ namespace Astra.Tests
             Press(mouse.rightButton);
             yield return null;
             Assert.AreEqual(80,hp.Value);
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+        }
+
+        [UnityTest] public IEnumerator RemoteConstructionKeys()
+        {
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            yield return SceneManager.LoadSceneAsync("Arena_01");
+            yield return null;
+            var game=Object.FindAnyObjectByType<Session>();
+            var hero=typeof(Session).GetField("hero",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(game) as Transform;
+            hero.position=new Vector3(24,0,24);
+            var rotation=game.view.transform.rotation;
+            // Submit the complete keyboard state once per player frame.
+            void Keys(params Key[] keys)=>InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
+            Keys(Key.E);
+            yield return null;
+            Assert.IsTrue(game.view.orthographic);
+            Keys(Key.W);
+            yield return null;
+            Assert.IsTrue(game.view.orthographic);
+            Assert.AreEqual(new Vector3(24,0,24),hero.position);
+            Keys(Key.Escape);
+            yield return null;
+            Assert.IsFalse(game.view.orthographic);
+            Assert.Less(Quaternion.Angle(rotation,game.view.transform.rotation),.1f);
+            Assert.AreEqual(1,Time.timeScale);
+            Keys(Key.B);
+            yield return null;
+            Assert.IsTrue(game.view.orthographic);
+            Keys();
+            yield return null;
+            Assert.IsTrue(game.view.orthographic);
+            Keys(Key.B);
+            yield return null;
+            Assert.IsFalse(game.view.orthographic);
             yield return SceneManager.LoadSceneAsync("MainMenu");
         }
 
@@ -259,21 +295,95 @@ namespace Astra.Tests
             Assert.IsTrue(rig.GetCurrentAnimatorStateInfo(0).IsName("DodgeRight"));
         }
 
+        [UnityTest] public IEnumerator RemoteTowersAndLevels()
+        {
+            var plots=Read<List<Plot>>("plots");
+            var hero=Read<Transform>("hero");
+            hero.position=new Vector3(36,0,36);
+            var before=hero.position;
+            m.gold=20000;
+            Call("BeginPlanning");
+            Assert.AreEqual(12,plots.Count);
+            for(int i=0;i<plots.Count;i++)
+            {
+                var plot=plots[i];
+                int kind=i%3;
+                Call("SelectPlot",plot);
+                Assert.AreSame(plot,Read<Plot>("selected"));
+                Assert.IsTrue(Read<LineRenderer>("rangeCircle").gameObject.activeSelf);
+                var point=game.view.WorldToViewportPoint(plot.position);
+                Assert.That(point.x,Is.InRange(.31f,1f));
+                Assert.That(point.y,Is.InRange(.05f,.95f));
+                for(int rank=0;rank<5;rank++)
+                {
+                    int gold=m.gold;
+                    Assert.IsTrue((bool)Call("Build",plot,kind,rank));
+                    Assert.AreEqual(gold-game.rules.Tower(kind)[rank].cost,m.gold);
+                    Assert.AreEqual(rank+1,plot.level);
+                }
+                Assert.IsFalse((bool)Call("Build",plot,kind,5));
+            }
+            Assert.AreEqual(12,m.built);
+            Assert.AreEqual(48,m.upgraded);
+            Assert.AreEqual(Phase.Fighting,m.phase);
+            float time=m.seconds;
+            yield return null;
+            Assert.Greater(m.seconds,time);
+            Assert.IsTrue(Read<bool>("planning"));
+            Assert.AreEqual(before,hero.position);
+            Assert.AreEqual(3,Read<Dictionary<Plot,Transform>>("spires").Values.Select(t=>t.name).Distinct().Count());
+            m.xp=45;
+            Call("CheckLevel");
+            Assert.IsFalse(game.view.orthographic);
+            Assert.IsFalse(Read<bool>("planning"));
+            Assert.IsFalse(Read<LineRenderer>("rangeCircle").gameObject.activeSelf);
+            while(Read<Progression>("talents").Choosing) Call("Pick",0);
+        }
+
+        [UnityTest] public IEnumerator RangerRelease()
+        {
+            typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,3);
+            yield return Start();
+            Time.captureDeltaTime=1f/60;
+            var hero=Read<Transform>("hero");
+            var bow=hero.GetComponentsInChildren<Transform>().First(t=>t.name=="HawkBow");
+            var bolts=Read<IList>("bolts");
+            var animator=Read<Animator>("animator");
+            for(int shot=0;shot<3;shot++)
+            {
+                while(Read<float>("swing")>0) yield return null;
+                Call("BeginAttack");
+                Assert.IsTrue(Read<bool>("windingUp"));
+                for(int i=0;i<14 && Read<bool>("windingUp");i++) yield return null;
+                Assert.IsFalse(Read<bool>("windingUp"));
+                Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName("Shoot"));
+                Assert.AreEqual(1,bolts.Count);
+                Assert.Greater(Vector3.Dot(bow.forward,hero.forward),.98f);
+                Assert.Greater(Vector3.Dot(Get<Transform>(bolts[0],"body").forward,hero.forward),.999f);
+                Call("ClearShots");
+            }
+        }
+
         [UnityTest] public IEnumerator KeepDoesNotHideHero()
         {
             var hero=Read<Transform>("hero");
             hero.position=Vector3.forward*8;
             typeof(Session).GetField("pitch",Private).SetValue(game,19f);
             typeof(Session).GetField("yaw",Private).SetValue(game,0f);
-            yield return new WaitForSeconds(.45f);
-            Assert.Greater(Read<float>("cameraLift"),10);
-            var pos=game.view.transform.position;
-            Assert.Greater(pos.y,5.4f);
-            Assert.IsFalse(Physics.Linecast(pos,hero.position+Vector3.up,out var hit,1<<0),
-                "The keep must not cover the player");
+            yield return null;
+            var masonry=game.transform.Find("Core masonry").GetComponent<Renderer>();
+            Assert.IsTrue(masonry.forceRenderingOff);
+            Assert.AreEqual(19,game.view.transform.eulerAngles.x,.01f);
             hero.position=Vector3.forward*8+Vector3.right*7;
-            yield return new WaitForSeconds(.8f);
-            Assert.Less(Read<float>("cameraLift"),.1f);
+            yield return null;
+            Assert.IsFalse(masonry.forceRenderingOff);
+            Assert.AreEqual(19,game.view.transform.eulerAngles.x,.01f);
+            var pad=Read<List<Plot>>("plots")[0];
+            Assert.IsTrue((bool)Call("Build",pad,0,0));
+            hero.position=pad.position+Vector3.forward*4;
+            yield return null;
+            Assert.AreEqual(19,game.view.transform.eulerAngles.x,.01f);
+            Assert.IsTrue(game.transform.Find("InfernoKiln").GetComponent<Renderer>().forceRenderingOff);
         }
 
         [UnityTest] public IEnumerator HeroAttackTiming()

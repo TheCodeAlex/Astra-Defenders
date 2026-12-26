@@ -9,7 +9,7 @@ $idsExtra='1a430c','adc951','ecdcd6','72bded','8c18ee','b6ee51','c9dc99','8f1d4a
 $ids+=$idsExtra
 $ids+='053083','1199db','247eb7','6e65d2','606654','2c6f95','c26351',
       '554099','36a2db','72c6c7','3eca9e','546c53','64a2a9','a074ed',
-      '3525f9','1004f7','3a9192'
+      '3525f9','bfb1dc','1004f7','3a9192'
 $dest=New-Item -ItemType Directory -Force Assets/ThirdParty/KayKit
 foreach($id in $ids) {
     $source=@(Get-ChildItem "Logs/Kay/$id*")

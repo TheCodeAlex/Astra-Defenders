@@ -133,8 +133,13 @@ namespace Astra
             CooldownBar(444,111,swing,AttackPeriod,RangedHero?school[1]:Gold);
             Key(566,152,"Shift",dash>0?$"{dash:0.0} с":"Рывок",dash<=0);
             CooldownBar(573,138,dash,rules.dashDelay,Mint);
-            Key(723,135,"E","Башня",nearby!=null);
+            Key(723,135,"E","Стройка",hp.Alive);
             Key(863,135,"Esc","Пауза");
+            if(match.phase==Phase.Waiting && match.wave==0)
+            {
+                Frame(458,558,364,42,Brass);
+                Text(458,564,364,"[E]   Открыть карту строительства",17,Gold,true);
+            }
             MasteryHUD();
             if(saveZoomAt>0)
             {
@@ -142,9 +147,6 @@ namespace Astra
                 Text(1030,600,212,$"Камера   {prefs.zoom:0.#} м",15,Paper,true);
                 Meter(1030,630,212,Mathf.InverseLerp(Preferences.Near,Preferences.Far,prefs.zoom),Mint,3);
             }
-            if(nearby==null) return;
-            Frame(483,588,314,44,Gold);
-            Text(483,592,314,nearby.level==0?"[ E ]    Построить башню":nearby.level==5?"Башня максимального уровня":"[ E ]    Улучшить башню",17,Gold,true);
         }
 
         void PreviewRange()
@@ -190,9 +192,9 @@ namespace Astra
                 Text(82,y+6,115,names[k],18,c);
                 Text(195,y+7,164,can?t.cost+" зол.":"Не хватает "+(t.cost-match.gold),15,can?Gold:Coral,true);
                 Text(55,y+39,300,$"{t.damage} урона     •     {t.range} м     •     {t.cooldown:0.##} с",15,Paper);
-                if(can && GUI.Button(rect,GUIContent.none,GUIStyle.none) && Build(plot,k,level)) { Close(); return; }
+                if(can && GUI.Button(rect,GUIContent.none,GUIStyle.none) && Build(plot,k,level)) { PreviewRange(); return; }
             }
-            if(Button(40,top+85+rows*88,320,"Закрыть   [Esc]")) Close();
+            if(Button(40,top+85+rows*88,320,"Снять выбор")) ClearPlot();
         }
 
         void UpgradePanel(Plot plot)
@@ -227,8 +229,8 @@ namespace Astra
             if(last) Text(24,450,361,"Максимальный уровень",17,Mint,true);
             else if(match.gold<next.cost)
                 Text(24,450,361,$"Цена {next.cost}   •   Не хватает {next.cost-match.gold} зол.",16,Coral,true);
-            else if(Button(40,438,329,$"Улучшить   •   {next.cost} зол.") && Build(plot,kind,n)){Close();return;}
-            if(Button(40,501,329,"Закрыть   [Esc]")) Close();
+            else if(Button(40,438,329,$"Улучшить   •   {next.cost} зол.") && Build(plot,kind,n)){PreviewRange();return;}
+            if(Button(40,501,329,"Снять выбор")) ClearPlot();
         }
 
         void Results()

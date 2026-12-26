@@ -165,7 +165,7 @@ namespace Astra
                 }
             }
             playerMark.position=hero.position+up*.20f;
-            playerMark.gameObject.SetActive(hp.Alive && !match.Finished && (cameraRange>11 || selected!=null));
+            playerMark.gameObject.SetActive(hp.Alive && !match.Finished && (cameraRange>11 || planning));
             for(int i=halos.Count-1;i>=0;i--)
             {
                 var h=halos[i];

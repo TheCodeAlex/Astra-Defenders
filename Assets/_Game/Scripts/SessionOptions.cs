@@ -122,6 +122,7 @@ namespace Astra
         void LateUpdate()
         {
             if(sound==null) return;
+            AimCrossbow();
             AnimateRunes();
             sound.Tick(match.phase,paused || talents.Choosing,Time.unscaledDeltaTime);
             if(saveZoomAt>0 && Time.unscaledTime>=saveZoomAt) SaveDistance();

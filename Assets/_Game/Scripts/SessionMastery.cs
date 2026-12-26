@@ -45,6 +45,7 @@ namespace Astra
                 sound.Play(Cue.Bolt);
                 stride=null;
                 actionEnd=Time.time+.39f;
+                bowStart=Time.time;
                 animator.CrossFadeInFixedTime("Shoot",.04f,0,0);
                 var start=center+up;
                 for(int i=-5;i<=5;i++)

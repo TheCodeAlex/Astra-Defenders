@@ -18,6 +18,16 @@ namespace Astra
         readonly Material[] finishes=new Material[3];
         readonly MeshRenderer[] arms=new MeshRenderer[4],coats=new MeshRenderer[4],pins=new MeshRenderer[4];
         readonly MeshRenderer[] plates=new MeshRenderer[4];
+        static readonly string[] Bases={"InfernoKiln","GlacierLotus","ThunderCoil"};
+        static readonly string[] Crowns={"Sunfire","FrostHeart","StormWheel"};
+
+        public Transform Tower(Plot plot)
+        {
+            var shell=Mount(transform,Bases[plot.kind],plot.position,Quaternion.identity);
+            return Mount(shell.transform,Crowns[plot.kind],up*3.46f,Quaternion.identity).transform;
+        }
+
+        public Transform Crossbow=>arms[3].transform;
 
         void Awake()
         {

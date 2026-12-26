@@ -10,6 +10,19 @@ namespace Astra
         float dodgeLeft,actionEnd,lastCut=-5,hitReady;
         string stride;
         bool diagonal;
+        float bowStart=-1;
+
+        // The socket's Z axis points sideways in the KayKit firing pose.
+        // Keep the animated grip, align the rail with the actual shot after the animator runs.
+        void AimCrossbow()
+        {
+            if(menu || owner!=3 || !hero || !hp.Alive) return;
+            float t=Time.time-bowStart;
+            float aim=Mathf.SmoothStep(0,1,Mathf.Clamp01(t/.09f))*
+                (1-Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.26f)/.13f)));
+            float kick=12*Mathf.Sin(Mathf.PI*Mathf.Clamp01((t-.115f)/.15f));
+            forge.Crossbow.rotation=hero.rotation*Quaternion.Euler(22*(1-aim)-kick,19*(1-aim),-25*(1-aim));
+        }
 
         static string Heading(Vector3 input)
         {

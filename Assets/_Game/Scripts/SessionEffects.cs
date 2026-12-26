@@ -15,9 +15,10 @@ namespace Astra
                 var plot=pair.Key;
                 var crystal=pair.Value;
                 float t=Time.time*2+plot.position.x;
-                crystal.localPosition=up*(3.46f+.13f*Mathf.Sin(t));
-                crystal.localRotation=Quaternion.Euler(0,t*24,0)*
-                    (plot.kind==0?Quaternion.Euler(0,0,90):Quaternion.Euler(0,0,plot.kind==1?8:33));
+                crystal.localPosition=up*(3.46f+(plot.kind==0?.045f:.13f)*Mathf.Sin(t));
+                crystal.localRotation=Quaternion.Euler(0,t*(plot.kind==2?72:24),0);
+                float grow=1+.048f*(plot.level-1);
+                crystal.localScale=plot.kind==0?new Vector3(grow,grow+.13f*Mathf.Sin(6*t),grow):one*grow;
             }
             foreach(var item in satellites)
             {
