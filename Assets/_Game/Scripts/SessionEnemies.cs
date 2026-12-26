@@ -179,7 +179,7 @@ namespace Astra
             f.burnPower=f.burnTimer=f.orbitLock=0;
             f.slam=rules.stompInterval;
             f.slows.Clear();
-            f.max=rules.EnemyHP(breed,match.wave);
+            f.max=rules.EnemyHP(breed,match.wave)*(1+.01f*VillageLedger.HealthPercent(map));
             f.hp=new Health(f.max);
             Vector3 dir=routes[lane];
             f.body.SetPositionAndRotation(dir*45+Cross(dir,up)*offset,Quaternion.LookRotation(-dir));
@@ -273,7 +273,7 @@ namespace Astra
             f.slam=rules.stompInterval;
             Shock(f.Pos,rules.stompRadius,danger);
             if(Distance(f.Pos,hero.position)<=rules.stompRadius)
-                HitHero(rules.EnemyDamage(rules.stompDamage,match.wave));
+                HitHero(MapDamage(rules.stompDamage));
             return true;
         }
 
@@ -369,9 +369,11 @@ namespace Astra
             }
         }
 
+        float MapDamage(float damage)=>rules.EnemyDamage(damage,match.wave)*(1+.01f*VillageLedger.DamagePercent(map));
+
         void LandStrike(Foe f)
         {
-            float damage=rules.EnemyDamage(f.stats.damage,match.wave);
+            float damage=MapDamage(f.stats.damage);
             if(f.Ranged) EnemyShot(f.Pos+up*1.6f,f.strikePoint+up,damage,f.aimHero);
             else if(!f.aimHero) StrikeKeep(damage,f.Pos);
             else if(hp.Alive && (hero.position-f.strikePoint).sqrMagnitude<1.6f*1.6f &&

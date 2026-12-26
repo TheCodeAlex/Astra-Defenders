@@ -111,12 +111,12 @@ namespace Astra
             }
         }
 
-        void Pollen()
+        void Pollen(Vector3 offset=default)
         {
             var root=new GameObject("Sunlit pollen");
             root.transform.SetParent(transform,false);
             bool snow=Terrain==Battlefield.Pass;
-            root.transform.position=up*(snow?8:.2f);
+            root.transform.position=offset+up*(snow?8:.2f);
             var ps=root.AddComponent<ParticleSystem>();
             ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             var main=ps.main;

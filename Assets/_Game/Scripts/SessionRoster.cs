@@ -19,7 +19,6 @@ namespace Astra
         float BaseDelay(int id)=>id switch {1=>.65f,2=>.94f,3=>.43f,_=>rules.attackDelay};
         float BaseHealth(int id)=>rules.heroHP+(id==2?25:id==3?-10:0);
         static float Power(int id)=>id==2?1.45f:id==3?.76f:1;
-        readonly int[] displayed={0,1};
 
         void InitRoster()
         {
@@ -36,8 +35,6 @@ namespace Astra
             }
             if(menu)
             {
-                choosingHero=backToRoster;
-                backToRoster=false;
                 ShowHero(choice/2*2);
                 ShowHero(choice/2*2+1);
             }
@@ -46,7 +43,6 @@ namespace Astra
         void ShowHero(int id)
         {
             PreviewPose(-1);
-            displayed[id%2]=id;
             champions[id<2?id+2:id-2].SetActive(false);
             champions[id].SetActive(true);
         }

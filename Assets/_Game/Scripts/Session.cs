@@ -41,6 +41,10 @@ namespace Astra
             match=new Match(rules);
             talents=new Progression(rules.growth);
             InitOptions();
+            bool returning=menu && travelWallet!=null;
+            wallet=travelWallet??(isolated?new VillageLedger():VillageLedger.Read());
+            travelWallet=null;
+            if(menu){choice=wallet.lastHero;map=wallet.lastMap;emblems=Resources.Load<Texture2D>("BattleEmblems");}
             InitProfiles();
             InitRoster();
             if(!menu && map!=Battlefield.Forest)
@@ -71,6 +75,8 @@ namespace Astra
                 animator=hero.GetComponentInChildren<Animator>();
             }
             SetupRunes();
+            if(returning) EnterVillage();
+            if(!menu && bringAlly){bringAlly=false;SpawnAlly();}
             if(!menu)
             {
                 TrackCore();
@@ -106,11 +112,7 @@ namespace Astra
             var key=Keyboard.current;
             if(menu)
             {
-                if(choosingHero && key!=null && key.escapeKey.wasPressedThisFrame)
-                {
-                    choosingHero=false;
-                    PreviewPose(-1);
-                }
+                if(inVillage) VillageTick(key);
                 return;
             }
             if(match.Finished) return;
@@ -162,6 +164,7 @@ namespace Astra
                 Control(key,dt);
                 if(match.wave>0 && key.spaceKey.wasPressedThisFrame) match.StartWave();
             }
+            if(ally) TickAlly(dt);
             PreviewRange();
             MoveBolts(dt);
             TickModifiers(dt);

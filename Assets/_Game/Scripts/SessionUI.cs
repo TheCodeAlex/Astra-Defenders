@@ -37,7 +37,7 @@ namespace Astra
         }
         void Load(string scene)
         {
-            if(scene=="MainMenu") backToRoster=true;
+            travelWallet=wallet;
             Time.timeScale=1;
             SceneManager.LoadScene(scene);
         }
@@ -66,6 +66,7 @@ namespace Astra
         {
             if(Configuring) {OptionsArt();return;}
             if(workshop>=0) {OutfitArt();return;}
+            if(inVillage) {VillageUI(scale);return;}
             if(menu) {MenuArt();return;}
             if(godPanel) {GodModePanel();return;}
             if(planning) {Board();return;}
@@ -84,7 +85,7 @@ namespace Astra
                 Text(378,295,524,$"Волна {match.wave+1}     Побеждено {match.kills}",17,Paper,true);
                 if(Button(455,340,370,"Продолжить")){paused=false;Time.timeScale=1;CursorState();}
                 if(Button(455,405,370,"Настройки")) OpenOptions();
-                if(Button(455,470,370,"Выбор героя")) Load("MainMenu");
+                if(Button(455,470,370,"В деревню")) Load("MainMenu");
             }
 
         }

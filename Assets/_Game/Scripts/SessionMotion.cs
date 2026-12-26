@@ -16,12 +16,17 @@ namespace Astra
         // Keep the animated grip, align the rail with the actual shot after the animator runs.
         void AimCrossbow()
         {
-            if(menu || owner!=3 || !hero || !hp.Alive) return;
-            float t=Time.time-bowStart;
+            if(menu || !hero || !hp.Alive) return;
+            if(ally && allyWeapon) AlignBow(ally,allyWeapon,.39f-allyPose);
+            if(owner==3) AlignBow(hero,forge.Crossbow,Time.time-bowStart);
+        }
+
+        static void AlignBow(Transform actor,Transform weapon,float t)
+        {
             float aim=Mathf.SmoothStep(0,1,Mathf.Clamp01(t/.09f))*
                 (1-Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.26f)/.13f)));
             float kick=12*Mathf.Sin(Mathf.PI*Mathf.Clamp01((t-.115f)/.15f));
-            forge.Crossbow.rotation=hero.rotation*Quaternion.Euler(22*(1-aim)-kick,19*(1-aim),-25*(1-aim));
+            weapon.rotation=actor.rotation*Quaternion.Euler(22*(1-aim)-kick,19*(1-aim),-25*(1-aim));
         }
 
         static string Heading(Vector3 input)

@@ -89,7 +89,7 @@ namespace Astra
             return meshes[key]=source.GetComponentInChildren<MeshFilter>().sharedMesh;
         }
 
-        MeshRenderer Mount(Transform anchor,string key,Vector3 position,Quaternion rotation,float scale=1)
+        public MeshRenderer Mount(Transform anchor,string key,Vector3 position,Quaternion rotation,float scale=1)
         {
             var obj=new GameObject(key,typeof(MeshFilter),typeof(MeshRenderer));
             obj.transform.SetParent(anchor,false);

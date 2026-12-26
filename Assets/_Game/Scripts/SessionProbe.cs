@@ -96,13 +96,42 @@ namespace Astra
             {
                 yield return new WaitForSecondsRealtime(3);
                 yield return Capture("Welcome");
-                choosingHero=true;
+                EnterVillage();
+                yield return Capture("Village",.6f);
+                traveller.position=Centre+Stops[1]+back*1.6f;
+                VillageCamera();
+                yield return Capture("SchoolRoad",.4f);
+                Interact();
+                yield return Capture("School",.4f);
+                if(visiting!=1){Application.Quit(80);yield break;}
+                visiting=-1;
+                traveller.position=Centre+Stops[2]+back*1.6f;
+                VillageCamera();
+                wallet.gold=350;
+                Interact();
+                yield return Capture("Smith",.35f);
+                if(visiting!=2){Application.Quit(81);yield break;}
+                visiting=-1;
+                traveller.position=Centre+Stops[3]+back*1.45f;
+                VillageCamera();Interact();
+                yield return Capture("Recruit",.35f);
+                if(visiting!=3 || !Purchase()){Application.Quit(82);yield break;}
+                visiting=-1;
+                traveller.position=Centre+forward*4.3f;
+                VillageCamera();
+                yield return Capture("NorthSquare",.4f);
+                traveller.position=Centre+back*3.1f;
+                VillageCamera();
+                yield return Capture("Gate",.4f);
+                Interact();
+                if(!choosingHero){Application.Quit(83);yield break;}
+                Debug.Log("ASTRA_VILLAGE_OK");
                 yield return Capture("Selection",.25f);
                 SetWorkshop(0);
                 yield return Capture("EmptyGear",.23f);
                 SetWorkshop(-1);
                 ShowHero(2);
-                if(!champions[1].activeSelf || champions[0].activeSelf){Application.Quit(45);yield break;}
+                if(!champions[2].activeSelf || champions[0].activeSelf){Application.Quit(45);yield break;}
                 SelectHero(3);
                 map=Battlefield.Pass;
                 yield return Capture("Frontiers",.55f);
@@ -209,6 +238,16 @@ namespace Astra
             {
                 yield return MonsterPreview();
                 yield break;
+            }
+            if(choice==0)
+            {
+                if(!ally){Application.Quit(84);yield break;}
+                yield return Capture("Companion",.62f);
+                // The existing solo attack and kill-count checks need a solo arena.
+                Destroy(ally.gameObject);
+                ally=null;
+                yield return null;
+                Debug.Log("ASTRA_CONTRACT_OK");
             }
             yield return Capture(choice==0?"Knight":"Mage");
             if(choice==0)

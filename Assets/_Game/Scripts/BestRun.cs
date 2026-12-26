@@ -48,7 +48,9 @@ namespace Astra
             if(match.phase==Phase.Victory)
             {
                 int oldXP=profile.experience;
-                profile.Win(HeroProfile.Reward(match.core.Value/rules.coreHP,match.built));
+                profile.Win(VillageLedger.Experience(map,match.core.Value/rules.coreHP,match.built));
+                wallet.gold=(int)System.Math.Min(int.MaxValue,(long)wallet.gold+VillageLedger.Reward(map));
+                if(!isolated) wallet.Save();
                 awardedXP=profile.experience-oldXP;
                 prize=Spoil.Roll(owner);
                 profiles[prize.hero].Gain(prize);

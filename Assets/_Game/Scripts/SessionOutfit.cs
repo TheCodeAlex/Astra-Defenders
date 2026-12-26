@@ -12,6 +12,12 @@ namespace Astra
             if(workshop>=0) champions[workshop].transform.rotation=fittingPose;
             turning=false;
             PreviewPose(-1);
+            if(inVillage)
+            {
+                if(id>=0) StageCamera();
+                else if(choosingHero) PortalCamera();
+                else {RefreshTraveller(); VillageCamera();}
+            }
             workshop=id;
             skillsTab=false;
             if(id>=0)
@@ -180,8 +186,7 @@ namespace Astra
             Text(l-178,519,356,$"Здоровье  {BaseHealth(workshop)+p.ExtraHP}    •    Урон  {rules.strike*Power(workshop)*p.Damage:0.#}",16,Paper,true);
             Text(l-178,549,356,$"Атак в секунду  {(1+p.Haste)/BaseDelay(workshop):0.00}    •    Бег  {rules.speed*(1+p.Speed):0.#} м/с",14,Paper,true);
             Text(l-178,578,356,$"Защита  {p.Guard*100:0}%    •    Вращение мышью с ЛКМ",14,turning?Gold:Muted,true);
-            if(Button(l-182,634,170,"Назад")) {SetWorkshop(-1);return;}
-            if(Primary(l,631,182,"Начать")){choice=workshop;StartSelected();}
+            if(Primary(l-120,631,240,"Готово")) SetWorkshop(-1);
         }
     }
 }

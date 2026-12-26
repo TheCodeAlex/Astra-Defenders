@@ -28,22 +28,6 @@ namespace Astra
         public Battlefield Terrain=>menu?Battlefield.Forest:map;
         static readonly string[] MapNames={"Лесной бастион","Ледяной перевал","Огненная кальдера"};
         static readonly string[] Paths={"Прямые дороги","Двойные повороты","Длинные дуги"};
-        void MapPicker()
-        {
-            for(int i=0;i<MapNames.Length;i++)
-            {
-                int x=280+i*242;
-                var rect=new Rect(x,635,234,61);
-                bool active=i==(int)map;
-                var tint=i==0?Mint:i==1?school[1]:Amber;
-                Frame(x,635,234,61,active?tint:Brass);
-                if(active || rect.Contains(Event.current.mousePosition))
-                    Panel(x+2,637,230,57,new Color(tint.r,tint.g,tint.b,active?.18f:.09f));
-                if(active) Diamond(x+16,665,10,tint);
-                Text(x,638,234,MapNames[i],17,active?tint:Paper,true);
-                Text(x,664,234,Paths[i],13,Muted,true);
-                if(GUI.Button(rect,GUIContent.none,GUIStyle.none)){map=(Battlefield)i;sound.Play(Cue.Tap);}
-            }
-        }
+
     }
 }

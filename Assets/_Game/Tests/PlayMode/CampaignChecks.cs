@@ -190,6 +190,7 @@ namespace Astra.Tests
             Assert.IsFalse(profiles[0].Unlocked);
             m.phase=Phase.Defeat;
             Call("FinishRun");
+            Assert.AreEqual(0,Read<VillageLedger>("wallet").gold);
             Assert.AreEqual(0,profiles[0].victories);
             yield return Start();
             typeof(Session).GetField("isolated",Private).SetValue(game,true);
@@ -201,6 +202,7 @@ namespace Astra.Tests
             Call("FinishRun");Call("FinishRun");
             Assert.AreEqual(2,profiles[0].victories);
             Assert.AreEqual(880,profiles[0].experience);
+            Assert.AreEqual(100,Read<VillageLedger>("wallet").gold);
             Assert.IsFalse(profiles[0].Unlocked);
             int items=0;
             for(int i=0;i<4;i++)
@@ -1090,7 +1092,7 @@ namespace Astra.Tests
             Debug.Log($"COMPLETE {name} seed={seed} equipped={equipped} result={m.phase} wave={m.wave+1} core={m.core.Value:F1} kills={m.kills} orders={orders} deaths={deaths} ultimates={ultimates} gold={m.gold} level={talents.Level} mastery={profile.Level} time={m.seconds:F1}");
             Assert.AreEqual(Phase.Victory,m.phase);
             Assert.AreEqual(20,m.wave+1);
-            int gain=HeroProfile.Reward(m.core.Value/game.rules.coreHP,m.built);
+            int gain=HeroProfile.Reward(m.core.Value/game.rules.coreHP,m.built)+50*(int)arena;
             Assert.AreEqual((equipped?1000:0)+gain,profile.experience);
             Assert.AreEqual(equipped?3:1,profile.victories);
             if(equipped) Assert.Greater(ultimates,0);

@@ -27,6 +27,7 @@ namespace Astra
     {
         public const int LevelCap=10, Step=500, MaxXP=(LevelCap-1)*Step;
         public int victories;
+        public int training,smith,tempo,focus;
         public int experience;
         public int Level=>1+experience/Step;
         public bool Max=>Level==LevelCap;
@@ -74,12 +75,12 @@ namespace Astra
             return true;
         }
         int Bonus(int slot)=>worn[slot]<0?0:new Spoil(hero,slot,worn[slot]).Bonus;
-        public int ExtraHP=>(Has(2)?20:Has(8)?35:Has(9)?15:0)+Bonus(1);
+        public int ExtraHP=>smith*10+(Has(2)?20:Has(8)?35:Has(9)?15:0)+Bonus(1);
         public float Guard=>Has(3)?.14f:Has(9)?.10f:0;
         public float Speed=>Has(4)?.08f:Has(10)?.12f:0;
-        public float Haste=>(Has(1)?.15f:Has(7)?.10f:Has(11)?.06f:0)+Bonus(2)*.01f;
-        public float Damage=>1+.01f*(Level-1)+(Has(0)?.12f:Has(6)?.18f:Has(7)?.10f:0)+Bonus(0)*.01f;
-        public float Recovery=>Has(5)?.8f:Has(11)?.75f:1;
+        public float Haste=>.04f*tempo+(Has(1)?.15f:Has(7)?.10f:Has(11)?.06f:0)+Bonus(2)*.01f;
+        public float Damage=>1+.05f*training+.01f*(Level-1)+(Has(0)?.12f:Has(6)?.18f:Has(7)?.10f:0)+Bonus(0)*.01f;
+        public float Recovery=>(1-.04f*focus)*(Has(5)?.8f:Has(11)?.75f:1);
         public static string Key(int id)=>id switch {
             0=>"Astra.Knight.v1",1=>"Astra.Mage.v1",2=>"Astra.Barbarian.v1",3=>"Astra.Ranger.v1",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))};
@@ -93,6 +94,10 @@ namespace Astra
             p.experience=-1;
             try {JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(key),p);}
             catch(System.ArgumentException){return new HeroProfile(owner);}
+            p.training=Mathf.Clamp(p.training,0,VillageLedger.Limit);
+            p.tempo=Mathf.Clamp(p.tempo,0,VillageLedger.Limit);
+            p.focus=Mathf.Clamp(p.focus,0,VillageLedger.Limit);
+            p.smith=Mathf.Clamp(p.smith,0,VillageLedger.Limit);
             p.victories=Mathf.Max(0,p.victories);
             p.experience=p.experience<0?Mathf.Min(p.victories,LevelCap-1)*Step:Mathf.Min(MaxXP,p.experience);
             if(p.equipped==null || p.equipped.Length!=3) p.equipped=new[]{-1,-1,-1};

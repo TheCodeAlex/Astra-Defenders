@@ -332,9 +332,10 @@ namespace Astra
             }
             Stat(0,"Уничтожено врагов",match.kills.ToString());
             Stat(1,"Суммарный урон",$"{match.dealt:0}");
-            Stat(2,"Уровень в этом бою",talents.Level.ToString());
+            if(rewarded) Stat(2,"В казну деревни",$"+{VillageLedger.Reward(map)} золота");
+            else Stat(2,"Уровень в этом бою",talents.Level.ToString());
             Stat(3,"Собрано душ",match.souls.ToString());
-            Stat(4,"Заработано золота",match.earned.ToString());
+            Stat(4,"Золото на башни",match.earned.ToString());
             Stat(5,"Построено башен / улучшений",$"{match.built} / {match.upgraded}");
             Stat(6,"Здоровье Ядра",$"{Mathf.CeilToInt(match.core.Value)} / {rules.coreHP}");
             Text(360,489,560,(newBest?"Новый рекорд   •   ":"Рекорд   •   ")+BestLabel(choice),14,Gold,true);
@@ -342,7 +343,7 @@ namespace Astra
             {
                 var shade=rareColors[prize.rarity];
                 string breakdown=profile.Max?profile.Progress:
-                    $"Победа +{HeroProfile.BaseReward}   •   Ядро +{HeroProfile.CoreBonus(match.core.Value/rules.coreHP)}   •   Башни +{HeroProfile.TowerBonus(match.built)}";
+                    $"Карта +{HeroProfile.BaseReward+50*(int)map}   •   Ядро +{HeroProfile.CoreBonus(match.core.Value/rules.coreHP)}   •   Башни +{HeroProfile.TowerBonus(match.built)}";
                 Text(395,519,325,breakdown,14,Paper);
                 if(!profile.Max) Text(720,519,165,profile.Progress,15,Mint,true);
                 Meter(395,550,490,profile.Max?1:(profile.experience%HeroProfile.Step)/(float)HeroProfile.Step,Mint);
@@ -359,7 +360,7 @@ namespace Astra
             }
             int buttonsY=rewarded?666:524;
             if(Button(394,buttonsY,238,"Ещё раз")) Load("Arena_01");
-            if(Button(648,buttonsY,238,"Выбор героя")) Load("MainMenu");
+            if(Button(648,buttonsY,238,"В деревню")) Load("MainMenu");
         }
     }
 }
