@@ -36,6 +36,8 @@ namespace Astra
             }
             if(menu)
             {
+                choosingHero=backToRoster;
+                backToRoster=false;
                 ShowHero(choice/2*2);
                 ShowHero(choice/2*2+1);
             }

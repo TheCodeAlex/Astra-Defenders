@@ -262,11 +262,15 @@ namespace Astra
         {
             Panel(-1500,-1200,4300,3100,new Color(.01f,.015f,.05f,.64f));
             bool won=match.phase==Phase.Victory;
-            Frame(360,92,560,514,won?Mint:Coral);
-            string award=won?(profile.Level>previousLevel?$"Уровень героя   {previousLevel} → {profile.Level}"+
-                (profile.Level==3?"   •   ПКМ   "+UltimateName(owner):"   •   +1% к урону"):"Максимальный уровень героя"):
-                "Уровень героя не изменился";
-            Text(360,104,560,testRun?"Тестовый матч   •   Прогресс не сохранён":award,16,won?Gold:Muted,true);
+            bool rewarded=won && !testRun;
+            if(rewarded) GUI.matrix*=Matrix4x4.Translate(new Vector3(0,-62,0));
+            Frame(360,92,560,rewarded?650:514,won?Mint:Coral);
+            string award=testRun?"Тестовый матч   •   Прогресс не сохранён":"Уровень героя не изменился";
+            if(rewarded)
+                award=HeroNames[owner]+"   •   Ур. "+previousLevel+(profile.Level>previousLevel?" → "+profile.Level:"")+
+                    (awardedXP>0?"   •   +"+awardedXP+" опыта":"   •   Макс. уровень")+
+                    (profile.Level==3 && previousLevel<3?"   •   Открыта ПКМ":"");
+            Text(360,104,560,award,16,won?Gold:Muted,true);
             Text(360,144,560,won?"Бастион защищён":"Ядро разрушено",32,won?Mint:Coral,true);
             int seconds=(int)match.seconds;
             Text(360,199,560,$"{MapNames[(int)map]}   •   Волна {match.wave+1} / {match.plans.Length}   •   {seconds/60:D2}:{seconds%60:D2}",17,Gold,true);
@@ -285,8 +289,28 @@ namespace Astra
             Stat(5,"Построено башен / улучшений",$"{match.built} / {match.upgraded}");
             Stat(6,"Здоровье Ядра",$"{Mathf.CeilToInt(match.core.Value)} / {rules.coreHP}");
             Text(360,489,560,(newBest?"Новый рекорд   •   ":"Рекорд   •   ")+BestLabel(choice),14,Gold,true);
-            if(Button(394,524,238,"Ещё раз")) Load("Arena_01");
-            if(Button(648,524,238,"Выбор героя")) Load("MainMenu");
+            if(rewarded)
+            {
+                var shade=rareColors[prize.rarity];
+                string breakdown=profile.Max?profile.Progress:
+                    $"Победа +{HeroProfile.BaseReward}   •   Ядро +{HeroProfile.CoreBonus(match.core.Value/rules.coreHP)}   •   Башни +{HeroProfile.TowerBonus(match.built)}";
+                Text(395,519,325,breakdown,14,Paper);
+                if(!profile.Max) Text(720,519,165,profile.Progress,15,Mint,true);
+                Meter(395,550,490,profile.Max?1:(profile.experience%HeroProfile.Step)/(float)HeroProfile.Step,Mint);
+                Frame(394,572,492,77,shade);
+                LootIcon(prize,399,573,72);
+                Text(481,576,392,lootNames[prize.hero,prize.slot]+"   •   "+rareNames[prize.rarity],17,shade);
+                Text(481,607,395,HeroNames[prize.hero]+"   •   "+prize.Trait+"   •   ×"+profiles[prize.hero].Copies(prize),14,Paper);
+                for(int i=0;i<5;i++)
+                {
+                    float t=Mathf.Repeat(i*.23f+Time.unscaledTime*.54f,1);
+                    var glow=shade;glow.a=Mathf.Sin(t*Mathf.PI);
+                    Diamond(406+i*14,640-62*t,5,glow);
+                }
+            }
+            int buttonsY=rewarded?666:524;
+            if(Button(394,buttonsY,238,"Ещё раз")) Load("Arena_01");
+            if(Button(648,buttonsY,238,"Выбор героя")) Load("MainMenu");
         }
     }
 }

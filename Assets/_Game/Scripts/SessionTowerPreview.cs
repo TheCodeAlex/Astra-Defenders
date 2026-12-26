@@ -30,19 +30,59 @@ namespace Astra
                 foreach(var r in model.GetComponentsInChildren<Renderer>())
                     r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            portraitCamera=new GameObject("Tower portraits").AddComponent<Camera>();
+            Photograph(stage,towerAtlas,1.5f*size);
+        }
+
+        void Photograph(Transform stage,RenderTexture target,float halfHeight)
+        {
+            portraitCamera=new GameObject("Portrait camera").AddComponent<Camera>();
             portraitCamera.transform.SetParent(stage,false);
             portraitCamera.transform.localPosition=back*6;
             portraitCamera.clearFlags=CameraClearFlags.SolidColor;
             portraitCamera.backgroundColor=new Color(.055f,.102f,.16f,0);
             portraitCamera.orthographic=true;
-            portraitCamera.aspect=5f/3;
-            portraitCamera.orthographicSize=1.5f*size;
+            portraitCamera.aspect=(float)target.width/target.height;
+            portraitCamera.orthographicSize=halfHeight;
             portraitCamera.nearClipPlane=.1f;
             portraitCamera.farClipPlane=12;
-            portraitCamera.targetTexture=towerAtlas;
+            portraitCamera.targetTexture=target;
             portraitCamera.useOcclusionCulling=false;
             portraitFrame=Time.frameCount;
+        }
+
+        RenderTexture lootAtlas;
+        void PrepareLootAtlas()
+        {
+            if(portraitCamera || (lootAtlas && lootAtlas.IsCreated())) return;
+            if(!lootAtlas) lootAtlas=new RenderTexture(1152,512,24,RenderTextureFormat.ARGB32)
+                {name="Victory spoils",filterMode=FilterMode.Bilinear};
+            lootAtlas.Create();
+            var stage=new GameObject("Reward studio").transform;
+            stage.SetParent(transform,false);
+            stage.position=up*160;
+            for(int id=0;id<4;id++)
+            for(int slot=0;slot<3;slot++)
+            for(int quality=0;quality<3;quality++)
+            {
+                var item=new Spoil(id,slot,quality);
+                var model=forge.PreviewLoot(stage,item);
+                model.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                var tr=model.transform;
+                tr.localRotation=slot!=0?Quaternion.Euler(10,180,0):
+                    id==3?Quaternion.Euler(-54,150,-23):Quaternion.Euler(0,175,35);
+                var bounds=model.bounds;
+                tr.localScale=one*(1.71f/Mathf.Max(bounds.size.x,bounds.size.y));
+                var center=stage.position+right*((item.Index-4)*2)+up*((1.5f-id)*2);
+                tr.position+=center-model.bounds.center;
+            }
+            Photograph(stage,lootAtlas,4);
+        }
+
+        void LootIcon(Spoil item,float x,float y,float size)
+        {
+            if(!lootAtlas) return;
+            var uv=new Rect(item.Index/9f,(3-item.hero)/4f,1f/9,.25f);
+            GUI.DrawTextureWithTexCoords(new Rect(x,y,size,size),lootAtlas,uv,true);
         }
 
         void UpdatePortraits()
@@ -55,6 +95,7 @@ namespace Astra
                 portraitCamera=null;
             }
             if(planning) PrepareTowerAtlas();
+            if(workshop>=0 || (match.phase==Phase.Victory && !testRun)) PrepareLootAtlas();
         }
 
         void Portrait(float x,float y,float size,int kind,int level)

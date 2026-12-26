@@ -28,13 +28,13 @@ namespace Astra.Tests
             var p=(HeroProfile)Field("profile").GetValue(game);
             match.StartWave();
             hp.Hit(50);
-            p.Win();
+            p.Win(500);
             Press(mouse.rightButton);
             yield return null;
             Assert.AreEqual(0,(float)Field("ultimateLeft").GetValue(game));
             Release(mouse.rightButton);
             yield return null;
-            p.Win();
+            p.Win(500);
             Press(mouse.rightButton);
             yield return null;
             Assert.AreEqual(80,hp.Value);
@@ -195,12 +195,19 @@ namespace Astra.Tests
             typeof(Session).GetField("isolated",Private).SetValue(game,true);
             profiles=Read<HeroProfile[]>("profiles");
             Assert.AreEqual(1,Read<Progression>("talents").Level);
-            profiles[0].Win();
+            profiles[0].Win(500);
             Read<BestRun[]>("records")[0]=new BestRun{won=true,waves=20,kills=860,core=1000};
             m.wave=19;m.phase=Phase.Fighting;m.pending=0;m.Resolve(0);
             Call("FinishRun");Call("FinishRun");
             Assert.AreEqual(2,profiles[0].victories);
-            Assert.IsTrue(profiles[0].Unlocked);
+            Assert.AreEqual(880,profiles[0].experience);
+            Assert.IsFalse(profiles[0].Unlocked);
+            int items=0;
+            for(int i=0;i<4;i++)
+            for(int slot=0;slot<3;slot++)
+            for(int q=0;q<3;q++)
+                items+=profiles[i].Copies(new Spoil(i,slot,q));
+            Assert.AreEqual(1,items);
             Assert.AreEqual(0,profiles[1].victories);
         }
 
@@ -210,7 +217,7 @@ namespace Astra.Tests
             yield return Start();
             typeof(Session).GetField("isolated",Private).SetValue(game,true);
             var profiles=Read<HeroProfile[]>("profiles");
-            profiles[1].Win();profiles[1].Win();
+            profiles[1].Win(500);profiles[1].Win(500);
             Assert.AreEqual(3,profiles[1].Level);
             Assert.AreEqual(1,profiles[0].Level);
             m.StartWave();
@@ -274,14 +281,18 @@ namespace Astra.Tests
             Assert.AreEqual(20,prefs.zoom);
             Call("OpenOptions");
             Read<Preferences>("draft").zoom=12;
+            Read<Preferences>("draft").showFPS=true;
             Call("Zoom",120f);
             Assert.AreEqual(20,prefs.zoom);
             Call("CancelOptions");
             Assert.AreEqual(20,Read<Preferences>("prefs").zoom);
             Call("OpenOptions");
+            Assert.IsFalse(Read<Preferences>("prefs").showFPS);
+            Read<Preferences>("draft").showFPS=true;
             Read<Preferences>("draft").zoom=14;
             Call("SaveOptions");
             Assert.AreEqual(14,Read<Preferences>("prefs").zoom);
+            Assert.IsTrue(Read<Preferences>("prefs").showFPS);
             yield return new WaitForSecondsRealtime(.8f);
             Assert.AreEqual(14,Read<float>("cameraRange"),.1f);
         }
@@ -796,9 +807,9 @@ namespace Astra.Tests
                 var outside=Target(Vector3.right*10);
                 float start=front.Value;
                 var profile=Read<HeroProfile>("profile");
-                profile.Win();
+                profile.Win(500);
                 Assert.IsFalse((bool)Call("ActivateUltimate"));
-                profile.Win();
+                profile.Win(500);
                 Assert.IsTrue((bool)Call("ActivateUltimate"));
                 Assert.IsFalse((bool)Call("ActivateUltimate"));
                 Assert.Less(front.Value,start);
@@ -839,7 +850,7 @@ namespace Astra.Tests
             Assert.IsTrue(profile.equipped.All(id=>id<0));
             if(equipped)
             {
-                profile.Win();profile.Win();
+                profile.Win(500);profile.Win(500);
                 foreach(int item in new[]{0,2,4}) Assert.IsTrue(profile.Toggle(item));
                 Assert.AreEqual(who==2?145:who==3?110:120,(float)typeof(Session).GetProperty("MaxHp",Private).GetValue(game));
                 health.Heal(profile.ExtraHP,(float)typeof(Session).GetProperty("MaxHp",Private).GetValue(game));
@@ -921,7 +932,9 @@ namespace Astra.Tests
             Debug.Log($"COMPLETE {name} seed={seed} equipped={equipped} result={m.phase} wave={m.wave+1} core={m.core.Value:F1} kills={m.kills} orders={orders} deaths={deaths} ultimates={ultimates} gold={m.gold} level={talents.Level} mastery={profile.Level} time={m.seconds:F1}");
             Assert.AreEqual(Phase.Victory,m.phase);
             Assert.AreEqual(20,m.wave+1);
-            Assert.AreEqual(equipped?4:2,profile.Level);
+            int gain=HeroProfile.Reward(m.core.Value/game.rules.coreHP,m.built);
+            Assert.AreEqual((equipped?1000:0)+gain,profile.experience);
+            Assert.AreEqual(equipped?3:1,profile.victories);
             if(equipped) Assert.Greater(ultimates,0);
             else Assert.AreEqual(0,ultimates);
             Assert.AreEqual(860,m.kills);

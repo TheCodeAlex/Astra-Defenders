@@ -13,7 +13,12 @@ namespace Astra
             turning=false;
             PreviewPose(-1);
             workshop=id;
-            if(id>=0) fittingPose=champions[id].transform.rotation;
+            skillsTab=false;
+            if(id>=0)
+            {
+                ShowHero(id);
+                fittingPose=champions[id].transform.rotation;
+            }
         }
 
         void TurnHero(float degrees)
@@ -48,46 +53,10 @@ namespace Astra
             {"Клык горы","Секира бури","Шкура медведя","Кираса предков","Коготь рыси","Руна ярости"},
             {"Глаз ястреба","Тетива ветра","Жилет охотника","Плащ разведки","След волка","Клык дракона"}
         };
-        static readonly string[] traits={"+12% урона","+15% скорости атаки","+20 здоровья","−14% получаемого урона","+8% скорости бега","−20% отката ульты"};
+        static readonly string[] traits={"+12% урона","+15% к темпу атак","+20 здоровья","−14% урона врага","+8% бега","−20% отката ПКМ",
+            "+18% урона","+10% урона\n+10% к темпу атак","+35 здоровья","+15 здоровья\n−10% урона врага","+12% бега","−25% отката ПКМ\n+6% к темпу атак"};
+        static readonly string[] newSkills={"Натиск","Темп битвы","Живучесть","Стойкость","Лёгкий шаг","Второе дыхание"};
         static readonly string[] slots={"ОРУЖИЕ","ДОСПЕХ","ТАЛИСМАН"};
-
-        void ItemIcon(float x,float y,int slot,Color c)
-        {
-            Diamond(x,y,34,c);
-            Diamond(x,y,30,Ink);
-            var old=GUI.matrix;
-            if(slot==0)
-            {
-                RotateUI(x,y,36);
-                Panel(x-2,y-13,4,19,c);Diamond(x,y-13,3,c);
-                if(workshop==1) {Diamond(x,y-9,9,c);Diamond(x,y-9,5,Ink);}
-                else if(workshop==2)
-                {
-                    Panel(x-9,y-12,18,6,c);
-                    Diamond(x-8,y-9,6,c);Diamond(x+8,y-9,6,c);
-                }
-                else if(workshop==3)
-                {
-                    Panel(x-10,y-6,20,3,c);
-                    Panel(x-10,y-5,2,6,c);Panel(x+8,y-5,2,6,c);
-                    Panel(x-10,y,20,1,c);
-                }
-                else Panel(x-8,y+5,16,3,c);
-                Panel(x-1,y+7,2,7,c);
-            }
-            else if(slot==1)
-            {
-                Diamond(x,y+3,14,c);Panel(x-10,y-9,20,13,c);
-                Panel(x-7,y-6,14,8,Ocean);Panel(x-1,y-6,2,14,c);
-            }
-            else
-            {
-                Diamond(x,y+1,15,c);Diamond(x,y+1,10,Ocean);
-                Diamond(x,y+1,5,Paper);
-                Panel(x-1,y-15,2,7,c);
-            }
-            GUI.matrix=old;
-        }
 
         bool Equip(int id,int item)
         {
@@ -98,6 +67,86 @@ namespace Astra
             return true;
         }
 
+        bool skillsTab;
+        static readonly string[] rareNames={"Обычное","Редкое","Эпическое"};
+        static readonly Color[] rareColors={new(.81f,.86f,.91f),new(.39f,.8f,1),new(.87f,.62f,1)};
+        static readonly string[,] lootNames={
+            {"Клинок рассвета","Латы дозора","Знак льва"},
+            {"Посох затмения","Оплечье мага","Сердце звезды"},
+            {"Секира предков","Броня клана","Зуб медведя"},
+            {"Лесной арбалет","Доспех ветра","Знак сокола"}
+        };
+
+        bool WearLoot(Spoil item)
+        {
+            if(!menu || workshop<0 || !profiles[workshop].Wear(item)) return false;
+            forge.Refresh(workshop,profiles[workshop]);
+            if(!isolated) profiles[workshop].Save(HeroProfile.Key(workshop));
+            sound.Play(Cue.Gold);
+            return true;
+        }
+
+        void SkillGrid(float x,HeroProfile p)
+        {
+            Text(x,98,642,"В каждой группе можно выбрать одно умение",15,Muted,true);
+            for(int s=0;s<3;s++)
+            {
+                float y=135+s*126;
+                Text(x+28,y,558,slots[s],14,Gold);
+                for(int j=0;j<4;j++)
+                {
+                    int id=2*s+j%2+(j/2)*6,required=HeroProfile.Required(id);
+                    bool active=p.Has(id),locked=p.Level<required;
+                    float a=x+23+150*j,b=y+29;
+                    var box=new Rect(a,b,144,90);
+                    bool over=!locked && box.Contains(Event.current.mousePosition);
+                    Color tone=locked?Muted:active?Mint:Gold;
+                    Frame(a,b,144,90,over?Paper:active?Mint:Brass);
+                    if(active || over) Panel(a+1,b+1,142,88,new Color(.17f,.51f,.53f,active?.23f:.14f));
+                    Text(a,b+5,144,id<6?items[workshop,id]:newSkills[id-6],14,locked?Muted:Paper,true);
+                    if(id==7 || id==9 || id==11)
+                    {
+                        label.fontSize=13;
+                        label.normal.textColor=tone;
+                        GUI.Label(new Rect(a,b+24,144,42),traits[id],label);
+                    }
+                    else Text(a,b+31,144,traits[id],13,tone,true);
+                    Text(a,b+61,144,locked?$"С уровня {required}":active?(over?"Снять":"Выбрано"):"Выбрать",13,tone,true);
+                    if(!locked && GUI.Button(box,GUIContent.none,GUIStyle.none)) Equip(workshop,id);
+                }
+            }
+        }
+
+        void GearGrid(float x,HeroProfile p)
+        {
+            for(int q=0;q<3;q++)
+                Text(x+24+200*q,99,194,rareNames[q],16,rareColors[q],true);
+            for(int s=0;s<3;s++)
+            {
+                float y=134+s*126;
+                Text(x+26,y,540,slots[s]+"    /    "+lootNames[workshop,s],14,Paper);
+                for(int q=0;q<3;q++)
+                {
+                    var item=new Spoil(workshop,s,q);
+                    int copies=p.Copies(item);
+                    bool active=p.Worn(s)==q;
+                    float a=x+24+200*q,b=y+30;
+                    var rect=new Rect(a,b,193,89);
+                    var hover=rect.Contains(Event.current.mousePosition);
+                    Color c=rareColors[q];
+                    Frame(a,b,193,89,active?Mint:hover?Paper:Brass);
+                    if(active) Panel(a+2,b+2,189,85,new Color(.11f,.41f,.39f,.26f));
+                    if(copies==0) GUI.color=new Color(.65f,.7f,.76f,.58f);
+                    LootIcon(item,a+3,b+9,68);
+                    GUI.color=Color.white;
+                    Text(a+65,b+5,125,copies==0?"Не найдено":"Всего  ×"+copies,13,copies>0?Paper:Muted,true);
+                    Text(a+57,b+31,136,s==2?$"+{item.Bonus}% к темпу атак":item.Trait,13,c,true);
+                    Text(a+65,b+58,125,copies==0?"За победу":active?(hover?"Снять":"Надето"):"Надеть",14,active?Mint:copies>0?Gold:Muted,true);
+                    if(copies>0 && GUI.Button(rect,GUIContent.none,GUIStyle.none)) WearLoot(item);
+                }
+            }
+        }
+
         void OutfitArt()
         {
             var p=profiles[workshop];
@@ -106,49 +155,33 @@ namespace Astra
             InspectHero(l);
             var c=leftSide?Gold:Mint;
             Frame(x,26,642,668,Brass);
-            Text(x+26,45,380,"СНАРЯЖЕНИЕ",24,Paper);
-            Text(x+409,51,214,"Один предмет в ячейке",14,Muted,true);
-            Panel(x+26,92,590,1,Brass);
-            for(int s=0;s<3;s++)
+            for(int t=0;t<2;t++)
             {
-                int current=p.equipped[s];
-                float y=103+s*128;
-                Text(x+28,y,558,slots[s],14,c);
-                for(int j=0;j<2;j++)
-                {
-                    int id=2*s+j,required=HeroProfile.Required(id);
-                    bool worn=current==id,locked=p.Level<required;
-                    float a=x+26+300*j,b=y+30;
-                    var box=new Rect(a,b,290,88);
-                    bool over=!locked && box.Contains(Event.current.mousePosition);
-                    Color tone=locked?Muted:worn?Mint:Gold;
-                    Frame(a,b,290,88,over?Paper:worn?Mint:Brass);
-                    if(worn || over) Panel(a+1,b+1,288,86,new Color(.17f,.51f,.53f,worn?.23f:.14f));
-                    ItemIcon(a+36,b+43,s,tone);
-                    Text(a+68,b+4,220,items[workshop,id],16,locked?Muted:Paper);
-                    Text(a+68,b+31,220,traits[id],14,tone);
-                    Text(a+68,b+56,205,locked?$"С уровня {required}":worn?(over?"Снять":"Надето"):"Надеть",13,tone);
-                    if(!locked && GUI.Button(box,GUIContent.none,GUIStyle.none)) Equip(workshop,id);
-                }
+                bool on=skillsTab==(t==1);
+                float a=x+24+t*301;
+                var area=new Rect(a,44,292,46);
+                Panel(a,44,292,46,on||area.Contains(Event.current.mousePosition)?Ocean:Ink);
+                Panel(a,87,292,3,on?Gold:Brass);
+                Text(a,50,292,t==0?"Снаряжение":"Умения",19,on?Gold:Paper,true);
+                if(GUI.Button(area,GUIContent.none,GUIStyle.none)) {skillsTab=t==1;sound.Play(Cue.Tap);}
             }
-            Panel(x+26,497,590,1,Brass);
-            Text(x+26,508,590,"ПКМ   /   "+UltimateName(workshop)+"     •     "+(p.Unlocked?"Открыто":"Уровень 3 за две победы"),18,c);
-            Text(x+26,546,590,UltimateInfo[workshop],15,Paper);
-            Text(x+26,575,590,$"Перезарядка   {Cooldowns[workshop]*p.Recovery:0.#} с",14,Muted);
-            Text(x+26,617,590,"Победа в 20 волнах даёт +1 уровень и +1% урона до ур. 10.",15,Gold);
-            Text(x+26,646,590,"Души, уровни боя и карточки действуют только в текущем матче.",14,Muted);
-
+            if(skillsTab) SkillGrid(x,p); else GearGrid(x,p);
+            Panel(x+26,516,590,1,Brass);
+            Text(x+26,526,590,"ПКМ   /   "+UltimateName(workshop)+"     •     "+(p.Unlocked?"Открыто":"С уровня героя 3"),18,c);
+            Text(x+26,557,590,UltimateInfo[workshop],15,Paper);
+            Text(x+26,584,590,$"Перезарядка   {Cooldowns[workshop]*p.Recovery:0.#} с",14,Muted);
+            Text(x+26,620,590,skillsTab?"За победы герой получает опыт. На уровень нужно 500 очков.":"За победу выпадает один предмет для случайного героя.",15,Gold);
+            Text(x+26,650,590,skillsTab?"Уровни за души действуют только до конца боя.":"Повторы хранятся в запасе. Бонус даёт только надетая вещь.",14,Muted);
             Frame(l-181,41,362,105,c);
             Text(l-181,50,362,HeroNames[workshop]+"   •   УРОВЕНЬ "+p.Level,21,c,true);
-            for(int i=0;i<HeroProfile.LevelCap;i++)
-                Panel(l-148+i*30,95,26,6,i<p.Level?c:Ocean);
-            Text(l-171,106,342,$"Побед   {p.victories}    •    "+(p.Max?"Максимальный уровень":"Уровень за победу"),14,Paper,true);
+            Meter(l-148,95,296,p.Max?1:(p.experience%HeroProfile.Step)/(float)HeroProfile.Step,c);
+            Text(l-171,106,342,$"Побед   {p.victories}    •    "+p.Progress,14,Paper,true);
             Frame(l-182,514,364,101,Brass);
             Text(l-178,519,356,$"Здоровье  {BaseHealth(workshop)+p.ExtraHP}    •    Урон  {rules.strike*Power(workshop)*p.Damage:0.#}",16,Paper,true);
             Text(l-178,549,356,$"Атак в секунду  {(1+p.Haste)/BaseDelay(workshop):0.00}    •    Бег  {rules.speed*(1+p.Speed):0.#} м/с",14,Paper,true);
             Text(l-178,578,356,$"Защита  {p.Guard*100:0}%    •    Вращение мышью с ЛКМ",14,turning?Gold:Muted,true);
             if(Button(l-182,634,170,"Назад")) {SetWorkshop(-1);return;}
-            if(Button(l,634,182,"В бой")){choice=workshop;Load("Arena_01");}
+            if(Primary(l,631,182,"Начать")){choice=workshop;StartSelected();}
         }
     }
 }

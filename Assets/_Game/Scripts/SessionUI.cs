@@ -35,7 +35,12 @@ namespace Astra
             if(pressed) sound.Play(Cue.Tap);
             return pressed;
         }
-        void Load(string scene){Time.timeScale=1; SceneManager.LoadScene(scene);}
+        void Load(string scene)
+        {
+            if(scene=="MainMenu") backToRoster=true;
+            Time.timeScale=1;
+            SceneManager.LoadScene(scene);
+        }
         void OnGUI()
         {
             if(match==null) return;
@@ -47,6 +52,17 @@ namespace Astra
             }
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1280*scale)/2,(Screen.height-720*scale)/2),Quaternion.identity,one*scale);
+            var screenMatrix=GUI.matrix;
+            DrawScreen(scale);
+            GUI.matrix=screenMatrix;
+            if((draft??prefs).showFPS)
+            {
+                Panel(0,0,86,24,Ink);
+                Text(0,-1,86,fpsText,13,Mint,true);
+            }
+        }
+        void DrawScreen(float scale)
+        {
             if(Configuring) {OptionsArt();return;}
             if(workshop>=0) {OutfitArt();return;}
             if(menu) {MenuArt();return;}

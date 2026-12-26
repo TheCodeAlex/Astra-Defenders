@@ -104,6 +104,7 @@ namespace Astra
 
         void DisposeEffects()
         {
+            if(lootAtlas){lootAtlas.Release();Destroy(lootAtlas);}
             if(towerAtlas){towerAtlas.Release();Destroy(towerAtlas);}
             DisposeRunes();
             if(hazard) Destroy(hazard);

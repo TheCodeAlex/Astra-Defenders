@@ -37,6 +37,8 @@ namespace Astra
         bool newBest,runRecorded;
         int previousLevel;
 
+        Spoil prize;
+        int awardedXP;
         void FinishRun()
         {
             if(runRecorded || !match.Finished) return;
@@ -45,8 +47,16 @@ namespace Astra
             if(testRun) return;
             if(match.phase==Phase.Victory)
             {
-                profile.Win();
-                if(!isolated) profile.Save(HeroProfile.Key(owner));
+                int oldXP=profile.experience;
+                profile.Win(HeroProfile.Reward(match.core.Value/rules.coreHP,match.built));
+                awardedXP=profile.experience-oldXP;
+                prize=Spoil.Roll(owner);
+                profiles[prize.hero].Gain(prize);
+                if(!isolated)
+                {
+                    profile.Save(HeroProfile.Key(owner));
+                    if(prize.hero!=owner) profiles[prize.hero].Save(HeroProfile.Key(prize.hero));
+                }
             }
             var run=new BestRun{won=match.phase==Phase.Victory, waves=match.phase==Phase.Victory?match.plans.Length:match.wave,
                 kills=match.kills, core=Mathf.CeilToInt(match.core.Value)};

@@ -119,9 +119,20 @@ namespace Astra
             saveZoomAt=Time.unscaledTime+1.15f;
         }
 
+        int fpsFrames;
+        float fpsWindow;
+        string fpsText="— FPS";
+
         void LateUpdate()
         {
             if(sound==null) return;
+            fpsWindow+=Time.unscaledDeltaTime;
+            fpsFrames++;
+            if(fpsWindow>=.5f)
+            {
+                fpsText=Mathf.RoundToInt(fpsFrames/fpsWindow)+" FPS";
+                fpsWindow=0;fpsFrames=0;
+            }
             UpdatePortraits();
             AimCrossbow();
             AnimateRunes();
@@ -220,7 +231,9 @@ namespace Astra
             var res=sizes[(index+step+sizes.Count)%sizes.Count];
             draft.width=res.x;draft.height=res.y;
             if(Cycle(678,474,"Режим",draft.fullscreen?"Полный экран":"Окно")!=0) draft.fullscreen=!draft.fullscreen;
-            Text(225,522,830,"В бою меняйте расстояние колесом мыши",15,Muted,true);
+            Text(237,517,372,"Дальность камеры меняется колесом мыши",15,Muted);
+            if(Cycle(678,523,"Счётчик FPS",draft.showFPS?"Включён":"Выключен")!=0)
+                draft.showFPS=!draft.showFPS;
             if(Button(234,575,242,"По умолчанию"))
             {
                 draft=new Preferences{width=1280,height=720,quality=count-1};

@@ -10,6 +10,54 @@ namespace Astra.Tests
 {
     public class SceneChecks
     {
+        [UnityTest] public IEnumerator SelectThenStartWithSpoils()
+        {
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            var menu=Object.FindAnyObjectByType<Session>();
+            const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            object Call(string method,params object[] args)=>typeof(Session).GetMethod(method,flags).Invoke(menu,args);
+            typeof(Session).GetField("isolated",flags).SetValue(menu,true);
+            var profiles=(HeroProfile[])typeof(Session).GetField("profiles",flags).GetValue(menu);
+            var choice=typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic);
+            var map=typeof(Session).GetField("map",BindingFlags.Static|BindingFlags.NonPublic);
+            try
+            {
+                typeof(Session).GetField("choosingHero",flags).SetValue(menu,true);
+                for(int id=0;id<4;id++)
+                {
+                    Call("SelectHero",id);
+                    Assert.IsTrue(menu.champions[id].activeSelf);
+                    Assert.AreEqual("MainMenu",SceneManager.GetActiveScene().name);
+                    Call("SetWorkshop",id);
+                    for(int slot=0;slot<3;slot++)
+                    for(int q=0;q<3;q++)
+                    {
+                        var item=new Spoil(id,slot,q);
+                        Assert.IsFalse((bool)Call("WearLoot",item));
+                        profiles[id].Gain(item);
+                        Assert.IsTrue((bool)Call("WearLoot",item));
+                        Assert.IsTrue(menu.champions[id].GetComponentsInChildren<MeshRenderer>().Any(r=>r.enabled && r.name==item.Model && r.GetComponent<MeshFilter>().sharedMesh));
+                    }
+                    Assert.IsFalse((bool)Call("WearLoot",new Spoil((id+1)%4,0,2)));
+                    Call("SetWorkshop",-1);
+                }
+                map.SetValue(null,Battlefield.Pass);
+                Call("StartSelected");
+                yield return null;
+                yield return null;
+                var battle=Object.FindAnyObjectByType<Session>();
+                Assert.IsFalse(battle.menu);
+                Assert.IsTrue(battle.champions[3].activeSelf);
+                Assert.AreEqual(Battlefield.Pass,battle.Terrain);
+            }
+            finally
+            {
+                choice.SetValue(null,0);
+                map.SetValue(null,Battlefield.Forest);
+            }
+        }
+
         [UnityTest] public IEnumerator ForgeFollowsEquipmentAndRig()
         {
             yield return SceneManager.LoadSceneAsync("MainMenu");
@@ -40,7 +88,7 @@ namespace Astra.Tests
                 foreach(int item in new[]{0,2,4}) Assert.IsTrue((bool)Call("Equip",i,item));
                 Assert.IsTrue(plate.enabled);
                 Assert.IsTrue(Part("SwiftCharm").enabled);
-                for(int win=0;win<5;win++) profiles[i].Win();
+                for(int win=0;win<5;win++) profiles[i].Win(500);
                 foreach(int item in new[]{1,3,5}) Assert.IsTrue((bool)Call("Equip",i,item));
                 Assert.AreSame(weapon,Part(variant[i]));
                 Assert.AreNotSame(baseMesh,weapon.GetComponent<MeshFilter>().sharedMesh);

@@ -102,8 +102,17 @@ namespace Astra
                 return;
             }
             if(HandleOptions()) return;
-            if(menu || match.Finished) return;
             var key=Keyboard.current;
+            if(menu)
+            {
+                if(choosingHero && key!=null && key.escapeKey.wasPressedThisFrame)
+                {
+                    choosingHero=false;
+                    PreviewPose(-1);
+                }
+                return;
+            }
+            if(match.Finished) return;
             if(HandleGodMode(key)) return;
             if(talents.Choosing)
             {

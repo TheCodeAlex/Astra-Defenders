@@ -126,6 +126,14 @@ namespace Astra
             Refresh(id,profile);
         }
 
+        Material Finish(Spoil item)=>finishes[item.rarity==0?0:item.rarity==1?2:1];
+        public MeshRenderer PreviewLoot(Transform stage,Spoil item)
+        {
+            var r=Mount(stage,item.Model,zero,Quaternion.identity);
+            r.sharedMaterial=Finish(item);
+            return r;
+        }
+
         public void Refresh(int id,HeroProfile profile)
         {
             void Set(MeshRenderer r,string name,int slot)
@@ -134,11 +142,21 @@ namespace Astra
                 r.name=name;
                 r.sharedMaterial=finishes[profile.Has(slot)?1:profile.Has(slot+1)?2:0];
             }
+            void Gear(MeshRenderer r,int slot)
+            {
+                var item=new Spoil(id,slot,profile.Worn(slot));
+                if(!item.Valid) return;
+                r.GetComponent<MeshFilter>().sharedMesh=Model(item.Model);
+                r.name=item.Model;
+                r.sharedMaterial=Finish(item);
+                r.enabled=true;
+            }
             Set(arms[id],profile.Has(1)?Alternatives[id]:Weapons[id],0);
             Set(coats[id],Coats[id],2);
             Set(plates[id],profile.Has(3)?"Aegis":"Lamellar",2);
             plates[id].enabled=profile.Has(2) || profile.Has(3);
             Set(pins[id],profile.Has(4)?"SwiftCharm":profile.Has(5)?"StarCharm":"Clasp"+id,4);
+            Gear(arms[id],0); Gear(plates[id],1); Gear(pins[id],2);
         }
 
         public void Landscape(Session session,Grove grove)

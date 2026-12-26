@@ -4,6 +4,77 @@ namespace Astra.Tests
 {
     public class ProfileTests
     {
+        [Test] public void LegacyMasteryAndInventoryRoundTrip()
+        {
+            const string key="Astra.Test.MasteryMigration";
+            try
+            {
+                PlayerPrefs.SetString(key,"{\"victories\":5,\"equipped\":[1,3,5]}");
+                var p=HeroProfile.Read(key);
+                Assert.AreEqual(6,p.Level);
+                Assert.AreEqual(2500,p.experience);
+                Assert.IsTrue(p.Has(1) && p.Has(3) && p.Has(5));
+                var blade=new Spoil(0,0,2);
+                var axe=new Spoil(2,0,2);
+                Assert.IsFalse(p.Wear(blade));
+                Assert.IsFalse(p.Gain(axe));
+                Assert.IsTrue(p.Gain(blade));
+                Assert.IsTrue(p.Gain(blade));
+                Assert.IsFalse(p.Wear(axe));
+                Assert.IsTrue(p.Wear(blade));
+                p.Win(375);
+                p.Save(key);
+                p=HeroProfile.Read(key);
+                Assert.AreEqual(2875,p.experience);
+                Assert.AreEqual(2,p.Copies(blade));
+                Assert.AreEqual(2,p.Worn(0));
+                Assert.AreEqual(1.17f,p.Damage,.001f);
+                Assert.IsTrue(p.Wear(blade));
+                Assert.AreEqual(1.05f,p.Damage,.001f);
+                Assert.AreEqual(2,p.Copies(blade));
+            }
+            finally { PlayerPrefs.DeleteKey(key);PlayerPrefs.Save(); }
+        }
+
+        [Test] public void VictoryPointsAndSkillGroups()
+        {
+            Assert.AreEqual(200,HeroProfile.Reward(0,0));
+            Assert.AreEqual(350,HeroProfile.Reward(.5f,6));
+            Assert.AreEqual(500,HeroProfile.Reward(1,12));
+            var p=new HeroProfile();
+            p.Win(350);p.Win(350);
+            Assert.AreEqual(2,p.Level);
+            Assert.IsFalse(p.Unlocked);
+            p.Win(300);
+            Assert.IsTrue(p.Unlocked);
+            Assert.IsFalse(p.Toggle(11));
+            for(int i=0;i<8;i++) p.Win(500);
+            Assert.AreEqual(4500,p.experience);
+            for(int i=0;i<12;i++)
+            {
+                Assert.IsTrue(p.Toggle(i));
+                Assert.IsTrue(p.Has(i));
+                Assert.AreEqual(i,p.equipped[HeroProfile.Group(i)]);
+            }
+            Assert.IsFalse(p.Has(0));
+            Assert.IsTrue(p.Has(7) && p.Has(9) && p.Has(11));
+        }
+
+        [Test] public void FpsPreferenceRoundTrip()
+        {
+            const string key="Astra.Test.Fps";
+            try
+            {
+                var prefs=new Preferences{showFPS=true};
+                prefs.Write(key);
+                Assert.IsTrue(Preferences.Read(key).showFPS);
+                prefs.showFPS=false;
+                prefs.Write(key);
+                Assert.IsFalse(Preferences.Read(key).showFPS);
+            }
+            finally { PlayerPrefs.DeleteKey(key);PlayerPrefs.Save(); }
+        }
+
         [Test] public void AllFourHeroesKeepSeparateSaves()
         {
             var keys=new System.Collections.Generic.HashSet<string>();
@@ -36,9 +107,9 @@ namespace Astra.Tests
                 Assert.IsFalse(knight.Toggle(1));
                 Assert.IsTrue(knight.Toggle(2));
                 Assert.AreEqual(20,knight.ExtraHP);
-                knight.Win();
+                knight.Win(500);
                 Assert.IsFalse(knight.Unlocked);
-                knight.Win();
+                knight.Win(500);
                 Assert.IsTrue(knight.Unlocked);
                 Assert.IsTrue(knight.Toggle(1));
                 Assert.IsFalse(knight.Has(0));
@@ -54,7 +125,7 @@ namespace Astra.Tests
                 Assert.IsTrue(knight.Unlocked);
                 Assert.IsTrue(knight.Toggle(1));
                 Assert.IsFalse(knight.Has(1));
-                for(int i=0;i<12;i++) knight.Win();
+                for(int i=0;i<12;i++) knight.Win(500);
                 Assert.AreEqual(10,knight.Level);
                 Assert.IsTrue(knight.Toggle(5));
                 Assert.AreEqual(.8f,knight.Recovery);

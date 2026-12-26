@@ -10,7 +10,7 @@ namespace Astra
         public const float Near=8.5f,Far=20f;
         public float master=.8f,music=.5f,effects=.78f,ui=.72f,sensitivity=1,zoom=Near;
         public int width,height,quality=1;
-        public bool fullscreen;
+        public bool fullscreen,showFPS;
         public Preferences Copy()=>(Preferences)MemberwiseClone();
         static float Limit(float v,float min,float max,float fallback)=>
             float.IsNaN(v)||float.IsInfinity(v)?fallback:Mathf.Clamp(v,min,max);

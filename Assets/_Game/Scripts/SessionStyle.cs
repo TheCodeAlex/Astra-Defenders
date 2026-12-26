@@ -44,56 +44,101 @@ namespace Astra
             Panel(x,y,fill,1,new Color(1,1,1,.52f));
         }
 
+        bool choosingHero;
+        static bool backToRoster;
+
+        void SelectHero(int id)
+        {
+            ShowHero(id);
+            choice=id;
+            sound.Play(Cue.Tap);
+        }
+
+        void StartSelected()
+        {
+            PreviewPose(-1);
+            Load("Arena_01");
+        }
+
+        bool Primary(float x,float y,float width,string title)
+        {
+            var bounds=new Rect(x,y,width,54);
+            bool hover=bounds.Contains(Event.current.mousePosition);
+            Frame(x,y,width,54,Gold);
+            Panel(x+4,y+4,width-8,46,hover?Paper:Gold);
+            Panel(x+5,y+46,width-10,4,Brass);
+            Text(x,y+8,width,title,22,Ink,true);
+            if(!GUI.Button(bounds,GUIContent.none,GUIStyle.none)) return false;
+            sound.Play(Cue.Tap);
+            return true;
+        }
+
         void MenuArt()
         {
-            Panel(-1500,-1200,4300,3100,new Color(.02f,.06f,.15f,.10f));
-            Text(200,24,880,"ASTRA  DEFENDERS",49,Ink,true);
-            Text(200,21,880,"ASTRA  DEFENDERS",49,Paper,true);
-            Panel(336,101,156,2,Brass);Panel(788,101,156,2,Brass);
-            Diamond(492,102,10,Gold);Diamond(788,102,10,Gold);
-            Text(332,88,616,"ВЫБЕРИТЕ ЗАЩИТНИКА",17,Gold,true);
-            int hovered=-1;
-            for(int i=0;i<2;i++)
+            Panel(-1500,-1200,4300,3100,new Color(.02f,.06f,.15f,.09f));
+            if(!choosingHero)
             {
-                int id=displayed[i];
-                float x=i==0?247:711;
-                var area=new Rect(x,156,322,415);
-                bool over=area.Contains(Event.current.mousePosition);
-                if(over) hovered=id;
-                Color c=i==0?Gold:Mint;
-                if(records[id]!=null)
+                for(int i=0;i<18;i++)
                 {
-                    Panel(x+27,142,268,29,Ink);
-                    Text(x+27,143,268,BestLabel(id),13,c,true);
+                    float y=i*12;
+                    Panel(-1200,y,3800,12,new Color(.012f,.026f,.08f,.77f*(1-i/18f)));
+                    Panel(-1200,708-y,3800,12,new Color(.012f,.026f,.08f,.97f*(1-i/18f)));
                 }
-                Frame(x,511,322,60,over?Paper:c);
-                if(over) Panel(x+2,513,318,56,new Color(c.r,c.g,c.b,.17f));
-                Text(x,511,322,HeroNames[id]+"   •   УР. "+profiles[id].Level,18,c,true);
-                Text(x,539,322,over?"Начать бой":WeaponLabels[id],14,Paper,true);
-                if(GUI.Button(area,GUIContent.none,GUIStyle.none)){choice=id;Load("Arena_01");return;}
-                var gear=new Rect(x,575,322,39);
-                bool focus=gear.Contains(Event.current.mousePosition);
-                Frame(x,575,322,39,focus?c:Brass);
-                Diamond(x+56,594,8,c);Diamond(x+266,594,8,c);
-                Text(x,580,322,"Снаряжение",16,focus?c:Paper,true);
-                if(GUI.Button(gear,GUIContent.none,GUIStyle.none))
+                Text(140,46,1000,"ASTRA  DEFENDERS",65,Ink,true);
+                Text(140,41,1000,"ASTRA  DEFENDERS",65,Paper,true);
+                Panel(341,140,261,2,Brass);Panel(678,140,261,2,Brass);
+                Diamond(640,141,24,Gold);Diamond(640,141,16,Ink);
+                Diamond(640,141,7+2*Mathf.Sin(Time.unscaledTime*3),Mint);
+                for(int i=0;i<16;i++)
                 {
-                    sound.Play(Cue.Tap);
-                    SetWorkshop(id);return;
+                    float t=Mathf.Repeat(i*.103f+Time.unscaledTime*.093f,1);
+                    float x=210+Mathf.Repeat(i*283,870)+Mathf.Sin(t*5+i)*19;
+                    var tint=i%2==0?Gold:Mint;
+                    tint.a=.7f*Mathf.Sin(t*Mathf.PI);
+                    Diamond(x,547-400*t,3+3*tint.a,tint);
                 }
+                if(Primary(296,592,240,"Играть")) choosingHero=true;
+                if(Button(552,595,220,"Настройки")) OpenOptions();
+                if(Button(788,595,196,"Выход")) Application.Quit();
+                return;
             }
-            if(Event.current.type==EventType.Repaint) PreviewPose(hovered);
+            Text(260,16,760,"ВЫБОР ЗАЩИТНИКА",30,Ink,true);
+            Text(260,13,760,"ВЫБОР ЗАЩИТНИКА",30,Paper,true);
+            for(int i=0;i<4;i++)
+            {
+                int id=i==1?2:i==2?1:i;
+                int x=206+218*i;
+                var r=new Rect(x,76,210,47);
+                bool selected=id==choice;
+                Frame(x,76,210,47,selected?Gold:Brass);
+                if(selected || r.Contains(Event.current.mousePosition)) Panel(x+2,78,206,43,Ocean);
+                if(selected) Diamond(x+16,99,10,Gold);
+                Text(x,84,210,HeroNames[id],17,selected?Gold:Paper,true);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)) SelectHero(id);
+            }
+            int hovered=-1;
             for(int side=0;side<2;side++)
             {
-                float x=side==0?44:1070;
-                int next=(displayed[side]+2)%4;
-                Frame(x,282,166,88,Brass);
-                Text(x,286,166,side==0?"БЛИЖНИЙ БОЙ":"ДАЛЬНИЙ БОЙ",13,side==0?Gold:Mint,true);
-                if(Button(x+7,313,152,HeroNames[next])) ShowHero(next);
+                int id=displayed[side];
+                int x=side==0?245:713;
+                bool selected=id==choice;
+                var r=new Rect(x,145,322,424);
+                if(r.Contains(Event.current.mousePosition)) hovered=id;
+                Frame(x,510,322,61,selected?Gold:Brass);
+                if(selected)
+                {
+                    Panel(x+4,511,314,3,Gold);
+                    Diamond(x+161,510,13,Gold);
+                }
+                Text(x,512,322,HeroNames[id]+"   •   УР. "+profiles[id].Level,18,selected?Gold:Muted,true);
+                Text(x,540,322,WeaponLabels[id],14,Paper,true);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)) SelectHero(id);
             }
+            if(Event.current.type==EventType.Repaint) PreviewPose(hovered);
+            if(Button(39,638,205,"Назад")) {choosingHero=false;PreviewPose(-1);return;}
+            if(Button(508,577,264,"Снаряжение")) {SetWorkshop(choice);return;}
             MapPicker();
-            if(Button(55,640,205,"Настройки")) {PreviewPose(-1);OpenOptions();}
-            if(Button(1020,640,205,"Выход")) Application.Quit();
+            if(Primary(1035,638,206,"Начать")) StartSelected();
         }
 
         void BattleArt(float scale)

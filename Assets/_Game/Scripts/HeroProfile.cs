@@ -2,51 +2,110 @@ using UnityEngine;
 
 namespace Astra
 {
-    // Persistent mastery is separate from the random cards earned in a match.
+    public readonly struct Spoil
+    {
+        public readonly int hero,slot,rarity;
+        public Spoil(int hero,int slot,int rarity)
+        {
+            this.hero=hero;this.slot=slot;this.rarity=rarity;
+        }
+        public bool Valid=>hero>=0 && hero<4 && slot>=0 && slot<3 && rarity>=0 && rarity<3;
+        public int Index=>slot*3+rarity;
+        public string Model=>$"Spoil{hero}{slot}{rarity}";
+        public int Bonus=>(slot==1?10:slot==0?4:3)*(rarity+1);
+        public string Trait=>$"+{Bonus}"+(slot==1?" здоровья":slot==0?"% урона":"% скорости атаки");
+        public static Spoil Roll(int winner)
+        {
+            int target=Random.Range(0,6);
+            int roll=Random.Range(0,100);
+            return new Spoil(target<3?winner:(winner+target-2)%4,Random.Range(0,3),roll<60?0:roll<90?1:2);
+        }
+    }
+
     [System.Serializable]
     public sealed class HeroProfile
     {
-        public const int LevelCap=10;
+        public const int LevelCap=10, Step=500, MaxXP=(LevelCap-1)*Step;
         public int victories;
-        public int[] equipped={-1,-1,-1};
-        public int Level=>1+Mathf.Clamp(victories,0,LevelCap-1);
+        public int experience;
+        public int Level=>1+experience/Step;
         public bool Max=>Level==LevelCap;
         public bool Unlocked=>Level>=3;
-        public bool Has(int id)=>id>=0 && id<6 && equipped[id/2]==id;
-        public static int Required(int id)=>id switch {1=>2,3=>4,5=>6,_=>1};
+        public string Progress=>Max?"Макс. уровень":$"{experience%Step} / {Step} опыта";
+        public const int BaseReward=200;
+        public static int CoreBonus(float health)=>Mathf.RoundToInt(180*Mathf.Clamp01(health));
+        public static int TowerBonus(int built)=>10*Mathf.Clamp(built,0,12);
+        public static int Reward(float health,int built)=>BaseReward+CoreBonus(health)+TowerBonus(built);
+
+        public void Win(int xp)
+        {
+            if(victories<int.MaxValue) victories++;
+            experience+=Mathf.Clamp(xp,0,MaxXP-experience);
+        }
+
+        // Old equipped IDs are retained for the first two skills in each group.
+        public int[] equipped={-1,-1,-1};
+        public static int Group(int id)=>id%6/2;
+        public static int Required(int id)=>id switch {1=>2,3=>4,5=>6,6=>5,7=>8,8=>6,9=>9,10=>7,11=>10,_=>1};
+        public bool Has(int id)=>id>=0 && id<12 && equipped[Group(id)]==id;
         public bool Toggle(int id)
         {
-            if(id<0 || id>=6 || Level<Required(id)) return false;
-            equipped[id/2]=Has(id)?-1:id;
+            if(id<0 || id>=12 || Level<Required(id)) return false;
+            equipped[Group(id)]=Has(id)?-1:id;
             return true;
         }
-        public int ExtraHP=>Has(2)?20:0;
-        public float Guard=>Has(3)?.14f:0;
-        public float Speed=>Has(4)?.08f:0;
-        public float Haste=>Has(1)?.15f:0;
-        public float Damage=>1+.01f*(Level-1)+(Has(0)?.12f:0);
-        public float Recovery=>Has(5)?.8f:1;
-        public void Win(){if(victories<int.MaxValue) victories++;}
+
+        [System.NonSerialized] public readonly int hero;
+        [SerializeField] int[] inventory=new int[9];
+        [SerializeField] int[] worn={-1,-1,-1};
+        public HeroProfile(int hero=0){this.hero=hero;}
+        public int Copies(Spoil item)=>item.Valid && item.hero==hero?inventory[item.Index]:0;
+        public int Worn(int slot)=>worn[slot];
+        public bool Gain(Spoil item)
+        {
+            if(!item.Valid || item.hero!=hero) return false;
+            if(inventory[item.Index]<int.MaxValue) inventory[item.Index]++;
+            return true;
+        }
+        public bool Wear(Spoil item)
+        {
+            if(Copies(item)==0) return false;
+            worn[item.slot]=worn[item.slot]==item.rarity?-1:item.rarity;
+            return true;
+        }
+        int Bonus(int slot)=>worn[slot]<0?0:new Spoil(hero,slot,worn[slot]).Bonus;
+        public int ExtraHP=>(Has(2)?20:Has(8)?35:Has(9)?15:0)+Bonus(1);
+        public float Guard=>Has(3)?.14f:Has(9)?.10f:0;
+        public float Speed=>Has(4)?.08f:Has(10)?.12f:0;
+        public float Haste=>(Has(1)?.15f:Has(7)?.10f:Has(11)?.06f:0)+Bonus(2)*.01f;
+        public float Damage=>1+.01f*(Level-1)+(Has(0)?.12f:Has(6)?.18f:Has(7)?.10f:0)+Bonus(0)*.01f;
+        public float Recovery=>Has(5)?.8f:Has(11)?.75f:1;
         public static string Key(int id)=>id switch {
             0=>"Astra.Knight.v1",1=>"Astra.Mage.v1",2=>"Astra.Barbarian.v1",3=>"Astra.Ranger.v1",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))};
         public static HeroProfile Read(string key)
         {
-            var profile=new HeroProfile();
-            if(PlayerPrefs.HasKey(key))
-            {
-                try {JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(key),profile);}
-                catch(System.ArgumentException){return new HeroProfile();}
-            }
-            // Older profiles contain a souls field. It never counts towards victories.
-            profile.victories=Mathf.Max(0,profile.victories);
-            if(profile.equipped==null || profile.equipped.Length!=3) profile.equipped=new[]{-1,-1,-1};
+            int owner=0;
+            for(int i=1;i<4;i++) if(key==Key(i)) owner=i;
+            var p=new HeroProfile(owner);
+            if(!PlayerPrefs.HasKey(key)) return p;
+            // FromJsonOverwrite leaves fields absent in v1 saves untouched.
+            p.experience=-1;
+            try {JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(key),p);}
+            catch(System.ArgumentException){return new HeroProfile(owner);}
+            p.victories=Mathf.Max(0,p.victories);
+            p.experience=p.experience<0?Mathf.Min(p.victories,LevelCap-1)*Step:Mathf.Min(MaxXP,p.experience);
+            if(p.equipped==null || p.equipped.Length!=3) p.equipped=new[]{-1,-1,-1};
+            if(p.inventory==null || p.inventory.Length!=9) p.inventory=new int[9];
+            if(p.worn==null || p.worn.Length!=3) p.worn=new[]{-1,-1,-1};
+            for(int i=0;i<9;i++) p.inventory[i]=Mathf.Max(0,p.inventory[i]);
             for(int i=0;i<3;i++)
             {
-                int id=profile.equipped[i];
-                if(id<0 || id/2!=i || Required(id)>profile.Level) profile.equipped[i]=-1;
+                int id=p.equipped[i];
+                if(id<0 || id>=12 || Group(id)!=i || Required(id)>p.Level) p.equipped[i]=-1;
+                if(p.Copies(new Spoil(owner,i,p.worn[i]))==0) p.worn[i]=-1;
             }
-            return profile;
+            return p;
         }
         public void Save(string key)
         {
