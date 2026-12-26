@@ -227,8 +227,8 @@ namespace Astra
                     float py=360+(.5f-screen.y)*Screen.height/scale;
                     if(screen.z<=0 || px<110 || px>980 || py<150 || py>550) continue;
                     bool boss=match.Plan.bossLane==lane;
-                    Panel(px-75,py-15,150,30,Ink);
-                    Text(px-75,py-14,150,(boss?"Босс • ":"")+directions[lane],15,boss?Coral:Gold,true);
+                    Panel(px-80,py-15,160,30,Ink);
+                    Text(px-80,py-14,160,(boss?"Босс • ":"")+directions[lane]+"   "+incoming[lane],15,boss?Coral:Gold,true);
                     Diamond(px,py+23,9,boss?Coral:Gold);
                 }
             }

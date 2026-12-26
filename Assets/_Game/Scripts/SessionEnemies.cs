@@ -19,7 +19,9 @@ namespace Astra
             public float burnPower,burnTimer,orbitLock;
             public float strikeIn,reactionReady,strideRate;
             public Vector3 strikePoint;
-            public bool aimHero;
+            public bool aimHero,veiled;
+            public Renderer[] boundsParts;
+            public List<(Renderer renderer,Material[] normal,Material[] ghost)> surfaces;
             public int burnTicks;
             public string motion;
             public bool chasing;
@@ -47,8 +49,72 @@ namespace Astra
         NavMeshPath path;
         readonly Vector3[] corners=new Vector3[12];
 
+        readonly Dictionary<Material,Material> sightSkins=new();
+        static readonly int FocusPoint=Shader.PropertyToID("_Focus");
+        Shader sightShader;
+        Material SightMaterial(Material source)
+        {
+            if(sightSkins.TryGetValue(source,out var copy)) return copy;
+            copy=new Material(sightShader);
+            if(source.HasProperty("_BaseMap")) copy.SetTexture("_BaseMap",source.GetTexture("_BaseMap"));
+            else if(source.HasProperty("_MainTex")) copy.SetTexture("_BaseMap",source.GetTexture("_MainTex"));
+            if(source.HasProperty("_BaseColor")) copy.SetColor("_BaseColor",source.GetColor("_BaseColor"));
+            else if(source.HasProperty("_Color")) copy.SetColor("_BaseColor",source.GetColor("_Color"));
+            sightSkins.Add(source,copy);
+            return copy;
+        }
+
+        void SetVeil(Foe f,bool veil)
+        {
+            if(f.veiled==veil) return;
+            if(f.surfaces==null)
+            {
+                f.surfaces=new();
+                foreach(var r in f.boundsParts)
+                {
+                    if(!(r is SkinnedMeshRenderer || r is MeshRenderer)) continue;
+                    Material[] normal=r.sharedMaterials;
+                    var ghost=new Material[normal.Length];
+                    for(int i=0;i<normal.Length;i++)
+                        if(normal[i]) ghost[i]=SightMaterial(normal[i]);
+                    f.surfaces.Add((r,normal,ghost));
+                }
+            }
+            foreach(var part in f.surfaces) part.renderer.sharedMaterials=veil?part.ghost:part.normal;
+            f.veiled=veil;
+        }
+
+        void ClearHeroView()
+        {
+            if(menu) return;
+            var target=hero.position+up*1.25f;
+            var delta=view.transform.position-target;
+            float length=delta.magnitude;
+            var ray=new Ray(view.transform.position,-delta);
+            bool playing=!planning && hp.Alive && !match.Finished;
+            void Check(Foe f)
+            {
+                bool blocked=false;
+                if(playing && Dot(f.Pos-hero.position,delta)>.18f*length)
+                {
+                    if(f.boundsParts==null) f.boundsParts=f.body.GetComponentsInChildren<Renderer>(true);
+                    foreach(var part in f.boundsParts)
+                    {
+                        if(!part.enabled || !(part is SkinnedMeshRenderer || part is MeshRenderer)) continue;
+                        if(part.bounds.IntersectRay(ray,out float distance) && distance<length-.1f)
+                        {blocked=true; break;}
+                    }
+                }
+                SetVeil(f,blocked);
+            }
+            foreach(var f in foes) Check(f);
+            foreach(var gone in dying) Check(gone.foe);
+            foreach(var skin in sightSkins.Values) skin.SetVector(FocusPoint,target);
+        }
+
         void SetupEnemies()
         {
+            sightShader=Resources.Load<Shader>("Sightline");
             for(int i=0;i<models.Length;i++)
             {
                 models[i]=Resources.Load<GameObject>("Bestiary/"+rules.enemies[i].prefab);
@@ -74,6 +140,7 @@ namespace Astra
         {
             if(floor.valid) floor.Remove();
             if(nav) Destroy(nav);
+            foreach(var skin in sightSkins.Values) Destroy(skin);
             DisposeEffects();
         }
 
@@ -160,6 +227,7 @@ namespace Astra
             {
                 if(Time.time<dying[i].end) continue;
                 var f=dying[i].foe;
+                SetVeil(f,false);
                 f.body.gameObject.SetActive(false);
                 reserve[(int)f.breed].Push(f);
                 dying.RemoveAt(i);
@@ -305,7 +373,7 @@ namespace Astra
         {
             float damage=rules.EnemyDamage(f.stats.damage,match.wave);
             if(f.Ranged) EnemyShot(f.Pos+up*1.6f,f.strikePoint+up,damage,f.aimHero);
-            else if(!f.aimHero) HitCore(damage);
+            else if(!f.aimHero) StrikeKeep(damage,f.Pos);
             else if(hp.Alive && (hero.position-f.strikePoint).sqrMagnitude<1.6f*1.6f &&
                     Distance(f.Pos,hero.position)<(f.Boss?2.45f:1.9f))
             {

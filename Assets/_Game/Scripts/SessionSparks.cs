@@ -51,16 +51,74 @@ namespace Astra
             }
         }
 
+        Material prismSkin,baseSkin;
+        readonly Transform[] satellitesCore=new Transform[4];
+        readonly float[] struckAt={-10,-10,-10,-10};
+        static readonly int HeartHit=Shader.PropertyToID("_Hit"),AttackSides=Shader.PropertyToID("_Strikes");
+
+        void SetupBeacon()
+        {
+            prismSkin=new Material(Resources.Load<Shader>("Beacon"));
+            coreGem.GetComponent<Renderer>().sharedMaterial=prismSkin;
+            baseSkin=new Material(fieldSkins[0]);
+            baseSkin.SetFloat("_Kind",5);
+            var seal=Symbol(transform,up*.157f,5.86f,1,4);
+            seal.name="Bastion health";
+            seal.GetComponent<Renderer>().sharedMaterial=baseSkin;
+            for(int i=0;i<4;i++)
+            {
+                var satellite=new GameObject("Crown shard "+i,typeof(MeshFilter),typeof(MeshRenderer));
+                var tr=satellitesCore[i]=satellite.transform;
+                tr.SetParent(transform,false);
+                tr.localScale=new Vector3(.35f,.48f,.35f);
+                satellite.GetComponent<MeshFilter>().sharedMesh=coreGem.GetComponent<MeshFilter>().sharedMesh;
+                var r=satellite.GetComponent<MeshRenderer>();
+                r.sharedMaterial=prismSkin;
+                r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        void StrikeKeep(float damage,Vector3 from)
+        {
+            if(coreImmortal || damage<=0 || !match.core.Alive) return;
+            HitCore(damage);
+            int side=(Mathf.RoundToInt(Mathf.Atan2(from.x,from.z)*Mathf.Rad2Deg/90)+4)%4;
+            struckAt[side]=Time.time;
+        }
+
+        float StrikeGlow(int side)=>Mathf.Clamp01(1-(Time.time-struckAt[side])/.85f);
+
+        void BeaconLight()
+        {
+            var strikes=new Vector4(StrikeGlow(0),StrikeGlow(1),StrikeGlow(2),StrikeGlow(3));
+            float hit=Mathf.Max(Mathf.Max(strikes.x,strikes.y),Mathf.Max(strikes.z,strikes.w));
+            prismSkin.SetFloat(HeartHit,Mathf.Pow(hit,5)*.8f);
+            baseSkin.SetVector(AttackSides,strikes);
+            baseSkin.SetFloat(MarkLife,match.core.Value/rules.coreHP);
+            for(int i=0;i<4-coreStage;i++)
+            {
+                float angle=360f*i/(4-coreStage)+Time.time*31;
+                var orbit=Quaternion.Euler(0,angle,0);
+                satellitesCore[i].position=coreGem.position+orbit*forward*1.86f+up*(.29f*Mathf.Sin(angle*Mathf.Deg2Rad*2));
+                satellitesCore[i].rotation=orbit*Quaternion.Euler(21,Time.time*75,0);
+            }
+        }
+
         void AnimateCore()
         {
             int stage=match.CoreStage;
             if(coreStage!=stage)
             {
+                bool worse=stage>coreStage;
                 coreStage=stage;
-                Tint(coreGem,gemColors[stage]);
+                prismSkin.SetFloat("_Stage",stage);
+                prismSkin.SetColor("_Tint",gemColors[stage]);
+                baseSkin.SetColor("_Tint",gemColors[stage]);
+                for(int i=0;i<4;i++) satellitesCore[i].gameObject.SetActive(i<4-stage);
+                if(!worse) coreAlarm=0;
                 if(halos.Count>0 && halos[0].quad)
                     halos[0].quad.GetComponent<Renderer>().sharedMaterial=RuneMaterial(stage==0?1:stage==1?4:stage==2?0:3,1);
-                if(stage>0)
+                if(stage>0 && worse)
                 {
                     coreAlarm=Time.time+3;
                     sound.Play(Cue.Alarm);
@@ -70,6 +128,7 @@ namespace Astra
             }
             float t=Time.time*(2+stage*1.25f);
             coreGem.position=up*(6.35f+.16f*Mathf.Sin(t));
+            BeaconLight();
             if(Time.time>=nextSpark)
             {
                 Sparks(coreGem.position-down*.12f,stage==0?1:stage==1?2:3,4,1.35f);

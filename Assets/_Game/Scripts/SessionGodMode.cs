@@ -57,6 +57,7 @@ namespace Astra
                     if(!hp.Alive) ReviveHero();
                     hp.Heal(MaxHp,MaxHp);
                     match.core.Heal(rules.coreHP,rules.coreHP);
+                    for(int i=0;i<4;i++) struckAt[i]=-10;
                     break;
                 case TestAction.HeroShield: heroImmortal=!heroImmortal; break;
                 case TestAction.CoreShield: coreImmortal=!coreImmortal; break;

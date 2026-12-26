@@ -98,6 +98,7 @@ namespace Astra
             else
             {
                 InitElements();
+                SetupApproaches();
                 playerMark=Symbol(transform,hero.position,.87f,5,4);
                 if(choice==1)
                 {
@@ -151,6 +152,7 @@ namespace Astra
                 return;
             }
             GateLights();
+            UpdateApproaches();
             if(charge)
             {
                 bool visible=hp.Alive && !match.Finished && (windingUp || Time.time<lastCut+.31f);
@@ -177,6 +179,8 @@ namespace Astra
         void DisposeRunes()
         {
             ReleaseElements();
+            if(approachMesh) Destroy(approachMesh);
+            foreach(var skin in fieldSkins) if(skin) Destroy(skin);
             if(glyph) Destroy(glyph);
             foreach(var m in runes.Values) Destroy(m);
         }

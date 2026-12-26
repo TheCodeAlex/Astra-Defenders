@@ -62,6 +62,13 @@ namespace Astra
                     Panel(a.x,a.y-4,d.magnitude+.5f,8,laneColor);
                     GUI.matrix=matrix;
                 }
+                float hit=StrikeGlow(i);
+                if(hit>0)
+                {
+                    var p=Point(routes[i]*(9+8*(1-hit)));
+                    Diamond(p.x,p.y,12,new Color(.1f,.02f,.01f,hit));
+                    Diamond(p.x,p.y,8,new Color(1,.23f,.13f,hit));
+                }
                 var pos=Point(routes[i]*45);
                 var labelPos=(pos-new Vector2(cx,cy))*1.26f;
                 bool active=(match.Plan.mask & (1<<i))!=0;

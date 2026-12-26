@@ -11,6 +11,7 @@ namespace Astra
     public partial class Session
     {
         static int step;
+        int probeGate=-1;
         Plot StartPad=>plots[match.Plan.lanes[0]*3];
         void Awake()
         {
@@ -352,6 +353,13 @@ namespace Astra
             }
             yield return Capture("Elements",.25f);
             foreach(var sample in samples) Destroy(sample.gameObject);
+            if(!fieldSkins[0].shader.isSupported){Application.Quit(58);yield break;}
+            var oldPitch=pitch;
+            pitch=38;
+            for(int i=0;i<3;i++)
+                Shock(hero.position+hero.forward*4.6f+hero.right*(i-1)*3.8f,1.8f,elements[i]);
+            yield return Capture("Impacts",.13f);
+            pitch=oldPitch;
             Debug.Log("ASTRA_ELEMENTS_OK");
         }
 
@@ -389,6 +397,17 @@ namespace Astra
         {
             // Fixed positions only in the opt-in capture to compare rigs and URP materials.
             match.wave=19;
+            BeginPlanning();
+            yield return Capture("BossRoads",.24f);
+            probeGate=match.Plan.bossLane;
+            yield return Capture("GateDetail",.08f);
+            probeGate=-1;
+            int total=0;
+            for(int i=0;i<4;i++) total+=incoming[i];
+            if(total!=match.Plan.queue.Length || remainingByBreed[match.Plan.bossLane,(int)Breed.Boss]!=1)
+            {Application.Quit(59);yield break;}
+            Close();
+            Debug.Log("ASTRA_ROADS_OK");
             match.StartWave();
             match.timer=15;
             hero.position=forward*15;
@@ -446,7 +465,8 @@ namespace Astra
             yield return new WaitForSeconds(.65f);
             if(king.windup>0 || hp.Value>=rules.heroHP) {Application.Quit(8);yield break;}
             Debug.Log("ASTRA_BOSS_OK");
-            hp=new Health(rules.heroHP);
+            // The scripted slam can kill the mage. Restore the actor as well as health.
+            ReviveHero();
             immune=4;
             for(int i=(int)Talent.Volley;i<talents.ranks.Length;i++) talents.ranks[i]=1;
             talents.ranks[(int)Talent.Orbit]=3;
@@ -466,14 +486,19 @@ namespace Astra
             yield return Capture("Starfall",.075f);
             Debug.Log("ASTRA_ULTIMATES_OK");
             ClearShots();
-            match.core.Hit(765);
+            StrikeKeep(765,forward);
             hero.position=forward*13;
             yaw=180; pitch=12;
             yield return Capture("FixedPitch",.4f);
             if(Mathf.Abs(Mathf.DeltaAngle(view.transform.eulerAngles.x,pitch))>.1f){Application.Quit(15);yield break;}
+            if(!hero.gameObject.activeInHierarchy || !animator.isActiveAndEnabled || !sightShader.isSupported || !king.veiled){Application.Quit(61);yield break;}
+            Debug.Log("ASTRA_SIGHTLINE_OK");
             hero.position=new Vector3(12,0,11);
             yaw=226; pitch=9;
             yield return Capture("Keep",.85f);
+            if(!prismSkin.shader.isSupported || !satellitesCore[0].gameObject.activeSelf || satellitesCore[1].gameObject.activeSelf)
+            {Application.Quit(60);yield break;}
+            Debug.Log("ASTRA_BEACON_OK");
             if(coreStage!=3){Application.Quit(13);yield break;}
             foreach(var system in particles)
             {

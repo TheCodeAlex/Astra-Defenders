@@ -353,6 +353,107 @@ namespace Astra.Tests
             yield return null;
         }
 
+        [UnityTest] public IEnumerator GateCountsFollowActualWaves()
+        {
+            var approach=Read<Renderer[]>("approach");
+            var inbound=Read<int[]>("incoming");
+            var live=Read<int[]>("onRoad");
+            var kinds=Read<int[,]>("remainingByBreed");
+            for(int wave=0;wave<m.plans.Length;wave++)
+            {
+                m.wave=wave;
+                Call("UpdateApproaches");
+                Assert.AreEqual(m.Plan.queue.Length,inbound.Sum());
+                for(int lane=0;lane<4;lane++)
+                {
+                    Assert.AreEqual((m.Plan.mask&(1<<lane))!=0,approach[lane].enabled);
+                    Assert.AreEqual(m.Plan.bossLane==lane?1:0,kinds[lane,(int)Breed.Boss]);
+                    if(approach[lane].enabled)
+                        Assert.AreEqual(kinds[lane,(int)Breed.Boss],approach[lane].sharedMaterial.GetFloat("_Kind"));
+                }
+            }
+            m.StartWave();
+            Call("UpdateApproaches");
+            Assert.IsFalse(approach.Any(r=>r.enabled));
+            Call("BeginPlanning");
+            while(m.pending>0)
+            {
+                int before=m.pending;
+                Call("Spawn");
+                Assert.Less(m.pending,before);
+                Call("UpdateApproaches");
+                Assert.AreEqual(m.pending,inbound.Sum());
+                Assert.AreEqual(foes.Count,live.Sum());
+                Assert.AreEqual(m.Plan.queue.Length,live.Sum()+inbound.Sum());
+            }
+            var boss=Read<object>("king");
+            Assert.AreEqual(1,kinds[m.Plan.bossLane,(int)Breed.Boss]);
+            Call("Hurt",boss,999999f);
+            Call("UpdateApproaches");
+            Assert.AreEqual(0,kinds[m.Plan.bossLane,(int)Breed.Boss]);
+            Assert.AreEqual(m.Plan.queue.Length-1,live.Sum());
+            Call("Close");
+            Call("UpdateApproaches");
+            Assert.IsFalse(approach.Any(r=>r.enabled));
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator ImpactsReuseLimitedPool()
+        {
+            var point=Read<Transform>("hero").position;
+            var skins=Read<Material[]>("fieldSkins");
+            Assert.AreEqual(5,skins.Length);
+            Assert.IsTrue(skins.All(mat=>mat.shader.name=="Astra/FieldMarks"));
+            var marks=Read<IList>("marks");
+            var pool=Read<Stack<MeshRenderer>>("idleMarks");
+            Call("ElementMark",point+Vector3.right*50,2f,0);
+            Assert.AreEqual(0,marks.Count);
+            for(int i=0;i<48;i++) Call("ElementMark",point,2f,i%3);
+            Assert.AreEqual(24,marks.Count);
+            yield return new WaitForSeconds(.75f);
+            Assert.AreEqual(0,marks.Count);
+            Assert.AreEqual(24,pool.Count);
+            var first=pool.Peek();
+            Assert.IsFalse(first.enabled);
+            Call("ElementMark",point,1.5f,1);
+            Assert.IsTrue(first.enabled);
+            Assert.AreSame(skins[3],first.sharedMaterial);
+            Assert.AreEqual(23,pool.Count);
+        }
+
+        [UnityTest] public IEnumerator CoreSignalsAndRestoration()
+        {
+            var shards=Read<Transform[]>("satellitesCore");
+            var jewel=Read<Material>("prismSkin");
+            var seal=Read<Material>("baseSkin");
+            Assert.AreEqual("Astra/Beacon",jewel.shader.name);
+            Assert.AreEqual(4,shards.Count(s=>s.gameObject.activeSelf));
+            for(int stage=1;stage<=3;stage++)
+            {
+                Call("StrikeKeep",250f,Quaternion.Euler(0,90*stage,0)*Vector3.forward*3);
+                Call("AnimateCore");
+                Assert.AreEqual(stage,m.CoreStage);
+                Assert.AreEqual(4-stage,shards.Count(s=>s.gameObject.activeSelf));
+                Assert.AreEqual(stage,jewel.GetFloat("_Stage"));
+                Assert.AreEqual(1-stage*.25f,seal.GetFloat("_Life"),.001f);
+                Assert.AreEqual(1f,seal.GetVector("_Strikes")[stage],.001f);
+            }
+            var kind=typeof(Session).GetNestedType("TestAction",BindingFlags.NonPublic);
+            typeof(Session).GetField("godPanel",Private).SetValue(game,true);
+            Call("TestCommand",System.Enum.Parse(kind,"Restore"),0);
+            Call("AnimateCore");
+            Assert.AreEqual(0,m.CoreStage);
+            Assert.AreEqual(4,shards.Count(s=>s.gameObject.activeSelf));
+            Assert.AreEqual(Vector4.zero,seal.GetVector("_Strikes"));
+            Assert.AreEqual(0,Read<float>("coreAlarm"));
+            Call("TestCommand",System.Enum.Parse(kind,"CoreShield"),0);
+            Call("StrikeKeep",70f,Vector3.forward*3);
+            Assert.AreEqual(game.rules.coreHP,m.core.Value);
+            Assert.AreEqual(0f,(float)Call("StrikeGlow",0));
+            typeof(Session).GetField("godPanel",Private).SetValue(game,false);
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator GateAndHeroPoses()
         {
             var portals=Read<Renderer[]>("portals");
@@ -496,6 +597,35 @@ namespace Astra.Tests
                 Assert.Greater(Vector3.Dot(Get<Transform>(bolts[0],"body").forward,hero.forward),.999f);
                 Call("ClearShots");
             }
+        }
+
+        [UnityTest] public IEnumerator BossDoesNotHideHero()
+        {
+            var hero=Read<Transform>("hero");
+            hero.position=Vector3.forward*18;
+            typeof(Session).GetField("pitch",Private).SetValue(game,12f);
+            typeof(Session).GetField("yaw",Private).SetValue(game,0f);
+            Call("Follow");
+            var boss=Call("CreateEnemy",Breed.Boss,0,0f);
+            var body=Get<Transform>(boss,"body");
+            body.position=hero.position-Vector3.forward*5;
+            var surface=body.GetComponentInChildren<SkinnedMeshRenderer>();
+            var original=surface.sharedMaterial;
+            yield return null;
+            Call("ClearHeroView");
+            Assert.IsTrue(Get<bool>(boss,"veiled"));
+            Assert.AreEqual("Astra/Sightline",surface.sharedMaterial.shader.name);
+            Call("BeginPlanning");
+            Call("ClearHeroView");
+            Assert.AreSame(original,surface.sharedMaterial);
+            Call("Close");
+            Call("ClearHeroView");
+            Assert.IsTrue(Get<bool>(boss,"veiled"));
+            body.position=hero.position+Vector3.forward*5;
+            Call("ClearHeroView");
+            Assert.IsFalse(Get<bool>(boss,"veiled"));
+            Assert.AreSame(original,surface.sharedMaterial);
+            Assert.AreEqual(12,game.view.transform.eulerAngles.x,.01f);
         }
 
         [UnityTest] public IEnumerator KeepDoesNotHideHero()

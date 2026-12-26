@@ -95,6 +95,7 @@ namespace Astra
             public Vector3 last;
             public float damage,radius;
             public bool heroTarget;
+            public Vector3 origin;
             public Transform impact,closing;
             public float distance;
         }
@@ -104,6 +105,53 @@ namespace Astra
         readonly Stack<LineRenderer> idleLines=new();
         readonly List<(LineRenderer line,float end,float duration)> activeLines=new();
         const int LineBudget=72;
+        const int ImpactBudget=24;
+        readonly Stack<MeshRenderer> idleMarks=new();
+        readonly List<(MeshRenderer mark,float start,float radius,float span)> marks=new(ImpactBudget);
+        MaterialPropertyBlock markTint;
+        static readonly int MarkLife=Shader.PropertyToID("_Life");
+
+        void ElementMark(Vector3 point,float radius,int kind)
+        {
+            if(marks.Count>=ImpactBudget || (!planning && (point-hero.position).sqrMagnitude>32*32)) return;
+            if(markTint==null) markTint=new MaterialPropertyBlock();
+            MeshRenderer mark;
+            if(idleMarks.Count>0) mark=idleMarks.Pop();
+            else
+            {
+                var obj=new GameObject("Element impact",typeof(MeshFilter),typeof(MeshRenderer));
+                obj.transform.SetParent(transform,false);
+                obj.GetComponent<MeshFilter>().sharedMesh=glyph;
+                mark=obj.GetComponent<MeshRenderer>();
+                mark.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                mark.receiveShadows=false;
+            }
+            mark.sharedMaterial=fieldSkins[kind+2];
+            mark.transform.SetPositionAndRotation(point+up*.22f,Quaternion.Euler(90,Time.time*117,0));
+            mark.transform.localScale=one*(radius*.26f);
+            mark.SetPropertyBlock(null);
+            mark.enabled=true;
+            marks.Add((mark,Time.time,radius,kind==1?.68f:kind==2?.46f:.52f));
+        }
+
+        void AnimateMarks()
+        {
+            for(int i=marks.Count-1;i>=0;i--)
+            {
+                var m=marks[i];
+                float life=1-(Time.time-m.start)/m.span;
+                if(life<=0)
+                {
+                    m.mark.enabled=false;
+                    idleMarks.Push(m.mark);
+                    marks.RemoveAt(i);
+                    continue;
+                }
+                m.mark.transform.localScale=one*(m.radius*(1-.74f*life*life*life));
+                markTint.SetFloat(MarkLife,life);
+                m.mark.SetPropertyBlock(markTint);
+            }
+        }
 
         void DisposeEffects()
         {
@@ -113,6 +161,8 @@ namespace Astra
             if(hazard) Destroy(hazard);
             if(compass) Destroy(compass);
             if(sweep) Destroy(sweep);
+            if(prismSkin) Destroy(prismSkin);
+            if(baseSkin) Destroy(baseSkin);
         }
 
         void Beam(Vector3 a,Vector3 b,int kind,int level=1)
@@ -129,6 +179,7 @@ namespace Astra
                 Trail(new[]{points[i],points[i]+fork*.45f+up*.25f,points[i+1]+fork},kind);
             }
             Sparks(b,2,6,2.1f);
+            ElementMark(b-up,.9f*width,2);
         }
 
         void Trail(Vector3[] points,int kind,float duration=.18f,float width=1)
@@ -173,6 +224,12 @@ namespace Astra
         {
             int kind=mat==elements[0]?0:mat==elements[1]?1:mat==elements[2]?2:3;
             Sparks(center,kind,kind==3?28:12,Mathf.Clamp(radius*1.66f,2,6));
+            if(kind<3)
+            {
+                ElementMark(center,radius,kind);
+                return;
+            }
+            // Red warning rings retain the exact gameplay radius even in a dense fight.
             var ring=Ring(center,radius,mat,.28f);
             ring.transform.localScale=one*.18f;
             pulses.Add((ring,Time.time+.37f,.37f,.43f));
@@ -226,6 +283,7 @@ namespace Astra
             s.last=point;
             s.damage=damage;
             s.heroTarget=heroTarget;
+            s.origin=start;
             if(!heroTarget) return;
             // Keep the marker at the position locked in by the archer. The hero can dodge out.
             if(!s.impact)
@@ -263,6 +321,7 @@ namespace Astra
         void TickEffects(float dt)
         {
             Recycle();
+            AnimateMarks();
             for(int i=activeLines.Count-1;i>=0;i--)
             {
                 var effect=activeLines[i];
@@ -300,7 +359,7 @@ namespace Astra
                     Sparks(s.last-up,3,5,1.8f);
                     if(Distance(hero.position,s.last-up)<=ArcherImpactRadius) HitHero(s.damage);
                 }
-                else HitCore(s.damage);
+                else StrikeKeep(s.damage,s.origin);
                 ReturnShot(i);
             }
         }

@@ -14,11 +14,13 @@ namespace Astra
 
         void TrackCore()
         {
+            SetupBeacon();
             coreMasonry=transform.Find("Core masonry").GetComponent<Renderer>();
             var parts=new List<Renderer>(coreGem.GetComponentsInChildren<Renderer>(true))
             {
                 coreMasonry,transform.Find("CoreLanterns").GetComponent<Renderer>()
             };
+            foreach(var shard in satellitesCore) parts.Add(shard.GetComponent<Renderer>());
             coreRenderers=parts.ToArray();
         }
 
@@ -89,19 +91,24 @@ namespace Astra
             Meter(217,139,150,match.core.Value/rules.coreHP,CoreColor,5);
             if(selected==null)
             {
-                Text(25,182,350,"Выберите площадку",23,Paper,true);
-                Text(25,227,350,"Нажмите «+», чтобы поставить башню.",16,Muted,true);
-                Text(25,254,350,"Нажмите на уровень для улучшения.",16,Muted,true);
+                Text(25,168,350,"Выберите площадку",21,Paper,true);
+                Text(25,207,350,"«+» для стройки, значок для улучшения.",14,Muted,true);
+                Text(35,257,205,"СТИХИЯ",12,Muted);
+                Text(263,257,96,"ЦЕНА",12,Muted,true);
                 for(int i=0;i<3;i++)
                 {
-                    float y=318+68*i;
-                    Panel(28,y,344,56,Ocean);
-                    Portrait(26,y-3,62,i,1);
-                    Text(92,y+12,94,names[i],17,school[i]);
-                    Text(180,y+14,186,i==0?"Взрыв по площади":i==1?"Замедление":"Цепной разряд",15,Paper);
+                    float y=286+72*i;
+                    int cost=rules.Tower(i)[0].cost;
+                    Panel(28,y,344,66,Ocean);
+                    Portrait(29,y,66,i,1);
+                    Emblem(11+i,112,y+20,19);
+                    Text(127,y+6,137,names[i],17,school[i]);
+                    Text(98,y+32,177,i==0?"Взрыв по площади":i==1?"Замедление":"Цепная молния",14,Paper);
+                    Emblem(5,291,y+32,19);
+                    Text(303,y+18,60,cost.ToString(),16,match.gold>=cost?Gold:Coral,true);
                 }
-                if(match.wave==0 && match.phase==Phase.Waiting)
-                    Text(25,533,350,"Первая башня запускает волну",16,Gold,true);
+                Text(25,515,350,"Наведите на ворота с числом,",14,Muted,true);
+                Text(25,537,350,"чтобы увидеть состав отряда.",14,Muted,true);
             }
             else Construction();
             if(selected!=null && selected.level>0 && selected.level<5)
@@ -114,18 +121,13 @@ namespace Astra
                 }
             }
             bool battle=match.phase==Phase.Fighting;
+            Panel(28,572,344,1,Brass);
             Text(22,578,356,$"Волна {match.wave+1}     •     {LaneNames()}",17,Paper,true);
-            Text(22,608,356,battle?"Бой продолжается":$"До атаки   {Mathf.CeilToInt(match.timer)} с",16,battle?Coral:Mint,true);
+            Text(22,608,356,battle?$"На поле  {foes.Count}      В пути  {match.pending}":
+                (match.wave==0?"Первая башня начнёт бой    •    ":"До атаки    ")+$"{Mathf.CeilToInt(match.timer)} с",15,battle?Amber:Mint,true);
             if(Button(33,655,334,"Вернуться к герою   [Esc]")) {Close();return;}
 
-            for(int i=0;i<4;i++)
-            {
-                var point=BoardPoint(routes[i]*(i%2==0?49:53));
-                bool active=(match.Plan.mask & (1<<i))!=0;
-                Color c=i==match.Plan.bossLane?Coral:active?Gold:Muted;
-                Frame(point.x-49,point.y-17,98,34,active?c:Ocean);
-                Text(point.x-49,point.y-15,98,directions[i],16,c,true);
-            }
+            int gate=DrawGates();
             foreach(var f in foes)
             {
                 var pos=BoardPoint(f.Pos);
@@ -135,19 +137,9 @@ namespace Astra
             foreach(var p in plots)
             {
                 var v=BoardPoint(p.position);
-                var rect=new Rect(v.x-30,v.y-19,60,38);
-                if(rect.Contains(player)) player=new Vector2(rect.xMax-1,rect.yMin+1);
-                bool focus=p==selected || rect.Contains(Event.current.mousePosition);
-                Color c=p.level==0?Paper:school[p.kind];
-                if(focus) Panel(rect.x-3,rect.y-3,66,44,Gold);
-                Panel(rect.x,rect.y,60,38,Ink);
-                Panel(rect.x,rect.y+35,60,3,c);
-                if(p.level==0) Text(rect.x,rect.y-2,60,"+",25,c,true);
-                else
-                {
-                    Text(rect.x,rect.y-4,60,names[p.kind],12,c,true);
-                    Text(rect.x,rect.y+11,60,"Ур. "+p.level,14,Paper,true);
-                }
+                var rect=new Rect(v.x-25,v.y-23,52,47);
+                if((v-player).sqrMagnitude<30*30) player=v+new Vector2(22,-21);
+                PlotPin(p,v,rect.Contains(Event.current.mousePosition));
                 if(GUI.Button(rect,GUIContent.none,GUIStyle.none))
                 {
                     sound.Play(Cue.Tap);
@@ -156,6 +148,7 @@ namespace Astra
             }
             Diamond(player.x,player.y,16,Ink);
             Diamond(player.x,player.y,11,Color.white);
+            if(gate>=0) GateDetails(gate);
         }
     }
 }
