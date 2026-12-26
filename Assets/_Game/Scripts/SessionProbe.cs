@@ -493,6 +493,29 @@ namespace Astra
                     if(!Build(sample,k,rank)){Application.Quit(48);yield break;}
             }
             yield return Capture("TowerModels",.6f);
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.F1));
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+            yield return null;
+            if(!godPanel || Time.timeScale!=0 || testRun){Application.Quit(50);yield break;}
+            int gold=match.gold;
+            TestCommand(TestAction.Gold,1000);
+            TestCommand(TestAction.HeroShield);
+            TestCommand(TestAction.CoreShield);
+            TestCommand(TestAction.Restore);
+            HitHero(9999);HitCore(9999);
+            if(match.gold!=gold+1000 || hp.Value!=MaxHp || match.core.Value!=rules.coreHP)
+            {Application.Quit(51);yield break;}
+            TestCommand(TestAction.Souls,talents.Cost-match.xp);
+            yield return Capture("GodMode",.12f);
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.F1));
+            yield return null;
+            InputSystem.RemoveDevice(keyboard);
+            if(godPanel || !talents.Choosing || !testRun){Application.Quit(52);yield break;}
+            Pick(0);
+            if(Time.timeScale!=1){Application.Quit(53);yield break;}
+            Debug.Log("ASTRA_GODMODE_OK");
             Debug.Log("ASTRA_SMOKE_OK");
             Application.Quit(0);
         }

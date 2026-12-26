@@ -42,6 +42,7 @@ namespace Astra
             if(runRecorded || !match.Finished) return;
             runRecorded=true;
             previousLevel=profile.Level;
+            if(testRun) return;
             if(match.phase==Phase.Victory)
             {
                 profile.Win();

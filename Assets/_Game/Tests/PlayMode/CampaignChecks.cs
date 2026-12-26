@@ -136,6 +136,45 @@ namespace Astra.Tests
             typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,0);
         }
 
+        [UnityTest] public IEnumerator GodModeIsMatchLocal()
+        {
+            var profile=Read<HeroProfile>("profile");
+            var kind=typeof(Session).GetNestedType("TestAction",BindingFlags.NonPublic);
+            void Command(string name,int amount=0)=>Call("TestCommand",System.Enum.Parse(kind,name),amount);
+            typeof(Session).GetField("godPanel",Private).SetValue(game,true);
+            typeof(Session).GetField("beforePanel",Private).SetValue(game,1f);
+            Call("HitHero",9999f);
+            Assert.IsFalse(Read<Health>("hp").Alive);
+            Command("Restore");
+            Assert.IsTrue(Read<Health>("hp").Alive);
+            Assert.IsTrue(Read<Transform>("hero").gameObject.activeSelf);
+            Command("Ultimate");
+            Command("Gold",1000);
+            Command("Souls",100);
+            Assert.AreEqual(1100,m.gold);
+            Assert.AreEqual(100,m.souls);
+            Call("CloseGodMode");
+            var talents=Read<Progression>("talents");
+            while(talents.Choosing) Call("Pick",0);
+            Assert.Greater(talents.Level,2);
+            Assert.AreEqual(1,Time.timeScale);
+            m.StartWave();
+            Assert.IsTrue((bool)Call("ActivateUltimate"));
+            Assert.IsFalse(profile.Unlocked);
+            typeof(Session).GetField("godPanel",Private).SetValue(game,true);
+            Command("Recharge");
+            Assert.AreEqual(0,Read<float>("ultimateLeft"));
+            Call("CloseGodMode");
+            m.phase=Phase.Victory;
+            Call("FinishRun");
+            Assert.AreEqual(0,profile.victories);
+            Assert.IsNull(Read<BestRun[]>("records")[0]);
+            yield return Start();
+            Assert.IsFalse(Read<bool>("testRun"));
+            Assert.IsFalse(Read<bool>("testUltimate"));
+            Assert.AreEqual(100,m.gold);
+        }
+
         [UnityTest] public IEnumerator OnlyCompletedVictoryAdvancesOwner()
         {
             typeof(Session).GetField("isolated",Private).SetValue(game,true);

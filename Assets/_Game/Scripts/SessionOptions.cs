@@ -125,7 +125,7 @@ namespace Astra
             UpdatePortraits();
             AimCrossbow();
             AnimateRunes();
-            sound.Tick(match.phase,paused || talents.Choosing,Time.unscaledDeltaTime);
+            sound.Tick(match.phase,godPanel || paused || talents.Choosing,Time.unscaledDeltaTime);
             if(saveZoomAt>0 && Time.unscaledTime>=saveZoomAt) SaveDistance();
         }
 

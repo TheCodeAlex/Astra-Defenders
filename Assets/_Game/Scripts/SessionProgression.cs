@@ -42,7 +42,7 @@ namespace Astra
             var id=talents.Choose(i,match);
             if(id>=0) sound.Play(talents.Choosing?Cue.Level:Cue.Tap);
             if(id==(int)Talent.Vitality) hp.Heal(rules.growth.vitality,MaxHp);
-            if(!talents.Choosing) {Time.timeScale=1; CursorState();}
+            if(!talents.Choosing) {Time.timeScale=paused?0:1; CursorState();}
         }
 
         class Bolt

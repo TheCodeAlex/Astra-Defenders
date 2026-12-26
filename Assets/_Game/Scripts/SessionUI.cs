@@ -50,10 +50,16 @@ namespace Astra
             if(Configuring) {OptionsArt();return;}
             if(workshop>=0) {OutfitArt();return;}
             if(menu) {MenuArt();return;}
+            if(godPanel) {GodModePanel();return;}
             if(planning) {Board();return;}
             CombatFeedback(scale);
             BattleArt(scale);
             SkillStatus();
+            if(testRun && !Free)
+            {
+                Panel(22,112,245,32,Ink);
+                Text(22,114,245,"F1   •   ТЕСТ"+(heroImmortal?"   •   Герой ∞":"")+(coreImmortal?"   •   Ядро ∞":""),14,Gold,true);
+            }
             if(talents.Choosing) {ShowCards(); return;}
             if(match.Finished) {Results();return;}
             if(paused)

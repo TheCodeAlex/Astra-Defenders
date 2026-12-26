@@ -26,7 +26,7 @@ namespace Astra
 
         bool ActivateUltimate()
         {
-            if(Free || !hp.Alive || !profile.Unlocked || match.phase!=Phase.Fighting ||
+            if(Free || !hp.Alive || !UltimateAvailable || match.phase!=Phase.Fighting ||
                ultimateLeft>0 || dodgeLeft>0 || Configuring) return false;
             var center=hero.position;
             if(owner==2)
@@ -139,18 +139,18 @@ namespace Astra
         void MasteryHUD()
         {
             Color c=RangedHero?Lilac:Gold;
-            Frame(22,644,234,64,profile.Unlocked?c:Brass);
+            Frame(22,644,234,64,UltimateAvailable?c:Brass);
             Text(30,648,218,$"Герой   •   Ур. {profile.Level} / {HeroProfile.LevelCap}",14,Paper,true);
             for(int i=0;i<HeroProfile.LevelCap;i++)
                 Panel(40+i*20,675,17,4,i<profile.Level?c:Ocean);
             Text(30,680,218,$"Побед   {profile.victories}",13,Muted,true);
-            bool ready=profile.Unlocked && ultimateLeft<=0 && match.phase==Phase.Fighting;
+            bool ready=UltimateAvailable && ultimateLeft<=0 && match.phase==Phase.Fighting;
             Frame(1024,644,234,64,ready?c:Brass);
             Text(1030,648,222,"ПКМ   •   "+UltimateName(owner),15,ready?c:Muted,true);
-            string info=!profile.Unlocked?(profile.Level==1?"Нужно 2 победы":"Ещё 1 победа"):shieldLeft>0?$"Защита   {shieldLeft:0.0} с":
+            string info=!UltimateAvailable?(profile.Level==1?"Нужно 2 победы":"Ещё 1 победа"):shieldLeft>0?$"Защита   {shieldLeft:0.0} с":
                 ultimateLeft>0?$"Перезарядка   {ultimateLeft:0.0} с":ready?"Готово":"Доступно в бою";
             Text(1030,674,222,info,14,Paper,true);
-            Meter(1038,699,206,profile.Unlocked?1-ultimateLeft/UltimatePeriod:0,c,3);
+            Meter(1038,699,206,UltimateAvailable?1-ultimateLeft/UltimatePeriod:0,c,3);
         }
     }
 }

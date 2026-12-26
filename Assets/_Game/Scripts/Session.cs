@@ -34,7 +34,7 @@ namespace Astra
         readonly Vector3[] routes={forward,right,back,left};
         readonly string[] directions={"Север","Восток","Юг","Запад"};
         readonly string[] names={"Огонь","Лёд","Молния"};
-        bool Free => menu || paused || talents.Choosing || planning || match.Finished;
+        bool Free => godPanel || menu || paused || talents.Choosing || planning || match.Finished;
 
         void Start()
         {
@@ -90,7 +90,7 @@ namespace Astra
             wheel=null;
             SaveDistance();
             RevertDisplay();
-            if(paused || talents?.Choosing==true) Time.timeScale=1;
+            if(godPanel || paused || talents?.Choosing==true) Time.timeScale=1;
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
         }
         void OnApplicationFocus(bool focus){if(focus && match!=null) CursorState();}
@@ -104,6 +104,7 @@ namespace Astra
             if(HandleOptions()) return;
             if(menu || match.Finished) return;
             var key=Keyboard.current;
+            if(HandleGodMode(key)) return;
             if(talents.Choosing)
             {
                 if(key!=null)
@@ -142,13 +143,7 @@ namespace Astra
             if(!hp.Alive)
             {
                 revive-=dt;
-                if(revive<=0)
-                {
-                    hp=new Health(MaxHp);
-                    hero.position=new Vector3(5,0,8);
-                    hero.gameObject.SetActive(true);
-                    immune=rules.protection;
-                }
+                if(revive<=0) ReviveHero();
             }
             if(hp.Alive && !Free && key!=null)
             {
@@ -174,6 +169,14 @@ namespace Astra
                 else CheckLevel();
             }
             Follow();
+        }
+
+        void ReviveHero()
+        {
+            hp=new Health(MaxHp);
+            hero.position=new Vector3(5,0,8);
+            hero.gameObject.SetActive(true);
+            immune=rules.protection;
         }
 
         void Control(Keyboard k,float dt)

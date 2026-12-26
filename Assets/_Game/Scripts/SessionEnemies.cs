@@ -168,7 +168,7 @@ namespace Astra
 
         void HitHero(float damage)
         {
-            if(!hp.Alive || immune>0 || !match.core.Alive) return;
+            if(heroImmortal || !hp.Alive || immune>0 || !match.core.Alive) return;
             flash=.22f;
             sound.Play(Cue.Hurt);
             if(owner==0) immune=.32f;
@@ -305,7 +305,7 @@ namespace Astra
         {
             float damage=rules.EnemyDamage(f.stats.damage,match.wave);
             if(f.Ranged) EnemyShot(f.Pos+up*1.6f,f.strikePoint+up,damage,f.aimHero);
-            else if(!f.aimHero) match.core.Hit(damage);
+            else if(!f.aimHero) HitCore(damage);
             else if(hp.Alive && (hero.position-f.strikePoint).sqrMagnitude<1.6f*1.6f &&
                     Distance(f.Pos,hero.position)<(f.Boss?2.45f:1.9f))
             {

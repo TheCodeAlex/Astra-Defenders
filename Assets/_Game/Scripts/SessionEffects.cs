@@ -277,7 +277,7 @@ namespace Astra
                 {
                     if(Distance(hero.position,s.last-up)<=1.25f) HitHero(s.damage);
                 }
-                else match.core.Hit(s.damage);
+                else HitCore(s.damage);
                 ReturnShot(i);
             }
         }

@@ -266,7 +266,7 @@ namespace Astra
             string award=won?(profile.Level>previousLevel?$"Уровень героя   {previousLevel} → {profile.Level}"+
                 (profile.Level==3?"   •   ПКМ   "+UltimateName(owner):"   •   +1% к урону"):"Максимальный уровень героя"):
                 "Уровень героя не изменился";
-            Text(360,104,560,award,16,won?Gold:Muted,true);
+            Text(360,104,560,testRun?"Тестовый матч   •   Прогресс не сохранён":award,16,won?Gold:Muted,true);
             Text(360,144,560,won?"Бастион защищён":"Ядро разрушено",32,won?Mint:Coral,true);
             int seconds=(int)match.seconds;
             Text(360,199,560,$"{MapNames[(int)map]}   •   Волна {match.wave+1} / {match.plans.Length}   •   {seconds/60:D2}:{seconds%60:D2}",17,Gold,true);
