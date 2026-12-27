@@ -299,6 +299,109 @@ namespace Astra.Tests
             Assert.AreEqual(14,Read<float>("cameraRange"),.1f);
         }
 
+        [UnityTest] public IEnumerator StrikeCuesMatchBothMeleeLimits()
+        {
+            var hero=Read<Transform>("hero");
+            var point=hero.position=Vector3.forward*18;
+            var hp=Read<Health>("hp");
+            var enemy=Call("CreateEnemy",Breed.Spore,0,0f);
+            var body=Get<Transform>(enemy,"body");
+            body.position=point+Vector3.forward*1.5f;
+            Call("TickEnemies",.01f);
+            Call("TickEnemies",.12f);
+            Call("UpdateStrikes");
+            Assert.AreEqual(1,Read<int>("warningCount"));
+            var field=Read<Transform>("strikeField");
+            Assert.IsTrue(field.gameObject.activeSelf);
+            Assert.AreEqual(.12f,Read<float>("attackETA"),.001f);
+            Assert.That(Read<Vector4[]>("circles")[0].w,Is.EqualTo(.5f).Within(.001f));
+            var before=hp.Value;
+            // Still inside the lock circle but beyond the attacker's reach.
+            hero.position=point-Vector3.forward*.5f;
+            Call("UpdateStrikes");
+            Assert.IsTrue(float.IsInfinity(Read<float>("attackETA")));
+            Assert.AreEqual(point.z,field.position.z,.001f);
+            Call("LandStrike",enemy);
+            Assert.AreEqual(before,hp.Value);
+            // Adjacent to the attacker but beyond the locked point.
+            hero.position=point+Vector3.forward*1.61f;
+            Call("UpdateStrikes");
+            Assert.IsTrue(float.IsInfinity(Read<float>("attackETA")));
+            Call("LandStrike",enemy);
+            Assert.AreEqual(before,hp.Value);
+            hero.position=point;
+            Call("UpdateStrikes");
+            Assert.IsFalse(float.IsInfinity(Read<float>("attackETA")));
+            typeof(Session).GetField("immune",Private).SetValue(game,0f);
+            Call("TickEnemies",.15f);
+            Call("UpdateStrikes");
+            Assert.Less(hp.Value,before);
+            Assert.IsFalse(field.gameObject.activeSelf);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator ArrowCuesFollowFlightNotHero()
+        {
+            var hero=Read<Transform>("hero");
+            var point=hero.position=Vector3.forward*18;
+            var shooter=Call("CreateEnemy",Breed.Archer,0,0f);
+            Get<Transform>(shooter,"body").position=point+Vector3.forward*5;
+            Call("TickEnemies",.01f);
+            Call("UpdateStrikes");
+            Assert.IsTrue(Read<bool>("arrowIncoming"));
+            Assert.Greater(Read<float>("attackETA"),.32f);
+            Call("TickEnemies",.33f);
+            Call("UpdateStrikes");
+            Assert.AreEqual(0,Read<int>("warningCount"));
+            var eta=Read<float>("attackETA");
+            Assert.That(eta,Is.InRange(.38f,.4f));
+            Call("TickEffects",.12f);
+            Call("UpdateStrikes");
+            Assert.AreEqual(eta-.12f,Read<float>("attackETA"),.001f);
+            hero.position=point+Vector3.right*1.26f;
+            Call("UpdateStrikes");
+            Assert.IsTrue(float.IsInfinity(Read<float>("attackETA")));
+            hero.position=point+Vector3.right*1.25f;
+            Call("UpdateStrikes");
+            Assert.IsFalse(float.IsInfinity(Read<float>("attackETA")));
+            Call("ClearShots");
+            Call("UpdateStrikes");
+            Assert.IsTrue(float.IsInfinity(Read<float>("attackETA")));
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator StrikeCuesPrioritizeLiveThreats()
+        {
+            var hero=Read<Transform>("hero");
+            hero.position=Vector3.forward*18;
+            var field=Read<Transform>("strikeField");
+            for(int i=0;i<10;i++)
+            {
+                var old=Call("CreateEnemy",Breed.Spore,0,0f);
+                Set(old,"aimHero",true);
+                Set(old,"strikePoint",hero.position+Vector3.right*3);
+                Set(old,"strikeIn",.02f);
+            }
+            var live=Call("CreateEnemy",Breed.Spore,0,0f);
+            var from=hero.position+Vector3.left;
+            Get<Transform>(live,"body").position=from;
+            Set(live,"aimHero",true);
+            Set(live,"strikePoint",hero.position);
+            Set(live,"strikeIn",.18f);
+            Call("UpdateStrikes");
+            Assert.AreEqual(8,Read<int>("warningCount"));
+            Assert.AreEqual(1,Read<Vector4[]>("attackers")[0].w);
+            Assert.AreEqual(from,Read<Vector3>("attackFrom"));
+            Call("Hurt",live,9999f);
+            Call("UpdateStrikes");
+            Assert.IsTrue(float.IsInfinity(Read<float>("attackETA")));
+            foreach(var f in foes) Set(f,"aimHero",false);
+            Call("UpdateStrikes");
+            Assert.IsFalse(field.gameObject.activeSelf);
+            Assert.AreSame(field,Read<Transform>("strikeField"));
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator ArcherImpactAndCombatHUD()
         {
             Assert.AreEqual(512,Read<Texture2D>("emblems").width);

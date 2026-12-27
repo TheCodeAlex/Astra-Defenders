@@ -359,7 +359,6 @@ namespace Astra
                     f.strikeIn=f.StrikeDelay;
                     f.aimHero=f.chasing;
                     f.strikePoint=point;
-                    if(f.chasing) Trail(new[]{f.Pos+up*.48f,point+up*.27f},3);
                 }
                 else if(f.motionTime<=0) f.Play("Idle");
             }
@@ -372,8 +371,7 @@ namespace Astra
             float damage=MapDamage(f.stats.damage);
             if(f.Ranged) EnemyShot(f.Pos+up*1.6f,f.strikePoint+up,damage,f.aimHero);
             else if(!f.aimHero) StrikeKeep(damage,f.Pos);
-            else if(hp.Alive && (hero.position-f.strikePoint).sqrMagnitude<1.6f*1.6f &&
-                    Distance(f.Pos,hero.position)<(f.Boss?2.45f:1.9f))
+            else if(hp.Alive && InSwing(f,hero.position))
             {
                 HitHero(damage*(owner==0?.68f:1));
                 Sparks(hero.position,3,6,2.4f);

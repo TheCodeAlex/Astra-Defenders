@@ -270,6 +270,28 @@ namespace Astra
                 hero.position=forward*11+right*8;
                 yaw=190;pitch=5;
                 yield return Capture("Meridian",.53f);
+                hero.position=forward*17;
+                yaw=0;pitch=36;
+                // Waiting phase keeps AI timers still while the animator plays the telegraphed attack.
+                var duelist=CreateEnemy(Breed.Elite,0,0);
+                duelist.body.SetPositionAndRotation(hero.position+new Vector3(1.23f,0,.76f),
+                    Quaternion.LookRotation(new Vector3(-1.23f,0,-.76f)));
+                TickEnemies(.01f);
+                TickEnemies(.13f);
+                yield return Capture("Windup",.15f);
+                if(!strikeInk.shader.isSupported || warningCount!=1 || float.IsInfinity(attackETA))
+                {Application.Quit(89);yield break;}
+                foes.Remove(duelist);Destroy(duelist.body.gameObject);
+                var bow=CreateEnemy(Breed.Archer,0,0);
+                bow.body.SetPositionAndRotation(hero.position+new Vector3(-2,0,5),Quaternion.LookRotation(new Vector3(2,0,-5)));
+                TickEnemies(.01f);
+                TickEnemies(.18f);
+                hero.position+=right*1.65f;
+                yield return Capture("Evade",.19f);
+                if(!float.IsInfinity(attackETA) || warningCount!=1 || !bow.aimHero)
+                {Application.Quit(90);yield break;}
+                foes.Remove(bow);Destroy(bow.body.gameObject);
+                Debug.Log("ASTRA_STRIKES_OK");
                 hero.position=saved;yaw=savedYaw;pitch=savedPitch;
             }
             yield return Capture(choice==0?"Knight":"Mage");

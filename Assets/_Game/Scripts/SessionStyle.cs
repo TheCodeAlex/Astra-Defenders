@@ -146,6 +146,7 @@ namespace Astra
                 if(f.burnTicks>0) Diamond(px+32,py+2,7,school[0]);
                 if(f.strikeIn>0 && f.aimHero) Meter(px-25,py+8,50,1-f.strikeIn/f.StrikeDelay,Gold,3);
             }
+            if(anchor.z>0) DirectionCue(heroX,heroY);
             if(crowd>=3 && !Free && hp.Alive && anchor.z>0)
             {
                 // Screen-space marker remains visible even when the character is completely covered.

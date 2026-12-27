@@ -348,7 +348,7 @@ namespace Astra
                 var s=shots[i];
                 if(s.target!=null && s.target.serial==s.serial && s.target.hp.Alive) s.last=s.target.Pos+up;
                 if((s.last-s.body.position).sqrMagnitude>.0001f) s.body.forward=s.last-s.body.position;
-                s.body.position=MoveTowards(s.body.position,s.last,dt*(s.target!=null?21:13));
+                s.body.position=MoveTowards(s.body.position,s.last,dt*(s.target!=null?21:ArrowSpeed));
                 if(s.heroTarget) s.closing.localScale=one*(Distance(s.body.position,s.last)/s.distance);
                 if(s.body.position!=s.last) continue;
                 if(s.target!=null)
