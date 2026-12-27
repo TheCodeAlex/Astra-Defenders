@@ -27,8 +27,17 @@ namespace Astra
                 Application.runInBackground=true;
                 // This opt-in test uses virtual devices, even when the editor takes focus.
                 InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.onEvent-=IgnoreDesktopInput;
+                InputSystem.onEvent+=IgnoreDesktopInput;
                 StartCoroutine(Probe());
             }
+        }
+
+        // Test-only process: physical desktop input must not rotate the camera or change a combo.
+        static void IgnoreDesktopInput(InputEventPtr input,InputDevice device)
+        {
+            if(device!=null && device.native && (device is Mouse || device is Keyboard) &&
+               (input.IsA<StateEvent>() || input.IsA<DeltaStateEvent>())) input.handled=true;
         }
 
         IEnumerator Capture(string name,float wait=.8f)
@@ -89,6 +98,46 @@ namespace Astra
             Application.Quit(0);
         }
 
+        IEnumerator CheckFriends()
+        {
+            var start=hero.position;
+            float oldYaw=yaw,oldPitch=pitch,oldTimer=match.timer,oldScore=match.dealt;
+            var oldRotation=hero.rotation;
+            yaw=0;pitch=18;
+            hero.SetPositionAndRotation(forward*18+left*4,Quaternion.identity);
+            ally.SetPositionAndRotation(hero.position+left*1.68f+back*.72f,hero.rotation);
+            foreach(var kind in new[]{Favorite.Kit,Favorite.Owl,Favorite.Bear})
+            {
+                profile.favorite=kind;
+                hp=new Health(MaxHp);
+                yield return Capture("Friend"+kind,.84f);
+                if(petKind!=kind || !petRoot || !petRoot.gameObject.activeSelf || !limbs[0])
+                {Application.Quit(92);yield break;}
+            }
+            profile.favorite=Favorite.Kit;
+            hp=new Health(MaxHp);
+            yield return null;
+            var enemy=CreateEnemy(Breed.Spore,0,0);
+            enemy.body.position=ally.position+right*5.2f+forward*4;
+            match.phase=Phase.Fighting;
+            Time.timeScale=.34f;
+            yield return Capture("IvaAim",.23f);
+            if(match.dealt!=oldScore || allyTarget!=enemy){Application.Quit(93);yield break;}
+            float deadline=Time.realtimeSinceStartup+2;
+            while(match.dealt==oldScore && Time.realtimeSinceStartup<deadline) yield return null;
+            yield return Capture("IvaFire",.01f);
+            if(match.dealt!=oldScore+AllyHit || allyTarget!=null)
+            {Application.Quit(94);yield break;}
+            Debug.Log("ASTRA_FRIENDS_OK");
+            Time.timeScale=1;
+            foes.Remove(enemy);
+            Destroy(enemy.body.gameObject);
+            match.phase=Phase.Waiting;match.timer=oldTimer;match.dealt=oldScore;
+            profile.favorite=wallet.favorite;
+            yaw=oldYaw;pitch=oldPitch;
+            hero.SetPositionAndRotation(start,oldRotation);
+        }
+
         IEnumerator Probe()
         {
             yield return null;
@@ -96,6 +145,9 @@ namespace Astra
             {
                 yield return new WaitForSecondsRealtime(3);
                 yield return Capture("Welcome");
+                yield return Capture("Crest",.57f);
+                foreach(var part in champions[1].GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    Debug.Log($"ASTRA_HAT {part.name} {part.sharedMesh.name} {part.enabled}");
                 EnterVillage();
                 yield return Capture("Village",.6f);
                 azimuth=180;tilt=18;townZoom=.8f;
@@ -109,6 +161,7 @@ namespace Astra
                 VillageCamera();Interact();
                 if(!ChooseFavorite(Favorite.Kit)){Application.Quit(85);yield break;}
                 yield return Capture("Zoologist",.7f);
+                if(!petRoot || !petRoot.gameObject.activeSelf || !showingPet || petKind!=Favorite.Kit){Application.Quit(91);yield break;}
                 if(!ChooseFavorite(Favorite.None)){Application.Quit(86);yield break;}
                 visiting=-1;
                 yield return null;
@@ -257,6 +310,7 @@ namespace Astra
             {
                 if(!ally){Application.Quit(84);yield break;}
                 yield return Capture("Companion",.62f);
+                yield return CheckFriends();
                 // The existing solo attack and kill-count checks need a solo arena.
                 Destroy(ally.gameObject);
                 ally=null;

@@ -18,4 +18,4 @@
 
 Windows x64 · Unity 6000.7.1f1 · URP. Для запуска нужны отдельные наборы KayKit Adventurers и Monsters Ultimate Pack.
 
-[Подготовка проекта и управление](Docs/Guide.md) · [Сторонние материалы](THIRD_PARTY_ASSETS.md)
+[GDD и отчёт о реализации](Docs/Astra_Defenders_GDD_Status.md) · [Подготовка проекта и управление](Docs/Guide.md) · [Сторонние материалы](THIRD_PARTY_ASSETS.md)

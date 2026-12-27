@@ -137,6 +137,7 @@ namespace Astra
             AimCrossbow();
             AnimateRunes();
             if(inVillage) AnimateTown();
+            FollowPet(Time.deltaTime);
             if(!menu) AnimateLoot();
             ClearHeroView();
             sound.Tick(match.phase,godPanel || paused || talents.Choosing,Time.unscaledDeltaTime);

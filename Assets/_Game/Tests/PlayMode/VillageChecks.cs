@@ -133,6 +133,52 @@ namespace Astra.Tests
             Assert.AreEqual(start.z,player.position.z,.03f);
         }
 
+        [UnityTest] public IEnumerator PetWalkAndSwitch()
+        {
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            session=Object.FindAnyObjectByType<Session>();
+            Call("EnterVillage");
+            var actor=Read<Transform>("traveller");
+            var stops=Read<Transform[]>("locals");
+            foreach(var kind in new[]{Favorite.Kit,Favorite.Owl,Favorite.Bear})
+            {
+                actor.position=stops[4].position+Vector3.back*1.35f;
+                Call("Interact");
+                Assert.AreEqual(4,Read<int>("visiting"));
+                Assert.IsTrue((bool)Call("ChooseFavorite",kind));
+                yield return null;
+                var root=Read<Transform>("petRoot");
+                Assert.IsTrue(root && root.gameObject.activeInHierarchy);
+                Assert.AreEqual(kind,Read<Favorite>("petKind"));
+                Assert.AreEqual(0,root.GetComponentsInChildren<Collider>().Length);
+                var limbs=Read<Transform[]>("limbs");
+                Assert.IsTrue(limbs[0] && limbs[1]);
+                Assert.AreEqual(kind==Favorite.Kit,(bool)Read<Transform>("petTail"));
+                Assert.IsTrue(Read<bool>("showingPet"));
+                Press(keyboard.escapeKey);yield return null;Release(keyboard.escapeKey);
+                yield return null;
+                Assert.IsTrue(actor.gameObject.activeSelf && root.gameObject.activeSelf);
+                Assert.IsFalse(Read<bool>("showingPet"));
+                Assert.AreEqual(Vector3.one,root.localScale);
+                Vector3 p=root.position;
+                actor.position+=Vector3.left*2;
+                Call("FollowPet",.1f);
+                Assert.Greater(Vector3.Distance(p,root.position),.05f,$"{kind} owner={actor.position} pet={p} now={root.position} active={root.gameObject.activeSelf}");
+                Assert.LessOrEqual(Vector3.Distance(p,root.position),1.01f);
+                var hold=root.position;
+                Call("FollowPet",0f);
+                Assert.AreEqual(hold,root.position);
+                foreach(var profile in Read<HeroProfile[]>("profiles")) Assert.AreEqual(kind,profile.favorite);
+            }
+            actor.position=stops[4].position+Vector3.back*1.35f;
+            Call("Interact");
+            Assert.IsTrue((bool)Call("ChooseFavorite",Favorite.None));
+            yield return null;
+            Assert.IsNull(Read<Transform>("petRoot"));
+        }
+
         [UnityTest] public IEnumerator VillageToBattle()
         {
             var key=InputSystem.AddDevice<Keyboard>();
@@ -190,6 +236,9 @@ namespace Astra.Tests
             Assert.AreEqual(3,Read<int>("owner"));
             Assert.AreEqual(.1f,Read<HeroProfile>("profile").Haste,.0001f);
             Assert.AreEqual(.1f,Read<HeroProfile>("profile").Speed,.0001f);
+            Call("FollowPet",.02f);
+            Assert.AreEqual(Favorite.Kit,Read<Favorite>("petKind"));
+            Assert.IsTrue(Read<Transform>("petRoot").gameObject.activeSelf);
             var ally=Read<Transform>("ally");
             Assert.IsTrue(ally);
             Assert.IsTrue(Read<Transform>("allyWeapon"));
@@ -199,11 +248,29 @@ namespace Astra.Tests
             var body=(Transform)foe.GetType().GetField("body").GetValue(foe);
             Assert.AreEqual(session.rules.EnemyHP((Breed)0,0)*1.16f,(float)foe.GetType().GetField("max").GetValue(foe),.001f);
             body.position=ally.position+Vector3.forward*5;
-            Call("TickAlly",.1f);
-            Assert.Greater(match.dealt,0);
+            Call("TickAlly",.01f);
+            Call("AimCrossbow");
+            Assert.AreEqual(0,match.dealt);
+            Call("TickAlly",.11f);
+            Call("AimCrossbow");
+            Assert.AreEqual(0,match.dealt,"Bow must rise before release");
+            Call("TickAlly",.05f);
+            Assert.AreEqual(0,match.dealt,"Release waits for the grip pose");
+            Call("AimCrossbow");
+            Assert.AreEqual(19,match.dealt,.01f);
+            Assert.Greater(Vector3.Dot(ally.forward,Read<Transform>("allyWeapon").forward),.999f);
             float dealt=match.dealt;
             Call("TickAlly",.1f);
+            Call("AimCrossbow");
             Assert.AreEqual(dealt,match.dealt);
+            Call("TickAlly",1.3f);
+            Assert.AreSame(foe,Read<object>("allyTarget"));
+            Call("Hurt",foe,99999f);
+            float finalDamage=match.dealt;
+            Call("TickAlly",.19f);
+            Call("AimCrossbow");
+            Assert.IsNull(Read<object>("allyTarget"));
+            Assert.AreEqual(finalDamage,match.dealt);
             match.phase=Phase.Victory;
             Call("FinishRun");Call("FinishRun");
             Assert.AreEqual(260,Read<VillageLedger>("wallet").gold);

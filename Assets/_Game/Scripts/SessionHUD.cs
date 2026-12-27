@@ -156,6 +156,7 @@ namespace Astra
         void NoticeHUD()
         {
             int y=117;
+            if(profile.favorite!=Favorite.None){PetStatus(y);y+=47;}
             if(healUntil>Time.time || coreAlarm>Time.time)
             {
                 bool alarm=coreAlarm>Time.time;

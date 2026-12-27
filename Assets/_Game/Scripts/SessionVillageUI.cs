@@ -136,9 +136,23 @@ namespace Astra
             else if(Primary(711,484,360,"Нанять   •   "+VillageLedger.HireFee+" золота")) Purchase();
         }
 
+        void AnimalIcon(int i,float x,float h,Color color)
+        {
+            Diamond(x,h,30,color);
+            if(i==3) Panel(x-15,h-12,30,25,color);
+            for(int side=-1;side<=1;side+=2)
+            {
+                Diamond(x+side*13,h-11,i==3?15:11,color);
+                if(i==2) Diamond(x+side*8,h-1,12,Paper);
+                if(i==1){Panel(x+side*16-6,h+4,12,2,Paper);Panel(x+side*15-5,h+8,10,1,Paper);}
+                Diamond(x+side*8,h-1,5,Ink);
+            }
+            Diamond(x,h+7,6,Ink);
+        }
+
         void AnimalList()
         {
-            Text(598,188,590,"Выберите один бонус. Поменять его можно бесплатно.",17,Paper);
+            Text(598,188,590,"Выберите питомца. Он будет рядом в деревне и в бою.",17,Paper);
             for(int i=1;i<=3;i++)
             {
                 int y=241+(i-1)*90;
@@ -148,22 +162,13 @@ namespace Astra
                 if(active || rect.Contains(Event.current.mousePosition)) Panel(600,y+2,584,76,Ocean);
                 var color=i==1?Gold:i==2?Lilac:Amber;
                 float x=648,h=y+41;
-                Diamond(x,h,30,color);
-                if(i==3) Panel(x-15,h-12,30,25,color);
-                for(int side=-1;side<=1;side+=2)
-                {
-                    Diamond(x+side*13,h-11,i==3?15:11,color);
-                    if(i==2) Diamond(x+side*8,h-1,12,Paper);
-                    if(i==1){Panel(x+side*16-6,h+4,12,2,Paper);Panel(x+side*15-5,h+8,10,1,Paper);}
-                    Diamond(x+side*8,h-1,5,Ink);
-                }
-                Diamond(x,h+7,6,Ink);
+                AnimalIcon(i,x,h,color);
                 Text(701,y+7,305,Animals[i],20,active?Mint:Paper);
                 Text(701,y+39,382,Gifts[i],15,Muted);
                 Text(1030,y+23,154,active?"Выбрано":"Выбрать",16,active?Mint:Gold,true);
                 if(GUI.Button(rect,GUIContent.none,GUIStyle.none)) ChooseFavorite((Favorite)i);
             }
-            if(wallet.favorite!=Favorite.None && Button(598,511,220,"Снять бонус")) ChooseFavorite(Favorite.None);
+            if(wallet.favorite!=Favorite.None && Button(598,511,220,"Отпустить питомца")) ChooseFavorite(Favorite.None);
         }
 
         void PortalUI()

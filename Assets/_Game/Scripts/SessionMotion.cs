@@ -17,7 +17,7 @@ namespace Astra
         void AimCrossbow()
         {
             if(menu || !hero || !hp.Alive) return;
-            if(ally && allyWeapon) AlignBow(ally,allyWeapon,.39f-allyPose);
+            if(ally && allyWeapon) PoseAllyBow();
             if(owner==3) AlignBow(hero,forge.Crossbow,Time.time-bowStart);
         }
 
