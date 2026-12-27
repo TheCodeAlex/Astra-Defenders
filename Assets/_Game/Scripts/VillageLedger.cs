@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace Astra
 {
-    public enum Lesson { Power, Tempo, Focus, Armor }
+    public enum Lesson { Power, Tempo, Focus, Armor, Weapon, Charm }
+    public enum Favorite { None, Kit, Owl, Bear }
 
     // One account wallet. Round gold stays inside Match and is never exchanged here.
     [System.Serializable]
@@ -13,6 +14,13 @@ namespace Astra
         public int gold,lastHero;
         public Battlefield lastMap;
         public bool contract;
+        public Favorite favorite;
+        public bool Choose(Favorite next)
+        {
+            if((uint)next>(uint)Favorite.Bear || favorite==next) return false;
+            favorite=next;
+            return true;
+        }
 
         public static int Reward(Battlefield map)=>map switch { Battlefield.Pass=>160,Battlefield.Caldera=>240,_=>100 };
         public static int Experience(Battlefield map,float health,int towers)=>HeroProfile.Reward(health,towers)+50*(int)map;
@@ -24,6 +32,7 @@ namespace Astra
         {
             Lesson.Power=>hero.training,Lesson.Tempo=>hero.tempo,
             Lesson.Focus=>hero.focus,Lesson.Armor=>hero.smith,
+            Lesson.Weapon=>hero.edge,Lesson.Charm=>hero.charm,
             _=>Limit
         };
 
@@ -38,6 +47,8 @@ namespace Astra
                 case Lesson.Tempo: hero.tempo++;break;
                 case Lesson.Focus: hero.focus++;break;
                 case Lesson.Armor: hero.smith++;break;
+                case Lesson.Weapon: hero.edge++;break;
+                case Lesson.Charm: hero.charm++;break;
             }
             return true;
         }
@@ -69,6 +80,7 @@ namespace Astra
             }
             data.lastHero=Mathf.Clamp(data.lastHero,0,3);
             data.lastMap=(Battlefield)Mathf.Clamp((int)data.lastMap,0,2);
+            if((uint)data.favorite>(uint)Favorite.Bear) data.favorite=Favorite.None;
             data.gold=Mathf.Max(0,data.gold);
             return data;
         }

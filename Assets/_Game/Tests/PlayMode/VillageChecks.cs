@@ -61,6 +61,78 @@ namespace Astra.Tests
             }
         }
 
+        [Test] public void FavoriteAndGearAreIndependent()
+        {
+            string key="Astra.Temp."+System.Guid.NewGuid();
+            try
+            {
+                var purse=new VillageLedger{gold=160};
+                var p=new HeroProfile();
+                Assert.IsTrue(purse.Improve(p,Lesson.Weapon));
+                Assert.IsTrue(purse.Improve(p,Lesson.Charm));
+                Assert.IsFalse(purse.Improve(p,Lesson.Weapon));
+                Assert.IsTrue(purse.Choose(Favorite.Kit));
+                Assert.IsFalse(purse.Choose((Favorite)12));
+                Assert.IsFalse(purse.Choose(Favorite.Kit));
+                p.Save(key+"hero");purse.Save(key);
+                var hero=HeroProfile.Read(key+"hero");
+                hero.favorite=VillageLedger.Read(key).favorite;
+                Assert.AreEqual(.13f,hero.Speed,.0001f);
+                Assert.AreEqual(.10f,hero.Haste,.0001f);
+                Assert.AreEqual(1.04f,hero.Damage,.0001f);
+                hero.favorite=Favorite.Owl;
+                Assert.AreEqual(.03f,hero.Speed,.0001f);
+                Assert.AreEqual(0,hero.Haste);
+                Assert.AreEqual(1.14f,hero.Damage,.0001f);
+                hero.favorite=Favorite.Bear;
+                Assert.AreEqual(25,hero.ExtraHP);
+                Assert.AreEqual(1.04f,hero.Damage,.0001f);
+                Assert.IsTrue(purse.Choose(Favorite.None));
+                Assert.AreEqual(0,purse.gold);
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey(key);PlayerPrefs.DeleteKey(key+"hero");
+            }
+        }
+
+        [UnityTest] public IEnumerator ResidentArtAndOrbit()
+        {
+            var key=InputSystem.AddDevice<Keyboard>();
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            session=Object.FindAnyObjectByType<Session>();
+            Call("EnterVillage");
+            var actors=Read<Transform[]>("locals");
+            Assert.AreEqual(5,actors.Length);
+            var bodies=new System.Collections.Generic.HashSet<Mesh>();
+            for(int i=1;i<actors.Length;i++)
+            {
+                var parts=actors[i].GetComponentsInChildren<MeshFilter>();
+                Assert.IsNull(actors[i].GetComponentInChildren<Animator>());
+                for(int part=0;part<4;part++) Assert.IsTrue(bodies.Add(parts[part].sharedMesh));
+            }
+            var arm=Read<Transform[]>("mainArms")[1];
+            var pose=arm.localRotation;
+            var camera=session.view.transform.rotation;
+            Press(key.rKey);
+            yield return new WaitForSecondsRealtime(.32f);
+            Release(key.rKey);
+            Assert.Greater(Quaternion.Angle(camera,session.view.transform.rotation),1);
+            Assert.Greater(Quaternion.Angle(pose,arm.localRotation),.01f);
+            yield return null;
+            Press(key.homeKey);yield return null;Release(key.homeKey);
+            Assert.Less(Quaternion.Angle(camera,session.view.transform.rotation),.2f);
+            var player=Read<Transform>("traveller");
+            var start=player.position;
+            typeof(Session).GetField("azimuth",Private).SetValue(session,90f);
+            Press(key.wKey);
+            yield return new WaitForSecondsRealtime(.28f);
+            Release(key.wKey);
+            Assert.Greater(player.position.x,start.x);
+            Assert.AreEqual(start.z,player.position.z,.03f);
+        }
+
         [UnityTest] public IEnumerator VillageToBattle()
         {
             var key=InputSystem.AddDevice<Keyboard>();
@@ -80,14 +152,15 @@ namespace Astra.Tests
             Release(key.wKey);
             Assert.Greater(actor.position.z,start.z);
             var centre=start+Vector3.forward*7.6f;
-            for(int i=1;i<=3;i++)
+            for(int i=1;i<=4;i++)
             {
                 actor.position=Read<Transform[]>("locals")[i].position+Vector3.back*1.35f;
                 yield return null;
                 Assert.AreEqual(i,(int)Call("NearStop"),"in range");
                 Press(key.eKey);yield return null;Release(key.eKey);
                 Assert.AreEqual(i,Read<int>("visiting"));
-                Assert.IsTrue((bool)Call("Purchase"));
+                if(i==4) Assert.IsTrue((bool)Call("ChooseFavorite",Favorite.Kit));
+                else Assert.IsTrue((bool)Call("Purchase"));
                 if(i==3) Assert.IsFalse((bool)Call("Purchase"));
                 yield return null;
                 Press(key.escapeKey);yield return null;Release(key.escapeKey);
@@ -115,6 +188,8 @@ namespace Astra.Tests
             Assert.AreEqual(3,money.lastHero);
             Assert.IsFalse(money.contract);
             Assert.AreEqual(3,Read<int>("owner"));
+            Assert.AreEqual(.1f,Read<HeroProfile>("profile").Haste,.0001f);
+            Assert.AreEqual(.1f,Read<HeroProfile>("profile").Speed,.0001f);
             var ally=Read<Transform>("ally");
             Assert.IsTrue(ally);
             Assert.IsTrue(Read<Transform>("allyWeapon"));
@@ -139,6 +214,7 @@ namespace Astra.Tests
             Assert.IsTrue(Read<bool>("inVillage"));
             Assert.AreEqual(3,Read<int>("owner"));
             Assert.AreEqual(260,Read<VillageLedger>("wallet").gold);
+            Assert.AreEqual(Favorite.Kit,Read<VillageLedger>("wallet").favorite);
             Assert.AreEqual(Battlefield.Caldera,Read<VillageLedger>("wallet").lastMap);
             Assert.IsFalse(Read<VillageLedger>("wallet").contract);
         }

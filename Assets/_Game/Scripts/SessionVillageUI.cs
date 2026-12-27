@@ -6,6 +6,12 @@ namespace Astra
     public partial class Session
     {
         static readonly string[] Difficulty={"Обычная","Высокая","Суровая"};
+        static readonly string[] Animals={"Без питомца","Кот Кит","Сова Луна","Медведь Бор"};
+        static readonly string[] Gifts={"Бонус отключён","+10% к скорости движения и атак","+10% к урону героя","+25 к максимальному здоровью"};
+        static readonly string[] Lessons={"Мастерство атаки","Быстрые удары","Сосредоточение","Закалка доспехов","Заточка оружия","Огранка талисмана"};
+        static readonly string[] Gains={"% урона","% к темпу атаки","% времени отката ПКМ"," здоровья","% урона","% скорости бега"};
+        static readonly int[] Amounts={5,4,4,10,4,3};
+        static Color TownTint(int i)=>i switch {1=>Lilac,2=>Amber,3=>Gold,_=>Mint};
 
         void Treasury(float x,float y)
         {
@@ -17,114 +23,147 @@ namespace Astra
         void VillageUI(float scale)
         {
             if(choosingHero){PortalUI();return;}
-            if(visiting>=0)
+            if(visiting>0){ServiceUI();return;}
+            if(visiting==0)
             {
                 Panel(-1500,-1200,4300,3100,new Color(.01f,.025f,.07f,.56f));
-                if(visiting==0)
-                {
-                    Frame(445,195,390,330,Brass);
-                    Text(445,224,390,"ЗВЁЗДНЫЙ ДОЛ",26,Gold,true);
-                    if(Primary(476,286,328,"Вернуться")) visiting=-1;
-                    if(Button(476,355,328,"Настройки")) OpenOptions();
-                    if(Button(476,416,328,"Главное меню")) UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
-                }
-                else ServiceUI();
+                Frame(445,195,390,330,Brass);
+                Text(445,224,390,"ЗВЁЗДНЫЙ ДОЛ",26,Gold,true);
+                if(Primary(476,286,328,"Вернуться")) visiting=-1;
+                if(Button(476,355,328,"Настройки")) OpenOptions();
+                if(Button(476,416,328,"Главное меню")) UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
                 return;
             }
 
             int near=NearStop();
             for(int i=0;i<Stops.Length;i++)
             {
-                var screen=view.WorldToScreenPoint(Centre+Stops[i]+up*(i==0?5.72f:3.24f));
+                var screen=view.WorldToScreenPoint(Centre+Stops[i]+up*(i==0?5.8f:3.36f));
                 float x=(screen.x-Screen.width*.5f)/scale+640;
                 float y=(Screen.height*.5f-screen.y)/scale+360;
-                if(i==3) x+=22;
-                if(screen.z<1 || y>592 || x<75 || x>1205 || (i==0 && !gateLight.gameObject.activeSelf)) continue;
-                y=Mathf.Max(22,y);
-                var color=i==0?Mint:i==1?Lilac:i==2?Amber:Gold;
-                Frame(x-73,y,146,34,i==near?Gold:color);
-                Text(x-73,y+3,146,Services[i],15,color,true);
-                Diamond(x,y+36,7,color);
+                if(screen.z<1 || y>585 || y<0 || x<73 || x>1207 || (i==0 && !gateLight.gameObject.activeSelf)) continue;
+                if((x<336 || x>1002) && y<125) continue;
+                var tint=TownTint(i);
+                Frame(x-68,y,136,32,i==near?Gold:tint);
+                Text(x-68,y+2,136,Services[i],15,tint,true);
+                Diamond(x,y+34,7,tint);
             }
             Frame(24,22,248,67,Brass);
             Text(44,26,220,"ЗВЁЗДНЫЙ ДОЛ",19,Gold);
             Text(44,54,220,HeroNames[wallet.lastHero]+"   •   УР. "+profiles[wallet.lastHero].Level,13,Paper);
             Treasury(1078,22);
-            if(wallet.contract)
+            if(wallet.contract || wallet.favorite!=Favorite.None)
             {
-                Panel(1078,78,177,30,Ink);
-                Text(1078,80,177,"Ива в отряде",15,Mint,true);
+                Panel(1078,78,177,50,Ink);
+                Text(1078,77,177,wallet.contract?"Ива в отряде":"Без компаньона",13,Paper,true);
+                Text(1078,99,177,Animals[(int)wallet.favorite],13,Mint,true);
             }
             if(near>=0)
             {
-                if(Button(472,624,336,"[ E ]    "+(near==0?"Выбрать поход":"Поговорить"))) Interact();
+                if(Button(462,612,356,"[ E ]    "+(near==0?"Выбрать поход":"Поговорить  •  "+TownNames[near]))) Interact();
             }
-            else
-            {
-                Panel(433,635,414,39,Ink);
-                Text(433,639,414,"Подойдите к порталу или жителю",16,Paper,true);
-            }
-            Text(26,660,375,"WASD   •   Движение       Esc   •   Меню",16,Paper);
+            Panel(148,676,984,34,HudGlass);
+            Text(148,679,984,"WASD   Движение       E   Взаимодействие       ПКМ или Q / R   Камера       Колесо   Масштаб       Home   Сброс       Esc   Меню",14,Paper,true);
         }
-
-        static readonly string[] Lessons={"Мастерство атаки","Быстрые удары","Сосредоточение","Закалка доспехов"};
-        static readonly string[] Gains={"% урона","% к темпу атаки","% времени отката ПКМ"," здоровья"};
 
         void ServiceUI()
         {
-            bool hire=visiting==3,armor=visiting==2;
-            Color tint=hire?Mint:armor?Amber:Lilac;
-            Frame(290,116,700,488,tint);
-            Text(326,145,410,hire?"Ива   /   Наёмница":armor?"Бран   /   Кузнец":"Элира   /   Наставница",26,Paper);
-            Treasury(778,138);
-            if(hire) Text(322,216,635,"Контракт действует до конца следующего боя на любой карте.",17,Paper,true);
-            else
+            var accent=TownTint(visiting);
+            Panel(-1500,-1200,4300,3100,new Color(.01f,.025f,.07f,.11f));
+            Frame(561,60,662,594,accent);
+            Text(599,85,365,Services[visiting].ToUpperInvariant(),14,accent);
+            Text(597,110,365,TownNames[visiting],33,Paper);
+            Treasury(1004,99);
+            Panel(598,173,587,1,Brass);
+            if(visiting==4) AnimalList();
+            else if(visiting==3) ContractUI();
+            else LessonUI(accent);
+            if(Button(598,575,176,"Назад")) visiting=-1;
+            if(visiting<0) return;
+            bool paid=Time.unscaledTime-celebrated<1.6f;
+            string note=visiting==4?"Бонус действует для всех героев":"Золото дают за победы на картах";
+            Text(791,584,403,paid?(visiting==4?"Выбор сохранён":visiting==3?"Ива вступила в отряд":"Улучшение применено"):note,15,paid?Mint:Muted,true);
+        }
+
+        void LessonUI(Color tint)
+        {
+            bool smith=visiting==2;
+            for(int i=0;i<4;i++)
             {
-                for(int i=0;i<4;i++)
-                {
-                    int x=322+160*i;
-                    Frame(x,212,155,48,i==client?tint:Brass);
-                    Text(x,222,155,HeroNames[i],15,i==client?tint:Muted,true);
-                    if(GUI.Button(new Rect(x,212,155,48),GUIContent.none,GUIStyle.none))
-                    {client=i;sound.Play(Cue.Tap);}
-                }
+                int x=597+149*i;
+                Frame(x,196,141,46,i==client?tint:Brass);
+                Text(x,205,141,HeroNames[i],15,i==client?tint:Muted,true);
+                if(GUI.Button(new Rect(x,196,141,46),GUIContent.none,GUIStyle.none))
+                {client=i;celebrated=-10;sound.Play(Cue.Tap);}
             }
 
             var p=profiles[client];
-            int rank=VillageLedger.Rank(p,lesson);
-            bool locked=!hire && lesson==Lesson.Focus && !p.Unlocked;
-            bool full=hire?wallet.contract:rank>=VillageLedger.Limit;
-            int price=hire?VillageLedger.HireFee:VillageLedger.Price(rank);
-            Panel(322,282,635,141,Ocean);
-            Emblem(hire?4:armor?1:client+1,388,350,84);
-            Text(451,294,496,hire?"Арбалетчица на один поход":Lessons[(int)lesson],22,tint);
-            if(hire)
+            for(int n=0;n<3;n++)
             {
-                Text(451,337,492,"Ива следует за героем и стреляет по ближайшим врагам.",15,Paper);
-                Text(451,369,492,$"Урон {AllyHit}    •    Дальность {AllyRange} м    •    Интервал {AllyPeriod:0.0} с",16,Paper);
+                var item=(Lesson)(n+(smith?3:0));
+                int y=261+70*n,k=(int)item;
+                int rank=VillageLedger.Rank(p,item);
+                bool selected=item==lesson,full=rank==VillageLedger.Limit;
+                var area=new Rect(598,y,588,64);
+                Frame(598,y,588,64,selected?tint:Ocean);
+                if(selected || area.Contains(Event.current.mousePosition)) Panel(600,y+2,584,60,Ocean);
+                for(int j=0;j<3;j++) Diamond(625+j*16,y+32,9,j<rank?tint:Muted*.47f);
+                Text(685,y+2,330,Lessons[k],17,selected?tint:Paper);
+                string sign=item==Lesson.Focus?"−":"+";
+                Text(685,y+30,363,(rank>0?sign:"")+rank*Amounts[k]+(full?"":$"  →  {sign}{(rank+1)*Amounts[k]}")+Gains[k],14,Muted);
+                Text(1036,y+17,143,item==Lesson.Focus && !p.Unlocked?"С уровня 3":full?"Максимум":VillageLedger.Price(rank)+" зол.",15,Gold,true);
+                if(GUI.Button(area,GUIContent.none,GUIStyle.none)){lesson=item;celebrated=-10;sound.Play(Cue.Tap);}
             }
-            else
+            int level=VillageLedger.Rank(p,lesson),price=VillageLedger.Price(level);
+            if(Button(598,493,263,smith?"Снаряжение":"Выбрать умения"))
+            {SetWorkshop(client);skillsTab=!smith;return;}
+            string why=lesson==Lesson.Focus && !p.Unlocked?"Нужен уровень героя 3":level>=VillageLedger.Limit?"Высший ранг":
+                price>wallet.gold?$"Не хватает {price-wallet.gold} зол.":null;
+            if(why!=null) Text(876,500,304,why,17,Gold,true);
+            else if(Primary(878,490,308,"Улучшить   •   "+price)) Purchase();
+        }
+
+        void ContractUI()
+        {
+            Frame(597,209,589,196,Brass);
+            Emblem(4,674,300,99);
+            Text(755,236,415,"Ива   •   Арбалетчица",24,Gold);
+            Text(755,287,421,"Следует за героем и атакует ближайшего врага.",15,Paper);
+            Text(755,331,410,$"Урон {AllyHit}    •    Дальность {AllyRange} м    •    Раз в {AllyPeriod:0.0} с",15,Mint);
+            Text(598,430,588,"Контракт действует один бой на любой карте.",17,Paper,true);
+            if(wallet.contract) Text(598,494,588,"Ива уже в отряде",20,Mint,true);
+            else if(wallet.gold<VillageLedger.HireFee) Text(598,494,588,$"Цена {VillageLedger.HireFee}   •   Не хватает {VillageLedger.HireFee-wallet.gold} зол.",18,Gold,true);
+            else if(Primary(711,484,360,"Нанять   •   "+VillageLedger.HireFee+" золота")) Purchase();
+        }
+
+        void AnimalList()
+        {
+            Text(598,188,590,"Выберите один бонус. Поменять его можно бесплатно.",17,Paper);
+            for(int i=1;i<=3;i++)
             {
-                int boost=armor?10:lesson==Lesson.Power?5:4;
-                string sign=lesson==Lesson.Focus?"−":"+";
-                Text(451,335,492,$"Ранг {rank} / {VillageLedger.Limit}     •     {sign}{rank*boost}"+
-                    (full?"":$"  →  {sign}{(rank+1)*boost}")+Gains[(int)lesson],17,Paper);
-                Text(451,369,492,"Постоянный бонус для выбранного героя",15,Muted);
-                if(!armor)
+                int y=241+(i-1)*90;
+                bool active=(int)wallet.favorite==i;
+                var rect=new Rect(598,y,588,80);
+                Frame(598,y,588,80,active?Mint:Brass);
+                if(active || rect.Contains(Event.current.mousePosition)) Panel(600,y+2,584,76,Ocean);
+                var color=i==1?Gold:i==2?Lilac:Amber;
+                float x=648,h=y+41;
+                Diamond(x,h,30,color);
+                if(i==3) Panel(x-15,h-12,30,25,color);
+                for(int side=-1;side<=1;side+=2)
                 {
-                    if(Button(792,291,67,"‹")) lesson=(Lesson)(((int)lesson+2)%3);
-                    if(Button(875,291,67,"›")) lesson=(Lesson)(((int)lesson+1)%3);
-                    for(int i=0;i<3;i++) Diamond(847+i*18,395,7,i==(int)lesson?tint:Muted);
+                    Diamond(x+side*13,h-11,i==3?15:11,color);
+                    if(i==2) Diamond(x+side*8,h-1,12,Paper);
+                    if(i==1){Panel(x+side*16-6,h+4,12,2,Paper);Panel(x+side*15-5,h+8,10,1,Paper);}
+                    Diamond(x+side*8,h-1,5,Ink);
                 }
+                Diamond(x,h+7,6,Ink);
+                Text(701,y+7,305,Animals[i],20,active?Mint:Paper);
+                Text(701,y+39,382,Gifts[i],15,Muted);
+                Text(1030,y+23,154,active?"Выбрано":"Выбрать",16,active?Mint:Gold,true);
+                if(GUI.Button(rect,GUIContent.none,GUIStyle.none)) ChooseFavorite((Favorite)i);
             }
-            if(!hire && Button(322,442,270,armor?"Снаряжение":"Выбрать умения"))
-            {SetWorkshop(client);skillsTab=!armor;return;}
-            if(locked) Text(607,449,353,"Откроется на уровне героя 3",17,Muted,true);
-            else if(full) Text(607,449,353,hire?"Ива в отряде":"Высший ранг",19,Mint,true);
-            else if(wallet.gold<price) Text(607,449,353,$"Цена {price}   •   Не хватает {price-wallet.gold}",17,Gold,true);
-            else if(Primary(608,439,349,(hire?"Нанять":"Улучшить")+"   •   "+price+" золота")) Purchase();
-            if(Button(322,524,184,"Назад")) visiting=-1;
-            Text(539,533,420,"Золото дают за победы на картах",15,Muted,true);
+            if(wallet.favorite!=Favorite.None && Button(598,511,220,"Снять бонус")) ChooseFavorite(Favorite.None);
         }
 
         void PortalUI()
@@ -152,7 +191,8 @@ namespace Astra
             Frame(436,528,390,76,Gold);
             Text(436,534,390,HeroNames[choice],20,Gold,true);
             Text(436,567,390,WeaponLabels[choice],15,Paper,true);
-            Panel(436,610,390,39,Ink);
+            Panel(436,610,390,67,Ink);
+            Text(436,643,390,Animals[(int)wallet.favorite],14,Gold,true);
             Text(417,613,427,wallet.contract?"Ива отправится с вами":"Без компаньона",17,wallet.contract?Mint:Muted,true);
             Frame(863,42,382,535,Brass);
             Text(890,68,330,"КАРТА   /   20 ВОЛН",23,Gold);

@@ -16,7 +16,7 @@ namespace Astra
             {
                 if(id>=0) StageCamera();
                 else if(choosingHero) PortalCamera();
-                else {RefreshTraveller(); VillageCamera();}
+                else {RefreshTraveller();talking=false;VillageCamera();}
             }
             workshop=id;
             skillsTab=false;

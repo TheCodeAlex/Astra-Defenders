@@ -86,6 +86,11 @@ namespace Astra
                 if(Button(455,340,370,"Продолжить")){paused=false;Time.timeScale=1;CursorState();}
                 if(Button(455,405,370,"Настройки")) OpenOptions();
                 if(Button(455,470,370,"В деревню")) Load("MainMenu");
+                if(wallet.favorite!=Favorite.None)
+                {
+                    int pet=(int)wallet.favorite;
+                    Text(383,531,514,Animals[pet]+"  •  "+Gifts[pet],15,Mint,true);
+                }
             }
 
         }

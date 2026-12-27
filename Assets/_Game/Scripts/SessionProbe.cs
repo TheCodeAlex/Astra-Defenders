@@ -98,6 +98,20 @@ namespace Astra
                 yield return Capture("Welcome");
                 EnterVillage();
                 yield return Capture("Village",.6f);
+                azimuth=180;tilt=18;townZoom=.8f;
+                VillageCamera();
+                yield return Capture("TownSouth",.35f);
+                azimuth=134;tilt=36;townZoom=1.36f;
+                VillageCamera();
+                yield return Capture("TownOrbit",.45f);
+                azimuth=0;tilt=25;townZoom=1;
+                traveller.position=Centre+Stops[4]+back*1.62f;
+                VillageCamera();Interact();
+                if(!ChooseFavorite(Favorite.Kit)){Application.Quit(85);yield break;}
+                yield return Capture("Zoologist",.7f);
+                if(!ChooseFavorite(Favorite.None)){Application.Quit(86);yield break;}
+                visiting=-1;
+                yield return null;
                 traveller.position=Centre+Stops[1]+back*1.6f;
                 VillageCamera();
                 yield return Capture("SchoolRoad",.4f);

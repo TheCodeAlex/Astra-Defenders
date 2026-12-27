@@ -136,6 +136,7 @@ namespace Astra
             UpdatePortraits();
             AimCrossbow();
             AnimateRunes();
+            if(inVillage) AnimateTown();
             ClearHeroView();
             sound.Tick(match.phase,godPanel || paused || talents.Choosing,Time.unscaledDeltaTime);
             if(saveZoomAt>0 && Time.unscaledTime>=saveZoomAt) SaveDistance();

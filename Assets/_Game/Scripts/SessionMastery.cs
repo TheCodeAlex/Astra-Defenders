@@ -20,6 +20,7 @@ namespace Astra
         {
             for(int i=0;i<profiles.Length;i++)
                 profiles[i]=isolated?new HeroProfile(i):HeroProfile.Read(HeroProfile.Key(i));
+            foreach(var p in profiles) p.favorite=wallet.favorite;
             owner=choice;
             profile=profiles[owner];
         }
