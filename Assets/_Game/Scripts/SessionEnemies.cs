@@ -216,7 +216,7 @@ namespace Astra
                 return;
             }
             match.kills++;
-            if(f.warning) Destroy(f.warning.gameObject);
+            EndWarning(f);
             if(king==f) king=null;
             DropReward(f.Pos,Random.value,f.stats.gold,f.stats.souls);
         }
@@ -258,20 +258,16 @@ namespace Astra
                 f.windup=rules.warningTime;
                 f.strikeIn=0;
                 f.Play("Slam",rules.warningTime);
-                f.warning=Ring(f.Pos,rules.stompRadius,danger,.14f);
-                var countdown=Ring(f.Pos,rules.stompRadius,danger,.065f);
-                countdown.transform.SetParent(f.warning.transform,true);
-                Symbol(f.warning.transform,f.Pos+up*.24f,rules.stompRadius,3,2);
+                SignalRift(f);
                 sound.Play(Cue.Horn,Distance(hero.position,f.Pos));
             }
             if(f.windup<=0) return false;
             f.windup-=dt;
             f.warning.widthMultiplier=.13f+.1f*(1+Mathf.Sin(f.windup*24));
-            f.warning.transform.GetChild(0).localScale=one*Mathf.Clamp01(1-f.windup/rules.warningTime);
+            riftSkin.SetFloat(ChargeId,Mathf.Clamp01(1-f.windup/rules.warningTime));
             if(f.windup>0) return true;
-            Destroy(f.warning.gameObject);
             f.slam=rules.stompInterval;
-            Shock(f.Pos,rules.stompRadius,danger);
+            BreakGround(f);
             if(Distance(f.Pos,hero.position)<=rules.stompRadius)
                 HitHero(MapDamage(rules.stompDamage));
             return true;
@@ -388,7 +384,7 @@ namespace Astra
         {
             foreach(var f in foes)
             {
-                if(f.warning) Destroy(f.warning.gameObject);
+                EndWarning(f);
                 f.anim.speed=0;
             }
             animator.speed=0;

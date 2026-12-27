@@ -98,6 +98,7 @@ namespace Astra
             else
             {
                 InitElements();
+                PrepareHealing();
                 SetupApproaches();
                 playerMark=Symbol(transform,hero.position,.87f,5,4);
                 if(choice==1)

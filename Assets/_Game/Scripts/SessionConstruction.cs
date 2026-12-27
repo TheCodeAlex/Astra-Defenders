@@ -15,10 +15,12 @@ namespace Astra
         void TrackCore()
         {
             SetupBeacon();
+            PrepareRelics();
             coreMasonry=transform.Find("Core masonry").GetComponent<Renderer>();
             var parts=new List<Renderer>(coreGem.GetComponentsInChildren<Renderer>(true))
             {
-                coreMasonry,transform.Find("CoreLanterns").GetComponent<Renderer>()
+                coreMasonry,transform.Find("CoreLanterns").GetComponent<Renderer>(),
+                mantle,dials[0].GetComponent<Renderer>(),dials[1].GetComponent<Renderer>()
             };
             foreach(var shard in satellitesCore) parts.Add(shard.GetComponent<Renderer>());
             coreRenderers=parts.ToArray();
@@ -41,7 +43,7 @@ namespace Astra
                 foreach(var r in parts)
                     if(r && r.forceRenderingOff!=hide) r.forceRenderingOff=hide;
             }
-            Show(zero,2.7f,8.5f,coreRenderers);
+            Show(zero,2.7f,9.25f,coreRenderers);
             foreach(var pair in towerRenderers) Show(pair.Key.position,1.84f,5.95f,pair.Value);
         }
 

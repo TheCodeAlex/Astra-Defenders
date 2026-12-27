@@ -169,6 +169,18 @@ namespace Astra
                 Text(20,y,220,"F1   •   ТЕСТ"+(heroImmortal?"   •   Герой ∞":"")+(coreImmortal?"   •   Ядро ∞":""),13,Gold,true);
                 y+=29;
             }
+            if(gainUntil>Time.time && (gainCoins>0 || gainSouls>0))
+            {
+                float a=Mathf.Clamp01((gainUntil-Time.time)*4);
+                Panel(20,y,220,27,new Color(.02f,.06f,.11f,.86f*a));
+                GUI.color=new Color(1,1,1,a);
+                Emblem(5,40,y+13,20);
+                Emblem(6,137,y+13,20);
+                GUI.color=Color.white;
+                Text(55,y-1,70,"+"+gainCoins,15,new Color(Gold.r,Gold.g,Gold.b,a));
+                Text(151,y-1,83,"+"+gainSouls,15,new Color(Lilac.r,Lilac.g,Lilac.b,a));
+                y+=31;
+            }
             SkillStatus(y);
         }
 

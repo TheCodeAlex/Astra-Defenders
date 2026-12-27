@@ -92,6 +92,7 @@ namespace Astra
         {
             var strikes=new Vector4(StrikeGlow(0),StrikeGlow(1),StrikeGlow(2),StrikeGlow(3));
             float hit=Mathf.Max(Mathf.Max(strikes.x,strikes.y),Mathf.Max(strikes.z,strikes.w));
+            AnimateMeridian(hit);
             prismSkin.SetFloat(HeartHit,Mathf.Pow(hit,5)*.8f);
             baseSkin.SetVector(AttackSides,strikes);
             baseSkin.SetFloat(MarkLife,match.core.Value/rules.coreHP);

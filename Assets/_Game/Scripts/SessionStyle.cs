@@ -118,17 +118,7 @@ namespace Astra
                 if(match.plans[i].bossLane>=0 || i==match.wave) Diamond(x,70,6,color);
                 else Panel(x-4,69,8,2,color);
             }
-            if(king!=null)
-            {
-                Frame(412,100,456,54,Coral);
-                Text(412,100,456,$"КОРОЛЬ СКОРПИОНОВ     {Mathf.CeilToInt(king.hp.Value)} / {Mathf.RoundToInt(king.max)}",16,Paper,true);
-                Meter(432,136,416,king.hp.Value/king.max,Coral,10);
-                if(king.windup>0 && Distance(king.Pos,hero.position)<rules.stompRadius+2)
-                {
-                    Frame(462,530,356,42,Coral);
-                    Text(462,535,356,$"УДАР ПО ПЛОЩАДИ   {king.windup:0.0} с",19,Coral,true);
-                }
-            }
+            if(king!=null) BossStrip();
             else if(match.Plan.bossLane>=0 && (match.phase==Phase.Waiting || match.pending>match.Plan.queue.Length/2))
             {
                 Frame(493,125,294,39,Coral);

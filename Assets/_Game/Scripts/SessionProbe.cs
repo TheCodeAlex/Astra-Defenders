@@ -263,6 +263,15 @@ namespace Astra
                 yield return null;
                 Debug.Log("ASTRA_CONTRACT_OK");
             }
+            if(choice==0)
+            {
+                Vector3 saved=hero.position;
+                float savedYaw=yaw,savedPitch=pitch;
+                hero.position=forward*11+right*8;
+                yaw=190;pitch=5;
+                yield return Capture("Meridian",.53f);
+                hero.position=saved;yaw=savedYaw;pitch=savedPitch;
+            }
             yield return Capture(choice==0?"Knight":"Mage");
             if(choice==0)
             {
@@ -317,6 +326,7 @@ namespace Astra
                 var point=start+hero.forward*3.4f+hero.right*2;
                 Drop(point,0f);
                 yield return Capture("HealthOrb");
+                yield return null;
                 hero.position=point;
                 UpdateLoot(false,1f);
                 hero.position=start;
@@ -325,6 +335,8 @@ namespace Astra
                     Debug.LogError("ASTRA orb failed");
                     Application.Quit(6); yield break;
                 }
+                yield return Capture("Harvest",.32f);
+                if(savedOrbs.Count!=1 || gainCoins<=0 || gainSouls<=0){Application.Quit(88);yield break;}
                 Debug.Log("ASTRA_ORB_OK");
             }
             if(!Build(StartPad,choice,0)) { Application.Quit(3); yield break; }
@@ -514,8 +526,14 @@ namespace Astra
             king.body.position=hero.position+forward*3.8f;
             king.slam=rules.warningTime;
             pitch=34;
-            yield return Capture("Boss");
-            yield return new WaitForSeconds(.65f);
+            yield return Capture("Boss",.67f);
+            float timeout=Time.time+1;
+            while(king.windup>0 && Time.time<timeout) yield return null;
+            yield return Capture("Rift",.35f);
+            if(!riftSkin.shader.isSupported || !fangs.gameObject.activeSelf || boundary.gameObject.activeSelf)
+            {Application.Quit(87);yield break;}
+            Debug.Log("ASTRA_RIFT_OK");
+            yield return new WaitForSeconds(.09f);
             if(king.windup>0 || hp.Value>=rules.heroHP) {Application.Quit(8);yield break;}
             Debug.Log("ASTRA_BOSS_OK");
             // The scripted slam can kill the mage. Restore the actor as well as health.

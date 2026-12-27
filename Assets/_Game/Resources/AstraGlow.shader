@@ -47,6 +47,14 @@ Shader "Astra/Rune"
                 float r=length(p);
                 float t=_Time.y;
                 float3 tint=_Tint.rgb;
+                if(_Kind>11.5)
+                {
+                    float2 q=abs(p);
+                    float d=max(min(q.x,q.y)-.135,max(q.x,q.y)-.53);
+                    float symbol=1-smoothstep(0,.045+fwidth(d),d);
+                    float halo=saturate(1-r);
+                    return half4(lerp(float3(.04,1,.29),1,symbol*.86),saturate(symbol+halo*halo));
+                }
                 // Tower auras share a single quad with the halo, no extra particle systems.
                 if(_Kind>8.5)
                 {

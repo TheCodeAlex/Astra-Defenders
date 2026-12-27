@@ -639,10 +639,15 @@ namespace Astra.Tests
             yield return null;
             var masonry=game.transform.Find("Core masonry").GetComponent<Renderer>();
             Assert.IsTrue(masonry.forceRenderingOff);
+            Assert.IsTrue(Read<Renderer>("mantle").forceRenderingOff);
+            var rings=Read<Transform[]>("dials");
+            Assert.IsTrue(rings.All(r=>r.GetComponent<Renderer>().forceRenderingOff));
             Assert.AreEqual(19,game.view.transform.eulerAngles.x,.01f);
             hero.position=Vector3.forward*8+Vector3.right*7;
             yield return null;
             Assert.IsFalse(masonry.forceRenderingOff);
+            Assert.IsFalse(Read<Renderer>("mantle").forceRenderingOff);
+            Assert.IsTrue(rings.All(r=>!r.GetComponent<Renderer>().forceRenderingOff));
             Assert.AreEqual(19,game.view.transform.eulerAngles.x,.01f);
             var pad=Read<List<Plot>>("plots")[0];
             Assert.IsTrue((bool)Call("Build",pad,0,0));
@@ -836,6 +841,47 @@ namespace Astra.Tests
                 Object.Destroy(game.rules);
                 game.rules=original;
             }
+        }
+
+        [UnityTest] public IEnumerator RiftMatchesStompAndCancels()
+        {
+            m.wave=4; // First boss wave. Ordinary waves have a zero boss HP multiplier.
+            var player=Read<Transform>("hero");
+            var boss=Call("CreateEnemy",Breed.Boss,0,0f);
+            var body=Get<Transform>(boss,"body");
+            body.position=player.position+Vector3.forward*(game.rules.stompRadius+.12f);
+            var hp=Read<Health>("hp");
+            float before=hp.Value;
+            var edge=Read<LineRenderer>("boundary");
+            var scar=Read<Transform>("scar");
+            var teeth=Read<Transform>("fangs");
+            Assert.IsTrue(Get<Health>(boss,"hp").Alive);
+            var skin=Read<Material>("riftSkin");
+            Assert.IsFalse(edge.gameObject.activeSelf);
+            Set(boss,"slam",game.rules.warningTime);
+            Call("Stomp",boss,game.rules.warningTime*.5f);
+            Assert.AreSame(edge,Get<LineRenderer>(boss,"warning"));
+            Assert.IsTrue(edge.gameObject.activeSelf);
+            Assert.AreEqual(.5f,skin.GetFloat("_Charge"),.001f);
+            Assert.AreEqual(game.rules.stompRadius,edge.GetPosition(0).magnitude,.001f);
+            Assert.AreEqual(game.rules.stompRadius,scar.localScale.x,.001f);
+            Call("Stomp",boss,game.rules.warningTime*.51f);
+            Assert.AreEqual(before,hp.Value,"Standing just outside is safe");
+            Assert.IsFalse(edge.gameObject.activeSelf);
+            Assert.IsTrue(teeth.gameObject.activeSelf);
+            yield return new WaitForSeconds(.84f);
+            Call("TickRift");
+            Assert.IsFalse(teeth.gameObject.activeSelf);
+            Assert.IsFalse(scar.gameObject.activeSelf);
+            body.position=player.position+Vector3.forward;
+            Set(boss,"slam",game.rules.warningTime);
+            Call("Stomp",boss,.12f);
+            Assert.AreSame(edge,Get<LineRenderer>(boss,"warning"));
+            Call("Hurt",boss,999999f);
+            Assert.IsFalse(Get<Health>(boss,"hp").Alive);
+            Assert.IsFalse(edge.gameObject.activeSelf);
+            Assert.IsFalse(scar.gameObject.activeSelf);
+            Assert.AreEqual(before,hp.Value);
         }
 
         [UnityTest] public IEnumerator RigsAndImpact()

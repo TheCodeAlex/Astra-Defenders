@@ -161,6 +161,9 @@ namespace Astra
             if(hazard) Destroy(hazard);
             if(compass) Destroy(compass);
             if(sweep) Destroy(sweep);
+            if(vesselSkin) Destroy(vesselSkin);
+            if(riftSkin) Destroy(riftSkin);
+            if(meridianSkin) Destroy(meridianSkin);
             if(prismSkin) Destroy(prismSkin);
             if(baseSkin) Destroy(baseSkin);
         }
@@ -321,6 +324,7 @@ namespace Astra
         void TickEffects(float dt)
         {
             Recycle();
+            TickRift();
             AnimateMarks();
             for(int i=activeLines.Count-1;i>=0;i--)
             {

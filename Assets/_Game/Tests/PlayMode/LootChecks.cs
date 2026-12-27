@@ -33,6 +33,36 @@ namespace Astra.Tests
         }
         [TearDown] public void ResetClock()=>Time.timeScale=1;
 
+        [UnityTest] public IEnumerator BountyUsesActualGainsAndRecycles()
+        {
+            int gold=match.gold,souls=match.souls;
+            talents.ranks[(int)Talent.Gold]=3;
+            talents.ranks[(int)Talent.Souls]=3;
+            Call("DropReward",hero.position+Vector3.right*12,0f,20,20);
+            var flask=orbs[0];
+            var wisp=session.transform.Find("Bounty/AetherWisp");
+            Assert.IsTrue(wisp && wisp.gameObject.activeInHierarchy);
+            Assert.AreEqual("SpringVessel",flask.GetChild(0).name);
+            var point=flask.position;
+            Call("AnimateLoot");
+            Assert.AreEqual(point,flask.position);
+            Call("UpdateLoot",true,.1f);
+            Assert.IsFalse(wisp.gameObject.activeInHierarchy);
+            Assert.IsFalse(flask.gameObject.activeSelf);
+            Assert.Greater(match.gold-gold,20);
+            Call("DropReward",hero.position,0f,8,7);
+            Assert.AreSame(flask,orbs[0]);
+            Assert.IsTrue(wisp.gameObject.activeInHierarchy);
+            hp.Hit(10);
+            Call("UpdateLoot",false,1f);
+            Call("UpdateLoot",false,1f);
+            Assert.AreEqual(match.gold-gold,Read<int>("gainCoins"));
+            Assert.AreEqual(match.souls-souls,Read<int>("gainSouls"));
+            Assert.AreEqual(0,orbs.Count);
+            Assert.AreEqual(1,Read<Stack<Transform>>("savedOrbs").Count);
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator HealingIsLocalSingleUseAndCapped()
         {
             match.core.Hit(100);
