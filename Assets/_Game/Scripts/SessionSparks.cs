@@ -13,6 +13,7 @@ namespace Astra
         // Emit bursts in world space with a shared particle budget per element.
         void Sparks(Vector3 center,int kind,int count,float speed)
         {
+            count=Mathf.CeilToInt(count*ParticleDensity);
             var ps=particles[kind];
             if(!ps)
             {

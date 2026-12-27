@@ -80,10 +80,6 @@ namespace Astra
             Pollen();
             if(menu)
             {
-                RenderSettings.fogStartDistance=5;
-                RenderSettings.fogEndDistance=31;
-                RenderSettings.fogColor=new Color(.085f,.18f,.27f);
-                view.backgroundColor=RenderSettings.fogColor;
                 sigils=new Transform[2];
                 for(int i=0;i<2;i++)
                 {
@@ -131,7 +127,8 @@ namespace Astra
             shape.shapeType=ParticleSystemShapeType.Box;
             shape.scale=menu?new Vector3(12,1,8):new Vector3(76,1,76);
             var emission=ps.emission;
-            emission.rateOverTime=menu?5:snow?165:58;
+            emission.rateOverTime=(menu?5:snow?165:58)*ParticleDensity;
+            weather.Add(ps);
             var drift=ps.velocityOverLifetime;
             drift.enabled=true;
             drift.x=snow?.62f:.23f;drift.y=snow?-1.35f:.34f;drift.z=.12f;

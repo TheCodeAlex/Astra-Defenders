@@ -12,14 +12,29 @@ namespace Astra
     {
         static int step;
         int probeGate=-1;
+        RenderTexture probeTarget;
+        int probeFrames;
         Plot StartPad=>plots[match.Plan.lanes[0]*3];
         void Awake()
         {
+            var args=System.Environment.GetCommandLineArgs();
+            if(System.Array.IndexOf(args,"-astraOffscreen")>=0 &&
+               (System.Array.IndexOf(args,"-astraLoad")>=0 || System.Array.IndexOf(args,"-astraSmoke")>=0))
+            {
+                // A hidden window can have no swap chain. Render the world camera
+                // independently of the desktop. IMGUI is not included in this mode.
+                probeTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+                view.targetTexture=probeTarget;
+                view.enabled=false;
+                StartCoroutine(RenderProbe());
+            }
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraMix")>=0)
                 StartCoroutine(MixCheck());
             else if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraLoad")>=0)
             {
                 Application.runInBackground=true;
+                InputSystem.onEvent-=IgnoreDesktopInput;
+                InputSystem.onEvent+=IgnoreDesktopInput;
                 StartCoroutine(LoadProbe());
             }
             else if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraSmoke")>=0)
@@ -40,11 +55,32 @@ namespace Astra
                (input.IsA<StateEvent>() || input.IsA<DeltaStateEvent>())) input.handled=true;
         }
 
+        IEnumerator RenderProbe()
+        {
+            var end=new WaitForEndOfFrame();
+            while(probeTarget)
+            {
+                yield return end;
+                view.Render();
+                probeFrames++;
+            }
+        }
+
         IEnumerator Capture(string name,float wait=.8f)
         {
             yield return new WaitForSecondsRealtime(wait);
             yield return new WaitForEndOfFrame();
-            var tex=ScreenCapture.CaptureScreenshotAsTexture();
+            Texture2D tex;
+            if(probeTarget)
+            {
+                var previous=RenderTexture.active;
+                RenderTexture.active=probeTarget;
+                tex=new Texture2D(probeTarget.width,probeTarget.height,TextureFormat.RGB24,false);
+                tex.ReadPixels(new Rect(0,0,tex.width,tex.height),0,0,false);
+                RenderTexture.active=previous;
+            }
+            else tex=ScreenCapture.CaptureScreenshotAsTexture();
+            if(!tex){Application.Quit(95);yield break;}
             File.WriteAllBytes(Path.Combine(Application.dataPath,"..",name+".png"),tex.EncodeToPNG());
             Destroy(tex);
         }
@@ -53,7 +89,22 @@ namespace Astra
         IEnumerator LoadProbe()
         {
             yield return null;
-            if(menu){choice=1;Load("Arena_01");yield break;}
+            var args=System.Environment.GetCommandLineArgs();
+            int arenaArg=System.Array.IndexOf(args,"-astraArena");
+            int durationArg=System.Array.IndexOf(args,"-astraSeconds");
+            int duration=5;
+            if(durationArg>=0 && (durationArg+1>=args.Length || !int.TryParse(args[durationArg+1],out duration)
+                || duration<5 || duration>30)){Application.Quit(19);yield break;}
+            if(menu)
+            {
+                choice=1;
+                map=Battlefield.Forest;
+                if(arenaArg>=0 && (arenaArg+1>=args.Length || !System.Enum.TryParse(args[arenaArg+1],true,out map)
+                    || !System.Enum.IsDefined(typeof(Battlefield),map))){Application.Quit(19);yield break;}
+                Load("Arena_01");yield break;
+            }
+            Random.InitState(41);
+            System.Array.Copy(WavePlan.Create(rules.waves,41),match.plans,match.plans.Length);
             QualitySettings.vSyncCount=0;
             Application.targetFrameRate=-1;
             match.wave=18; match.gold=8880;
@@ -65,12 +116,15 @@ namespace Astra
             talents.ranks[(int)Talent.Volley]=4;
             talents.ranks[(int)Talent.Spark]=4;
             match.StartWave(); match.timer=60;
+            // The synthetic stream never runs out of attackers. Keep the scene alive
+            // for the whole measurement, independently of arena damage scaling.
+            coreImmortal=true;
             hero.position=forward*6; yaw=180; pitch=34;
             immune=60;
             int serial=0;
-            var times=new System.Collections.Generic.List<float>(600);
+            var times=new System.Collections.Generic.List<float>(duration*300);
             float start=Time.realtimeSinceStartup;
-            while(Time.realtimeSinceStartup-start<6)
+            while(Time.realtimeSinceStartup-start<duration+1)
             {
                 if(talents.Choosing) Pick(0);
                 if(match.Finished){Application.Quit(17);yield break;}
@@ -86,15 +140,17 @@ namespace Astra
                 yield return null;
             }
             if(times.Count==0){Application.Quit(18);yield break;}
+            if(probeTarget && probeFrames<times.Count){Application.Quit(96);yield break;}
             times.Sort();
             float total=0;
-            foreach(float dt in times) total+=dt;
-            Debug.Log($"ASTRA_LOAD {Screen.width}x{Screen.height} gpu={SystemInfo.graphicsDeviceName} towers={spires.Count} target=80 kills={match.kills} frames={times.Count} fps={times.Count/total:F1} p95ms={1000*times[(int)(.95f*times.Count)]:F1}");
+            int overBudget=0;
+            foreach(float dt in times){total+=dt;if(dt>1f/60) overBudget++;}
+            Debug.Log($"ASTRA_LOAD {Screen.width}x{Screen.height} gpu={SystemInfo.graphicsDeviceName} towers={spires.Count} target=80 kills={match.kills} frames={times.Count} fps={times.Count/total:F1} p95ms={1000*times[(int)(.95f*times.Count)]:F1} arena={map} quality={QualitySettings.names[QualitySettings.GetQualityLevel()]} seconds={total:F2} over16ms67={overBudget} p99ms={1000*times[(int)(.99f*times.Count)]:F1}");
             // Exercise the same HUD at the load-test window scale, after the FPS sample.
             testUltimate=true;
             dash=rules.dashDelay*.35f;
             ultimateLeft=UltimatePeriod*.65f;
-            yield return Capture("Stress",.04f);
+            yield return Capture(arenaArg<0?"Stress":"Stress"+map,.04f);
             Application.Quit(0);
         }
 
@@ -189,7 +245,7 @@ namespace Astra
                 yield return Capture("NorthSquare",.4f);
                 traveller.position=Centre+back*3.1f;
                 VillageCamera();
-                yield return Capture("Gate",.4f);
+                yield return Capture("VillageGate",.4f);
                 Interact();
                 if(!choosingHero){Application.Quit(83);yield break;}
                 Debug.Log("ASTRA_VILLAGE_OK");
@@ -273,19 +329,28 @@ namespace Astra
                 draft.fullscreen=false;
                 SaveOptions();
                 yield return new WaitForSecondsRealtime(.55f);
-                if(confirmUntil<=0 || Screen.width==originalWidth){Application.Quit(26);yield break;}
+                // A hidden swap chain may keep its original desktop dimensions.
+                // Still exercise confirmation and cancellation, and mark the gap.
+                if(confirmUntil<=0 || (!probeTarget && Screen.width==originalWidth)){Application.Quit(26);yield break;}
+                if(probeTarget && Screen.width==originalWidth) Debug.Log("ASTRA_SKIP_WINDOW_RESIZE hidden");
                 CancelOptions();
                 yield return new WaitForSecondsRealtime(.55f);
-                if(Screen.width!=originalWidth){Application.Quit(27);yield break;}
+                if(confirmUntil!=0 || Configuring || Screen.width!=originalWidth){Application.Quit(27);yield break;}
                 Debug.Log("ASTRA_ROLLBACK_OK");
                 int originalQuality=QualitySettings.GetQualityLevel();
-                OpenOptions();
-                draft.quality=1-originalQuality;
-                SaveOptions();
-                yield return new WaitForSecondsRealtime(.55f);
-                if(QualitySettings.GetQualityLevel()==originalQuality){Application.Quit(28);yield break;}
-                QualitySettings.SetQualityLevel(originalQuality);
-                Debug.Log("ASTRA_QUALITY_OK");
+                var levels=QualitySettings.names;
+                for(int offset=1;offset<=levels.Length;offset++)
+                {
+                    int level=(originalQuality+offset)%levels.Length;
+                    OpenOptions();
+                    draft.quality=level;
+                    SaveOptions();
+                    yield return new WaitForSecondsRealtime(.4f);
+                    if(QualitySettings.GetQualityLevel()!=level || activeQuality!=level || prefs.quality!=level)
+                    {Application.Quit(28);yield break;}
+                    yield return Capture("Quality"+levels[level],.1f);
+                }
+                Debug.Log("ASTRA_QUALITY_OK quality="+levels[originalQuality]);
                 SelectHero(0);
                 StartSelected();
                 yield break;

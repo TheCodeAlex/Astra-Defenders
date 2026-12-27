@@ -1087,6 +1087,15 @@ namespace Astra.Tests
 
         [UnityTest, Timeout(220000)] public IEnumerator KnightRun()=>RunCampaign(0);
         [UnityTest, Timeout(220000)] public IEnumerator MageRun()=>RunCampaign(1);
+        // Complete the seed 41, level-one matrix without changing the existing geared runs.
+        [UnityTest, Timeout(220000)] public IEnumerator BarbarianForest()=>RunCampaign(2);
+        [UnityTest, Timeout(220000)] public IEnumerator RangerForest()=>RunCampaign(3);
+        [UnityTest, Timeout(220000)] public IEnumerator KnightPass()=>RunCampaign(0,41,false,Battlefield.Pass);
+        [UnityTest, Timeout(220000)] public IEnumerator MagePass()=>RunCampaign(1,41,false,Battlefield.Pass);
+        [UnityTest, Timeout(220000)] public IEnumerator RangerPassBase()=>RunCampaign(3,41,false,Battlefield.Pass);
+        [UnityTest, Timeout(220000)] public IEnumerator KnightCaldera()=>RunCampaign(0,41,false,Battlefield.Caldera);
+        [UnityTest, Timeout(220000)] public IEnumerator MageCaldera()=>RunCampaign(1,41,false,Battlefield.Caldera);
+        [UnityTest, Timeout(220000)] public IEnumerator BarbarianCalderaBase()=>RunCampaign(2,41,false,Battlefield.Caldera);
 
         [UnityTest, Timeout(220000)] public IEnumerator KnightEast()=>RunCampaign(0,83);
         [UnityTest, Timeout(220000)] public IEnumerator MageEast()=>RunCampaign(1,83);

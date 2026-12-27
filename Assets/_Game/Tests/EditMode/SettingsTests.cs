@@ -32,6 +32,20 @@ namespace Astra.Tests
             Assert.IsFalse(win.BetterThan(BestRun.Read(Key)));
         }
 
+        [Test] public void OldPcMovesToHighAndNewMediumSurvivesReload()
+        {
+            CollectionAssert.AreEqual(new[]{"Low","Medium","High","Ultra"},QualitySettings.names);
+            PlayerPrefs.SetString(Key,"{\"quality\":1,\"showFPS\":true}");
+            var old=Preferences.Read(Key);
+            Assert.AreEqual(2,old.quality);
+            Assert.IsTrue(old.showFPS);
+            old.quality=1;
+            old.Write(Key);
+            Assert.AreEqual(1,Preferences.Read(Key).quality);
+            PlayerPrefs.SetString(Key,"{\"quality\":0}");
+            Assert.AreEqual(0,Preferences.Read(Key).quality);
+        }
+
         [Test] public void ScrollLimits()
         {
             Assert.AreEqual(8.5f,Preferences.Scroll(8.5f,120));

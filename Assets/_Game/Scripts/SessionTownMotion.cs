@@ -13,6 +13,7 @@ namespace Astra
         readonly List<MeshRenderer> scenery=new();
         readonly Transform[] motes=new Transform[20];
         Transform mill,flare;
+        Light forgeGlow;
         float impactAt,nextHammer,celebrated=-10;
         bool talking;
 
@@ -33,6 +34,11 @@ namespace Astra
                 Symbol(root,place+up*.055f,1.11f,GuildTints[i],4);
             }
             flare=Symbol(transform,Centre+new Vector3(8.94f,1.23f,3.2f),.52f,0,1);
+            forgeGlow=flare.gameObject.AddComponent<Light>();
+            forgeGlow.type=LightType.Point;
+            forgeGlow.color=new Color(1,.38f,.085f);
+            forgeGlow.range=3.6f;
+            forgeGlow.shadows=LightShadows.None;
             for(int j=0;j<motes.Length;j++)
                 motes[j]=Symbol(transform,Centre,.094f,j<8?4:j<14?2:5,1);
         }
@@ -137,6 +143,8 @@ namespace Astra
                 offArms[i].localRotation=Quaternion.Euler(other,0,-5);
             }
             float pulse=Mathf.Clamp01(1-(t-impactAt)*3.3f);
+            forgeGlow.enabled=activeQuality>0;
+            forgeGlow.intensity=.62f+4.8f*pulse*pulse;
             flare.rotation=view.transform.rotation;
             flare.localScale=one*(.14f+pulse*.57f);
             for(int i=0;i<motes.Length;i++)

@@ -9,7 +9,9 @@ namespace Astra
         public const string Key="Astra.Preferences.v1";
         public const float Near=8.5f,Far=20f;
         public float master=.8f,music=.5f,effects=.78f,ui=.72f,sensitivity=1,zoom=Near;
-        public int width,height,quality=1;
+        public int width,height,quality=2;
+        // Zero in existing JSON when overwritten onto a legacy reader.
+        [SerializeField] int qualityVersion=1;
         public bool fullscreen,showFPS;
         public Preferences Copy()=>(Preferences)MemberwiseClone();
         static float Limit(float v,float min,float max,float fallback)=>
@@ -32,7 +34,14 @@ namespace Astra
             var result=new Preferences();
             if(PlayerPrefs.HasKey(key))
             {
-                try {JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(key),result);}
+                try
+                {
+                    result.qualityVersion=0;
+                    JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(key),result);
+                    if(result.qualityVersion==0 && result.quality==1)
+                        result.quality=2; // PC used to be the second entry.
+                    result.qualityVersion=1;
+                }
                 catch(ArgumentException){ result=new Preferences(); }
             }
             result.Clamp();

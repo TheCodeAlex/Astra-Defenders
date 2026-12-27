@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astra Defenders · Сравнение освещения</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1622;color:#eeeee9;font:16px/1.5 system-ui,sans-serif}
+main{width:min(96%,1520px);margin:24px auto}header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(21px,3vw,34px);line-height:1.2;margin:6px auto 10px 0}
+a{color:#8fddc8}b{color:#edc580;letter-spacing:2px;font-size:12px}nav{gap:7px;margin:10px 0 16px}
+button{color:#d7e5ed;background:#17283b;border:1px solid #34495c;border-radius:6px;padding:8px 13px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:#102327;background:#8fddc8;border-color:#8fddc8}
+figure{position:relative;margin:0;aspect-ratio:16/9;overflow:hidden;border-radius:8px;isolation:isolate;--cut:50%;background:#142135}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+figure:after{content:"";position:absolute;top:0;bottom:0;left:var(--cut);border-left:2px solid #fff9db;pointer-events:none}
+span{position:absolute;top:12px;background:#0a1322df;border:1px solid #70849688;padding:4px 11px;border-radius:5px;font-weight:600;pointer-events:none}
+span:first-of-type{left:12px}span:last-of-type{right:12px}input{width:100%;margin:16px 0;accent-color:#efc67d;cursor:ew-resize}
+footer{justify-content:space-between;font-size:14px;color:#b1bfcb}p{color:#b1bfcb;margin:2px 0}figure{touch-action:pan-y;cursor:ew-resize}
+</style>
+<main><b>ASTRA DEFENDERS &nbsp; / &nbsp; 0.0.0.20</b><header><h1>Графика до и после</h1><a id="linkA" target="_blank" rel="noopener">Оригинал до</a><a id="linkB" target="_blank" rel="noopener">Оригинал после</a></header>
+<nav aria-label="Ракурс"></nav>
+<figure><img id="fresh" alt="Новый свет"><img id="old" alt="Исходный свет"><span>До · PC</span><span>После · Ultra</span></figure>
+<input type="range" min="0" max="100" value="50" aria-label="Положение границы между кадрами">
+<footer><p>Перетаскивайте границу на снимке или используйте стрелки на ползунке.</p><p>1920 × 1080 · Камера мира без интерфейса</p></footer>
+<p>Кадры разных запусков. Положение врагов, фазы анимации и частицы могут отличаться.</p></main>
+<script>
+const shots=[["Деревня","before/Village.png","after/Village.png"],["Площадь","before/TownOrbit.png","after/TownOrbit.png"],["Герои","before/Welcome.png","after/Welcome.png"],["Кузница","before/Smith.png","after/Smith.png"],["Лес","before/Wide.png","after/Wide.png"],["Перевал","before/Pass.png","after/Pass.png"],["Кальдера","before/Caldera.png","after/Caldera.png"],["Стихии","before/Elements.png","after/Elements.png"],["Маг","before/Battle.png","after/Battle.png"],["Оборона леса","before/StressForest.png","after/StressForest.png"],["Оборона перевала","before/StressPass.png","after/StressPass.png"],["Оборона кальдеры","before/StressCaldera.png","after/StressCaldera.png"]],one=s=>document.querySelector(s),box=one('figure'),range=one('input');
+function divide(x){range.value=x;box.style.setProperty('--cut',range.value+'%')}
+range.oninput=()=>divide(range.value);
+box.onpointerdown=e=>{box.setPointerCapture(e.pointerId);pointer(e)};
+box.onpointermove=e=>{if(box.hasPointerCapture(e.pointerId))pointer(e)};
+function pointer(e){divide((e.clientX-box.getBoundingClientRect().left)*100/box.clientWidth)}
+for(const [title,a,b] of shots){
+ const btn=document.createElement('button');btn.textContent=title;
+ btn.onclick=()=>{for(const t of document.querySelectorAll('button'))t.setAttribute('aria-pressed',String(t===btn));
+ one('#old').src=one('#linkA').href=a;one('#fresh').src=one('#linkB').href=b;divide(50)};
+ one('nav').append(btn)
+}
+one('button').click()
+</script></html>

@@ -86,8 +86,7 @@ namespace Astra
             view.transform.SetPositionAndRotation(stage,Quaternion.Euler(1.5f,0,0));
             view.nearClipPlane=stageClip;
             view.fieldOfView=49;
-            RenderSettings.fogStartDistance=5;
-            RenderSettings.fogEndDistance=31;
+            ApplyLighting(Place.Stage);
         }
 
         void VillageCamera()
@@ -101,8 +100,7 @@ namespace Astra
             float groundDepth=view.transform.position.y/(Mathf.Sin(angle)+Mathf.Tan(26*Mathf.Deg2Rad)*Mathf.Cos(angle));
             view.nearClipPlane=Mathf.Min(7.65f*townZoom,.93f*groundDepth);
             view.fieldOfView=52;
-            RenderSettings.fogStartDistance=19;
-            RenderSettings.fogEndDistance=45;
+            ApplyLighting(Place.Village);
             ClearTownView(p+up*1.35f);
         }
 

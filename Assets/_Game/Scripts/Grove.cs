@@ -217,7 +217,8 @@ namespace Astra
         void Meadow()
         {
             // Low ground cover keeps sightlines open across the centre.
-            for(int i=0;i<270;i++)
+            int clusters=QualitySettings.GetQualityLevel() switch {0=>105,1=>180,2=>270,_=>360};
+            for(int i=0;i<clusters;i++)
             {
                 var p=new Vector3(Range(3.35f,49),.012f,Range(3.35f,49));
                 if(Mathf.Abs(p.x-5)<2.1f && (Mathf.Abs(p.z-10)<2.1f||Mathf.Abs(p.z-34)<2.1f) ||
@@ -300,12 +301,6 @@ namespace Astra
             paint=new Material(Shader.Find("Universal Render Pipeline/Lit"));
             paint.SetTexture("_BaseMap",palette);
             paint.SetFloat("_Smoothness",.02f);
-            RenderSettings.fogColor=map switch {
-                Battlefield.Pass=>new Color(.72f,.84f,.99f),Battlefield.Caldera=>new Color(.76f,.38f,.3f),
-                _=>new Color(.62f,.79f,.84f)};
-            RenderSettings.fogStartDistance=30; RenderSettings.fogEndDistance=101;
-            session.view.backgroundColor=RenderSettings.fogColor;
-            if(RenderSettings.sun) RenderSettings.sun.intensity=1.16f;
             foreach(var root in gameObject.scene.GetRootGameObjects())
             {
                 switch(root.name)

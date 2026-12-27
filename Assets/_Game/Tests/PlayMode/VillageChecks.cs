@@ -96,6 +96,35 @@ namespace Astra.Tests
             }
         }
 
+        [UnityTest] public IEnumerator PortalRestoresWorldLighting()
+        {
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            session=Object.FindAnyObjectByType<Session>();
+            var menuMist=RenderSettings.fogColor;
+            var menuLight=RenderSettings.sun.color;
+            Call("EnterVillage");
+            var sky=RenderSettings.ambientSkyColor;
+            var villageMist=RenderSettings.fogColor;
+            var villageLight=RenderSettings.sun.color;
+            Assert.AreNotEqual(menuMist,villageMist);
+            Assert.AreNotEqual(menuLight,villageLight);
+            for(int i=0;i<3;i++)
+            {
+                Read<Transform>("traveller").position=Read<Transform>("gate").position;
+                Call("Interact");
+                Assert.IsTrue(Read<bool>("choosingHero"));
+                Assert.AreEqual(menuMist,RenderSettings.fogColor);
+                Assert.AreEqual(menuLight,RenderSettings.sun.color);
+                Call("LeavePortal");
+                yield return null;
+                Assert.AreEqual(villageMist,RenderSettings.fogColor);
+                Assert.AreEqual(villageLight,RenderSettings.sun.color);
+                Assert.AreEqual(sky,RenderSettings.ambientSkyColor);
+                Assert.AreEqual(17,RenderSettings.fogStartDistance);
+            }
+        }
+
         [UnityTest] public IEnumerator ResidentArtAndOrbit()
         {
             var key=InputSystem.AddDevice<Keyboard>();

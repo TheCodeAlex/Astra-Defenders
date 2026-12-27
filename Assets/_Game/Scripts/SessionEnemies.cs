@@ -138,6 +138,13 @@ namespace Astra
 
         void OnDestroy()
         {
+            ReleaseLighting();
+            if(probeTarget)
+            {
+                if(view) view.targetTexture=null;
+                probeTarget.Release();
+                Destroy(probeTarget);
+            }
             if(floor.valid) floor.Remove();
             if(nav) Destroy(nav);
             foreach(var skin in sightSkins.Values) Destroy(skin);

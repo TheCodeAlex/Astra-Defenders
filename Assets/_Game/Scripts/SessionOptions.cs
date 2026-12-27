@@ -37,12 +37,25 @@ namespace Astra
             if(!isolated)
                 for(int i=0;i<records.Length;i++) records[i]=BestRun.Read(recordKeys[i]);
             cameraRange=prefs.zoom;
-            if(!isolated && PlayerPrefs.HasKey(Preferences.Key))
+            // Unity can restore the old platform quality index (1, now Medium)
+            // independently of the game's own preferences.
+            bool saved=!isolated && PlayerPrefs.HasKey(Preferences.Key);
+            if(!saved) prefs.quality=QualitySettings.GetQualityLevel();
+            if(!saved && Application.platform==RuntimePlatform.WindowsPlayer)
+                prefs.quality=QualitySettings.names.Length-1;
+            if(isolated)
             {
-                if(prefs.quality!=QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(prefs.quality);
-                if(menu && prefs.width>0 && !Application.isEditor)
-                    Screen.SetResolution(prefs.width,prefs.height,Mode(prefs));
+                int arg=System.Array.IndexOf(args,"-astraQuality");
+                if(arg>=0)
+                {
+                    int requested=arg+1<args.Length?System.Array.IndexOf(QualitySettings.names,args[arg+1]):-1;
+                    if(requested<0){Debug.LogError("ASTRA invalid quality");Application.Quit(97);}
+                    else prefs.quality=requested;
+                }
             }
+            if(prefs.quality!=QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(prefs.quality);
+            if(saved && menu && prefs.width>0 && !Application.isEditor)
+                Screen.SetResolution(prefs.width,prefs.height,Mode(prefs));
             sound=new Soundscape(gameObject,prefs);
         }
 
@@ -99,7 +112,10 @@ namespace Astra
             confirmUntil=0;
             prefs=draft; draft=null;
             if(QualitySettings.GetQualityLevel()!=prefs.quality)
+            {
                 QualitySettings.SetQualityLevel(prefs.quality);
+                ApplyLighting(activePlace);
+            }
             if(!isolated) prefs.Write();
             saveZoomAt=0;
             sound.SetMix(prefs);
@@ -228,7 +244,10 @@ namespace Astra
             Slider(678,261,"Расстояние",ref draft.zoom,Preferences.Near,Preferences.Far,true);
             Text(678,331,335,"ЭКРАН",16,Gold);
             int count=QualitySettings.names.Length;
-            int q=Cycle(678,376,"Качество",draft.quality==0 && count>1?"Экономное":"Высокое");
+            string qualityLabel=QualitySettings.names[draft.quality] switch {
+                "Low"=>"Низкое","Medium"=>"Среднее","High"=>"Высокое","Ultra"=>"Ультра",
+                _=>QualitySettings.names[draft.quality]};
+            int q=Cycle(678,376,"Качество",qualityLabel);
             draft.quality=(draft.quality+count+q)%count;
             int index=sizes.IndexOf(new Vector2Int(draft.width,draft.height));
             int step=Cycle(678,425,"Разрешение",$"{draft.width} × {draft.height}");

@@ -49,12 +49,32 @@ Shader "Astra/Glade"
                 if(_Biome>1.5)
                 {
                     float fissure=abs(Noise(p*.24+patches*.36)-.5);
-                    float heat=(1-smoothstep(.002,.026,fissure))*smoothstep(.38,.62,Noise(p*.11));
+                    float flow=Noise(p*.11);
+                    float heat=(1-smoothstep(.002,.026,fissure))*smoothstep(.38,.62,flow);
                     grass=lerp(half3(.048,.028,.052),half3(.22,.073,.059),sun);
-                    grass+=half3(1.7,.17,.014)*heat*(.84+.16*sin(_Time.y*2+p.x));
+                    // Broken basalt edges with a slow, lighter current in the fissure.
+                    float crust=Noise(p*3.8)*.04;
+                    float band=1-smoothstep(.016,.09,fissure+crust);
+                    float current=Noise(p*.9+float2(0,-_Time.y*.52));
+                    grass*=.8+.26*floor(patches*5)*.25;
+                    grass+=half3(.58,.066,.013)*band*flow;
+                    grass+=lerp(half3(1.35,.105,.006),half3(2.5,.75,.085),current*current)*heat;
                 }
                 else if(_Biome>.5)
-                    grass=lerp(half3(.21,.42,.65),half3(.78,.89,.98),sun);
+                {
+                    // Wind pulls a thin veil of snow over fixed ridges.
+                    float ridge=Noise(float2(p.x*.32,p.y*1.35)+patches);
+                    float veil=Noise(float2(p.x*.17-_Time.y*.45,p.y*.84)+ridge*.38);
+                    grass=lerp(half3(.15,.32,.55),half3(.65,.82,.95),sun);
+                    grass+=half3(.095,.12,.14)*smoothstep(.57,.84,veil)*ridge;
+                }
+                else
+                {
+                    // Large moving patches of light, independent of the grass texture.
+                    float canopy=Noise(p*.105+float2(.026,.013)*_Time.y);
+                    float dapple=smoothstep(.32,.68,canopy+Noise(p*.64)*.18);
+                    grass*=lerp(half3(.54,.75,.81),half3(1.11,1.02,.87),dapple);
+                }
                 Light light=GetMainLight(TransformWorldToShadowCoord(f.world));
                 grass*=lerp(half3(.43,.58,.67),half3(1,1,1),light.shadowAttenuation);
                 return half4(MixFog(grass,f.fog),1);

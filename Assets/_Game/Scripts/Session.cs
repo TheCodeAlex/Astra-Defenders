@@ -41,6 +41,8 @@ namespace Astra
             match=new Match(rules);
             talents=new Progression(rules.growth);
             InitOptions();
+            ApplyLighting(menu?Place.Stage:Terrain switch {
+                Battlefield.Pass=>Place.Pass,Battlefield.Caldera=>Place.Caldera,_=>Place.Forest});
             bool returning=menu && travelWallet!=null;
             wallet=travelWallet??(isolated?new VillageLedger():VillageLedger.Read());
             travelWallet=null;

@@ -4,6 +4,43 @@ namespace Astra.Tests
 {
     public class ProfileTests
     {
+        [Test] public void MissingAndMalformedProfilesReturnSafeDefaultsWithoutOverwritingInput()
+        {
+            string key="Astra.Test.Invalid."+System.Guid.NewGuid();
+            try
+            {
+                Assert.AreEqual(1,HeroProfile.Read(key).Level);
+                Assert.IsFalse(PlayerPrefs.HasKey(key));
+                const string damaged="{\"experience\":";
+                PlayerPrefs.SetString(key,damaged);
+                Assert.AreEqual(1,HeroProfile.Read(key).Level);
+                Assert.AreEqual(0,VillageLedger.Read(key).gold);
+                Assert.IsNull(BestRun.Read(key));
+                Assert.AreEqual(Preferences.Near,Preferences.Read(key).zoom);
+                Assert.AreEqual(damaged,PlayerPrefs.GetString(key));
+            }
+            finally { PlayerPrefs.DeleteKey(key);PlayerPrefs.Save(); }
+        }
+
+        [Test] public void WornCopyIsIncludedInTotalAndInvalidSlotsAreCleared()
+        {
+            string key="Astra.Test.Copies."+System.Guid.NewGuid();
+            try
+            {
+                PlayerPrefs.SetString(key,"{\"experience\":500,\"inventory\":[0,0,0,0,0,3,-2,0,0],\"worn\":[2,2,0]}");
+                var p=HeroProfile.Read(key);
+                Assert.AreEqual(-1,p.Worn(0));
+                Assert.AreEqual(-1,p.Worn(2));
+                Assert.AreEqual(0,p.Copies(new Spoil(0,2,0)));
+                p.Save(key);
+                var restored=HeroProfile.Read(key);
+                Assert.AreEqual(3,restored.Copies(new Spoil(0,1,2)));
+                Assert.AreEqual(2,restored.Worn(1));
+                Assert.AreEqual(30,restored.ExtraHP);
+            }
+            finally { PlayerPrefs.DeleteKey(key);PlayerPrefs.Save(); }
+        }
+
         [Test] public void LegacyMasteryAndInventoryRoundTrip()
         {
             const string key="Astra.Test.MasteryMigration";
