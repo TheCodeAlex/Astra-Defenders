@@ -1,6 +1,6 @@
 # Astra Defenders 2.0 — ход разработки
 
-[Дорожная карта](Docs/Roadmap_2.0.md) · [Аудит](Docs/Audit_2.0.md) · [Графика](Docs/Visual_2.0.md) · Ветка `dev` · Unity 6000.7.1f1
+[Дорожная карта](Docs/Roadmap_2.0.md) · [Аудит](Docs/Audit_2.0.md) · [Графика 0.0.0.20](Docs/Visual_2.0.md) · [Последние замеры](Docs/Visual_Frontiers.md) · [Три главы и награды](Docs/Campaign_Rewards.md) · Ветка `dev` · Unity 6000.7.1f1
 
 Статус Completed требует проверки условий из дорожной карты. Pending означает, что проверок по задаче пока нет.
 
@@ -14,48 +14,48 @@
 | AUD-06 | Составить отчёт | Completed | Отчёт, 53 задачи и критерии приёмки | См. Docs/Audit_2.0.md |
 | VIS-01 | Разделить профили URP | Completed | PortalRestoresWorldLighting и ASTRA_SMOKE_OK | Пять вариантов освещения, отдельная камера портретов |
 | VIS-02 | Собрать контрольную сцену леса | Completed | Wide, Battle и StressForest на PC и Ultra | Лес, 107,7 FPS в проверке камеры мира |
-| VIS-03 | Оформить остальные локации | In Progress | Проверены кадры деревни, перевала и кальдеры | Добавлены снег, лава и подсветка наковальни. Остались источники света и детали окружения |
-| VIS-04 | Обновить материалы и боевые эффекты | In Progress | Снимки Elements и бои с 80 противниками | Нужна работа над читаемостью боя у Ядра и эффектами стихий |
-| VIS-05 | Добавить Low, Medium, High и Ultra | Testing | 36/36 EditMode, 21/21 выборочных PlayMode, ASTRA_QUALITY_OK | Проверены 4 пресета. Остаётся переключение физического разрешения в обычном клиенте |
-| VIS-06 | Сравнить результаты | Testing | 12 пар кадров, 3 арены по 15 с, Ultra 107,7–110,4 FPS | Отрисовка мира без IMGUI. Нужны длительный профиль и обычный клиент |
-| CAM-01 | Подготовить перенос профилей | Pending | — | — |
-| CAM-02 | Подготовить учёт наград | Pending | — | — |
-| CAM-03 | Настроить главы | Pending | — | — |
-| CAM-04 | Проверить один полный переход | Pending | — | — |
-| CAM-05 | Настроить экономику и темп | Pending | — | — |
-| CAM-06 | Реализовать боссов | Pending | — | — |
-| CAM-07 | Завершить три главы | Pending | — | — |
-| END-01 | Отделить условие завершения | Pending | — | — |
-| END-02 | Начислять награду на границе волны | Pending | — | — |
-| END-03 | Вести рекорды по герою и арене | Pending | — | — |
-| END-04 | Проверить длинный бой | Pending | — | — |
-| INV-01 | Наполнить каталог | Pending | — | — |
-| INV-02 | Настроить таблицы добычи | Pending | — | — |
-| INV-03 | Собрать личный инвентарь | Pending | — | — |
-| INV-04 | Открыть склад деревни | Pending | — | — |
-| INV-05 | Проверить сбои | Pending | — | — |
-| VIL-01 | Создать общие часы | Pending | — | — |
-| VIL-02 | Подготовить маршруты | Pending | — | — |
-| VIL-03 | Добавить обычных жителей | Pending | — | — |
-| VIL-04 | Проверить доступность услуг | Pending | — | — |
-| BLD-01 | Создать каталог | Pending | — | — |
-| BLD-02 | Реализовать редактирование | Pending | — | — |
-| BLD-03 | Защитить проходы | Pending | — | — |
-| BLD-04 | Проверить восстановление | Pending | — | — |
-| FARM-01 | Настроить растения | Pending | — | — |
-| FARM-02 | Реализовать посадку и сбор | Pending | — | — |
-| FARM-03 | Сохранять рост | Pending | — | — |
-| RPG-01 | Брайн | Pending | — | — |
-| RPG-02 | Афелия | Pending | — | — |
-| RPG-03 | Дрейк | Pending | — | — |
-| RPG-04 | Элисса | Pending | — | — |
-| RPG-05 | Садовник | Pending | — | — |
-| ELM-01 | Объединить статусы | Pending | — | — |
-| ELM-02 | Настроить реакции | Pending | — | — |
-| ELM-03 | Ограничить повторы | Pending | — | — |
-| ELM-04 | Проверить сочетания | Pending | — | — |
-| QA-01 | Сравнить героев и башни | Pending | — | — |
-| QA-02 | Сопоставить экономику | Pending | — | — |
+| VIS-03 | Оформить остальные локации | Completed | [Деревня](Docs/Visual_Village.md), [перевал и кальдера](Docs/Visual_Frontiers.md), проверка материалов в Windows | Кристаллы, порывы ветра, свет лавы, пепел и искажение воздуха. Управление освещением деревни подготовлено для этапа 5 |
+| VIS-04 | Обновить материалы и боевые эффекты | Completed | DeathDissolvesAndPoolRestoresSkin, BossDoesNotHideHero, MeadowAndPrismGeometry и сценарий Windows | Вода и берега, ветер в кронах, растворение противников, видимость героя и стихий |
+| VIS-05 | Добавить Low, Medium, High и Ultra | Completed | 41/41 EditMode, ASTRA_QUALITY_OK и ASTRA_ROLLBACK_OK | Четыре пресета, перенос настроек, возврат исходного разрешения и кадры с интерфейсом |
+| VIS-06 | Сравнить результаты | Completed | [Кадры и замеры](Docs/Visual_Frontiers.md) на трёх аренах и в деревне | Повторная проверка с реальным HUD в скрытом окне Windows |
+| CAM-01 | Подготовить перенос профилей | Completed | Проверены резервная копия, откат ревизии, повреждённый инвентарь, надетые предметы и дубликаты | Общий профиль v2, архив рекордов в классике, сохранены исходные ключи v1 |
+| CAM-02 | Подготовить учёт наград | Completed | LootBookTests, перенос старых профилей, проверка 33 сундуков и повторных запросов | Идентификаторы, источники, закрытые сундуки, повторная загрузка, сохранение подобранной добычи при поражении |
+| CAM-03 | Настроить главы | In Progress | ChapterPreservesClassicAndEndsInBoss, FullChapterJourney | Активны три конфигурации с волнами, составом, площадками, начальными ресурсами и боссами. Условие защиты Ядра и сброс боя пока общие |
+| CAM-04 | Проверить один полный переход | Completed | ForestChapterJourney и ASTRA_CAMPAIGN_OK | Портал, победа, смена героя, поражение, повтор, сброс боя и десятый уровень |
+| CAM-05 | Настроить экономику и темп | Testing | [Баланс, доходы и темп](Docs/Campaign_Rewards.md) · [30 уровней](Docs/EconomyCampaign.csv) | Выровнена доходность повторов. Первый маршрут приносит 3 876 монет, повтор 2 611. Осталось оценить ценность предметов на максимальном уровне героя |
+| CAM-06 | Реализовать боссов | Completed | Три победы в PlayMode, визуальная проверка фаз и отмены ударов в Windows | Король скорпионов, Хранитель инея и Владыка пепла. Сигналы атак, трофеи, сундуки и итоги глав |
+| CAM-07 | Завершить три главы | Completed | FullChapterJourney, ReloadEveryChapterWithDropsChestsAndDuplicateGear | Все 30 уровней пройдены в симуляции. Перезагрузка данных всех трёх глав проверена отдельно |
+| END-01 | Отделить условие завершения | Completed | EndlessRetainsOnlyCurrentQueueAndKeepsGoingAfterCap | [Выживание](Docs/Endless.md) в портале. По 1000 волн на трёх аренах в тесте генератора, боссы каждые пять волн и лимит 64 врага |
+| END-02 | Начислять награду на границе волны | Completed | OnlySevenWavesPaidAfterReloadAndRetry и два исхода на восьмой волне в Windows | По 42 золота за семь волн на перевале, защита от повторной выплаты, независимый учёт полевой добычи |
+| END-03 | Вести рекорды по герою и арене | Completed | HistoryBoundedAndOriginalRecordRetained, PreviousProfileOpensWithCleanJournalAndItsOriginalArchive | 12 сочетаний героя и арены, шесть независимых максимумов, журнал последних 24 попыток |
+| END-04 | Проверить длинный бой | Completed | [Ускоренный забег Windows](Docs/Endless.md#архив-проверки-end38-до-изменения-наград) на Ultra | 120 волн и переход на 121-ю, 24 босса, максимум 64 живых врага. После прогрева Unity выделяла 346–351 МиБ. Многочасовой прогон и оценка баланса в реальном времени остаются отдельными проверками |
+| INV-01 | Наполнить каталог | Testing | TreasureBook, DistinctRollsPersistAndChangeStatsWithoutChangingRarity | 14 видов запасов и трофеев, 36 вариантов экипировки. У каждой копии свои свойства, цена, ранг и источник. Подключены три редкости |
+| INV-02 | Настроить таблицы добычи | Completed | TablesRespectGatesAndGuaranteedRewards, EconomyTests | [Сравнение дохода](Docs/Economy.md) по трём аренам, скорректирована частота добычи на длинных забегах и состав награды за промежуточного босса |
+| INV-03 | Собрать личный инвентарь | Completed | InventoryTests и ASTRA_BAGS_OK в Windows | [Рюкзак](Docs/Inventory.md) на 24 места, сетка, фильтры, сортировка, перенос, сравнение, продажа, усиление и разделение стопок |
+| INV-04 | Открыть склад деревни | Completed | Вход у южных ворот, перенос мышью в обе стороны, расширение и повторная загрузка | 72 общие ячейки, расширения по 24, фильтр героя и отдельный резерв |
+| INV-05 | Проверить сбои | Completed | InventoryTests, 6 проверок с сохранением и восстановлением | Старые копии и экипировка, заполнение обоих хранилищ, два одновременных запроса к сундуку, восстановление из предыдущего снимка |
+| VIL-01 | Создать общие часы | Completed | NightPersistsAcrossAccountSnapshots, PortalRestoresWorldLighting, TownLightsFollowCameraAndQuality | Сутки за 20 минут, свет и туман, фонари, окна, звуковой фон, сохранение времени |
+| VIL-02 | Подготовить маршруты | Completed | TownRouteRetriesAndSharesActivitySlots, Market | Встроенная навигация Unity, препятствия, резервирование мест, запасные цели, повтор маршрута |
+| VIL-03 | Добавить обычных жителей | Completed | Market, 12 расписаний на полные сутки и 32 проверки доступности услуг | [Жители и их занятия](Docs/LivingVillage.md). Модели Blender, анимация инструментов, работа, отдых, еда, общение, ночная смена и сон в домах |
+| VIL-04 | Проверить доступность услуг | Completed | ASTRA_MARKET_OK | Проверены портал, четыре специалиста и склад в четырёх периодах. Повторный вход ночью |
+| BLD-01 | Создать каталог | Completed | CatalogUsesRealMeshesAndPaymentIsAtomic | [13 моделей](Docs/VillageBuilding.md), размеры, зоны, цены, лимиты и уровень героя. Склад расширяется через общие настройки инвентаря |
+| BLD-02 | Реализовать редактирование | Completed | BuildingHotkeysAndPathValidation, Yard в Windows | B, размещение, поворот, перемещение, отмена, снос с подтверждением. Мастерская открывает рецепты и сундуки |
+| BLD-03 | Защитить проходы | Completed | Запрет ограды в портале, на рабочем месте и за границей, пересечения, проверка всех маршрутов | Проверка пробной NavMesh перед оплатой. После переноса пересчитываются пути жителей |
+| BLD-04 | Проверить восстановление | Completed | VillageLayoutSurvivesLegacyImportAndStorageMove, ASTRA_YARD_OK | Перенос склада с предметом, расширение до 96 ячеек, перезагрузка, доступ по E, сутки с двенадцатью жителями и возврат к воротам |
+| FARM-01 | Настроить растения | Completed | GardenTests, загрузка всех 30 моделей в Unity | [Магический сад](Docs/MagicGarden.md), шесть культур, пять стадий, время, размер урожая и шанс дополнительного семени |
+| FARM-02 | Реализовать посадку и сбор | Completed | GardenHotkeysGrowthAndOrbit, Garden в Windows | G и E, шесть грядок, осмотр, оплата семенами, выборочный и общий сбор. Переполнение поступает в резерв |
+| FARM-03 | Сохранять рост | Completed | GardenTests, ASTRA_FARM_BATTLE, ASTRA_GARDEN_OK | Сохранение и загрузка на каждой стадии, рост в бою, остановка на паузе, защита от повторного сбора, повторная посадка. Улучшения за урожай входят в этап 8 |
+| RPG-01 | Брайн | Completed | FiveRanksFollowOnlyOneCopyThroughStorageAndReload, TemperUsesOnlySharedMaterialsAndCurrentBag, LegacyCharmAndWeaponRanksRemainIndependent, ASTRA_SMITH_OK | [Кузница](Docs/Smith.md) улучшает конкретную копию оружия или брони до +5 за руду, шесть культур и трофеи. Проверены сохранение, нехватка материалов и путь от посадки до боя. Постоянные бонусы героя сохранены в «Мастерстве» |
+| RPG-02 | Афелия | Completed | AllThirteenSkillsHaveThreeRanksAndPersistPerHero, TrainedUltimatesChangeCombatForEachHero, ASTRA_ACADEMY_OK | [Обучение у Афелии](Docs/Academy.md) до +3 для 12 пассивных умений и ПКМ у каждого героя. Проверены сохранения, смена умений, оплата, особые эффекты всех четырёх героев и применение «Звездопада» в кампании. |
+| RPG-03 | Дрейк | Completed | LegacyContractIsIvaAndConsumedOnlyOnce, PaidRanksAndContractSurviveAccountReloadAndHeroSwap, VanguardHitsOnlyTheFrontArcAfterWindup, ASTRA_DRAKE_OK, ASTRA_FRIENDS_OK | [Отряд Дрейка](Docs/Recruitment.md) включает Иву, Сею и Брана. Найм на один бой и три постоянных ранга на спутника. Проверены условия доступа и оплата, перенос контракта, выстрел Ивы, дуга Брана и замедление Сеи в кампании. |
+| RPG-04 | Элисса | Completed | FivePetsProgressIndependentlyAndSurviveReload, InsufficientFundsAndOtherBagsAreProtected, PetsDetourAroundBuiltTowerAtWalkingSpeed, PetWalkAndSwitch, ASTRA_ELISSA_OK | [Коллекция Элиссы](Docs/Pets.md) включает пять питомцев по четыре уровня. Проверены открытие Искры и Снежка, смена бонуса, сохранение, навигация вокруг портала, Ядра и башни, а также перезарядка ПКМ в кампании. |
+| RPG-05 | Садовник | Completed | TerracesRetainGrowingCropsAndSurviveReload, TradeProtectsOtherBagsAndRejectsBadQuotes, FullWarehouseUsesOnlyExactRoomOrReleasedCell, ASTRA_GARDENER_OK | [Лавка Мирона](Docs/MagicGarden.md) предлагает семена, справочник с пятью стадиями роста, продажу и обмен урожая. В Windows проверены два расширения до 12 грядок, сбор шести культур, сделки и сохранение после перезагрузки. |
+| ELM-01 | Объединить статусы | Completed | BurnRetainsCadenceAndNeverMultiplies, IceRecoveryFreezeImmunityAndResistance, WeakerTowerResumesAfterHigherTierExpires | Общий контроллер управляет горением, охлаждением, заморозкой и электризацией. Проверены повторные удары, длительность и независимое замедление у башен разных уровней. |
+| ELM-02 | Настроить реакции | Completed | BothOrdersAndSources, TowerAndHeroReactWithoutRecursiveDamage | [Термический шок, Перегрузка и Раскол](Docs/ElementalReactions.md) работают в обоих порядках. У каждой реакции есть своя анимация, подпись, значки и описание в меню паузы. |
+| ELM-03 | Ограничить повторы | Completed | CombinedHitsRotateAndResetAllTimers, ASTRA_ELEMENTS_OK | Одна реакция за 1,5 с на цель. Боссы устойчивы к реакциям и не замерзают. Урон реакций не запускает новые цепочки. В Windows проверены 10 одновременных анимаций, пауза и повторное использование эффектов. |
+| ELM-04 | Проверить сочетания | Completed | CombinedModifiers, FreezeStopsAndPooledEnemyStartsClean, TowerAndHeroReactWithoutRecursiveDamage, KnightRun, MageRun | Проверены герой с башней, урон по группе, модификаторы и сброс состояний при повторном появлении врага. Рыцарь и маг прошли 20 волн классики в лесу в автоматических сценариях с начальным значением 41. |
+| QA-01 | Сравнить героев и башни | Completed | Balance30Knight, Balance30Mage, Balance30Barbarian, Balance30Ranger, ASTRA_BALANCE_OK | [Все 120 боёв](Docs/CampaignBalance.md) прошли в PlayMode без повторных попыток при поражениях. После настройки тяжёлых ударов полностью повторён маршрут варвара, число гибелей снизилось с 19 до 13. В Windows проверена первая победа следопытом и [сводка урона](Docs/Balance120.html). |
+| QA-02 | Сопоставить экономику | Completed | EconomyTests, SurvivalIncome, CampaignIncomeOnFirstRepeatAndDefeat, MeasureSeedToSaleForEachCrop | [Замеры и ограничения](Docs/Economy.md). Расчёт по 120 боям кампании, шесть забегов в выживании, 64 повтора каждой таблицы добычи, шесть культур и расходы на оборону |
 | QA-03 | Проверить устойчивость данных | Pending | — | — |
 | QA-04 | Измерить длительную нагрузку | Pending | — | — |
 | QA-05 | Проверить сборку Windows | Pending | — | — |

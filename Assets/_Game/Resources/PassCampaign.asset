@@ -1,0 +1,227 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad112471179841c9974fb54258f74e7a, type: 3}
+  m_Name: PassCampaign
+  m_EditorClassIdentifier:
+  chapterId: pass
+  arena: 1
+  levels:
+  - id: pass-01
+    title: Снежная тропа
+    difficulty: Легко
+    waves: 0100000002000000030000000500000005000000
+    startingGold: 125
+    seed: 1166
+    baseGold: 37
+    firstGold: 30
+    baseXP: 79
+    preparation: 25
+    interval: 12
+    healthScale: 0.035
+    damageScale: 0.020
+    soulScale: 1.115
+    blockedPads: 32
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 1
+    boss: 0
+  - id: pass-02
+    title: Тихий ледник
+    difficulty: Легко
+    waves: 010000000200000003000000050000000600000007000000
+    startingGold: 125
+    seed: 1237
+    baseGold: 48
+    firstGold: 30
+    baseXP: 92
+    preparation: 25
+    interval: 12
+    healthScale: 0.038
+    damageScale: 0.022
+    soulScale: 1.115
+    blockedPads: 256
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 2
+    boss: 0
+  - id: pass-03
+    title: Белый дозор
+    difficulty: Средне
+    waves: 010000000200000004000000060000000600000008000000
+    startingGold: 150
+    seed: 1308
+    baseGold: 49
+    firstGold: 39
+    baseXP: 102
+    preparation: 25
+    interval: 12
+    healthScale: 0.041
+    damageScale: 0.024
+    soulScale: 1.115
+    blockedPads: 2048
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 3
+    boss: 0
+  - id: pass-04
+    title: Лазурные шпили
+    difficulty: Средне
+    waves: 0100000002000000030000000600000006000000070000000a000000
+    startingGold: 170
+    seed: 1379
+    baseGold: 65
+    firstGold: 36
+    baseXP: 117
+    preparation: 25
+    interval: 18
+    healthScale: 0.044
+    damageScale: 0.025
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 4
+    boss: 0
+  - id: pass-05
+    title: Перевал ветров
+    difficulty: Средне
+    waves: 0100000002000000030000000500000006000000080000000a0000000a000000
+    startingGold: 180
+    seed: 1450
+    baseGold: 68
+    firstGold: 46
+    baseXP: 128
+    preparation: 25
+    interval: 14
+    healthScale: 0.047
+    damageScale: 0.027
+    soulScale: 1.115
+    blockedPads: 2080
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 5
+    boss: 0
+  - id: pass-06
+    title: Мост над бездной
+    difficulty: Средне
+    waves: 0100000002000000030000000600000006000000070000000a0000000a0000000c000000
+    startingGold: 225
+    seed: 1521
+    baseGold: 82
+    firstGold: 44
+    baseXP: 141
+    preparation: 25
+    interval: 14
+    healthScale: 0.050
+    damageScale: 0.029
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 6
+    boss: 0
+  - id: pass-07
+    title: Следы в снегу
+    difficulty: Сложно
+    waves: 0100000002000000030000000500000005000000070000000a0000000a0000000c0000000f000000
+    startingGold: 225
+    seed: 1592
+    baseGold: 87
+    firstGold: 51
+    baseXP: 155
+    preparation: 25
+    interval: 14
+    healthScale: 0.053
+    damageScale: 0.031
+    soulScale: 1.115
+    blockedPads: 2080
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 7
+    boss: 0
+  - id: pass-08
+    title: Зеркальный грот
+    difficulty: Сложно
+    waves: 0100000002000000030000000600000006000000070000000a0000000a0000000b0000000e0000000e00000010000000
+    startingGold: 235
+    seed: 1663
+    baseGold: 130
+    firstGold: 30
+    baseXP: 184
+    preparation: 25
+    interval: 22
+    healthScale: 0.056
+    damageScale: 0.033
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 8
+    boss: 0
+  - id: pass-09
+    title: Врата стужи
+    difficulty: Сложно
+    waves: 010000000200000003000000050000000600000007000000090000000a0000000b0000000d0000000e000000100000001200000012000000
+    startingGold: 265
+    seed: 1734
+    baseGold: 136
+    firstGold: 43
+    baseXP: 206
+    preparation: 25
+    interval: 16
+    healthScale: 0.059
+    damageScale: 0.034
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 9
+    boss: 0
+  - id: pass-10
+    title: Хранитель инея
+    difficulty: Босс
+    waves: 01000000020000000300000005000000060000000700000009000000090000000b0000000d0000000d0000000e0000001100000011000000120000001300000014000000
+    startingGold: 265
+    seed: 1805
+    baseGold: 172
+    firstGold: 69
+    baseXP: 244
+    preparation: 25
+    interval: 16
+    healthScale: 0.062
+    damageScale: 0.036
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.52
+    specialCooldown: 7.5
+    bossVitality: 1.22
+    chapter: 1
+    order: 10
+    boss: 1

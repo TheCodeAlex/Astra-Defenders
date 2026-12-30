@@ -209,7 +209,10 @@ namespace Astra.Tests
             for(int slot=0;slot<3;slot++)
             for(int q=0;q<3;q++)
                 items+=profiles[i].Copies(new Spoil(i,slot,q));
-            Assert.AreEqual(1,items);
+            var award=Read<LootAward>("awardedItem");
+            Assert.AreEqual(award.hero!=0,award.stored);
+            Assert.AreEqual(award.stored?0:1,items);
+            Assert.AreEqual(1,items+Read<CampaignSaveData>("account").progress.Stored(award.Gear));
             Assert.AreEqual(0,profiles[1].victories);
         }
 
@@ -231,7 +234,7 @@ namespace Astra.Tests
             float start=victim.Value;
             Assert.IsTrue((bool)Call("ActivateUltimate"));
             Assert.Less(victim.Value,start);
-            Assert.Greater(Get<IList>(target,"slows").Count,0);
+            Assert.Greater(Get<StatusEffectController>(target,"status").Slow,0);
             Assert.IsFalse((bool)Call("ActivateUltimate"));
             Assert.AreEqual(22,Read<float>("ultimateLeft"));
             Call("TickUltimate",22f);
@@ -283,16 +286,20 @@ namespace Astra.Tests
             Assert.AreEqual(20,prefs.zoom);
             Call("OpenOptions");
             Read<Preferences>("draft").zoom=12;
+            Read<Preferences>("draft").shake=.55f;
             Read<Preferences>("draft").showFPS=true;
             Call("Zoom",120f);
             Assert.AreEqual(20,prefs.zoom);
             Call("CancelOptions");
             Assert.AreEqual(20,Read<Preferences>("prefs").zoom);
+            Assert.AreEqual(0,Read<Preferences>("prefs").shake);
             Call("OpenOptions");
             Assert.IsFalse(Read<Preferences>("prefs").showFPS);
             Read<Preferences>("draft").showFPS=true;
             Read<Preferences>("draft").zoom=14;
+            Read<Preferences>("draft").shake=.43f;
             Call("SaveOptions");
+            Assert.AreEqual(.43f,Read<Preferences>("prefs").shake);
             Assert.AreEqual(14,Read<Preferences>("prefs").zoom);
             Assert.IsTrue(Read<Preferences>("prefs").showFPS);
             yield return new WaitForSecondsRealtime(.8f);
@@ -526,12 +533,80 @@ namespace Astra.Tests
             Assert.AreEqual(23,pool.Count);
         }
 
+        [UnityTest] public IEnumerator CameraImpulsesRespectViewAndPlanning()
+        {
+            var camera=game.view.transform;
+            var prefs=Read<Preferences>("prefs");
+            prefs.shake=0;
+            Call("Follow");
+            var anchor=camera.position;
+            var rotation=camera.rotation;
+            Call("CameraImpulse",2f);
+            Call("Follow");
+            Assert.AreEqual(anchor,camera.position);
+            prefs.shake=1;
+            Call("CameraImpulse",1f);
+            Call("CameraImpulse",.2f);
+            Call("Follow");
+            float delta=Vector3.Distance(anchor,camera.position);
+            Assert.Greater(delta,.07f);
+            Assert.Less(delta,.12f);
+            Assert.AreEqual(rotation,camera.rotation);
+            yield return new WaitForSeconds(.35f);
+            Call("Follow");
+            Assert.Less(Vector3.Distance(anchor,camera.position),.001f);
+            Call("CameraImpulse",1f);
+            Call("BeginPlanning");
+            Assert.IsTrue(game.view.orthographic);
+            Call("CameraImpulse",1f);
+            Assert.Zero(Read<float>("impulsePower"));
+            Call("Close");
+            Assert.Less(Vector3.Distance(anchor,camera.position),.001f);
+        }
+
+        [UnityTest] public IEnumerator FrontierMaterialsSwitchWithQuality()
+        {
+            int previous=QualitySettings.GetQualityLevel();
+            try
+            {
+                foreach(var terrain in new[]{Battlefield.Pass,Battlefield.Caldera})
+                {
+                    typeof(Session).GetField("map",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,terrain);
+                    yield return SceneManager.LoadSceneAsync("Arena_01");
+                    yield return null;
+                    game=Object.FindAnyObjectByType<Session>();
+                    bool ice=terrain==Battlefield.Pass;
+                    var rock=game.transform.Find(ice?"Frost prisms 0":"Lava vents 0").GetComponent<Renderer>();
+                    Assert.IsTrue(rock.sharedMaterial.shader.isSupported);
+                    Assert.AreEqual(ice?1:0,rock.sharedMaterial.GetFloat("_Ice"));
+                    var heat=game.transform.Find("Heat shimmer 0");
+                    Assert.AreEqual(!ice,heat!=null);
+                    if(ice) continue;
+                    var mist=heat.GetComponent<Renderer>();
+                    Assert.IsTrue(mist.sharedMaterial.shader.isSupported);
+                    var glow=game.GetComponentsInChildren<Light>(true).Where(l=>l.name=="Lava glow").ToArray();
+                    Assert.AreEqual(12,glow.Length);
+                    for(int i=0;i<4;i++)
+                    {
+                        QualitySettings.SetQualityLevel(i);
+                        Call("ApplyLighting",Read<object>("activePlace"));
+                        Assert.AreEqual(i>=2,mist.enabled);
+                        Assert.AreEqual(i>0,glow.All(l=>l.enabled));
+                    }
+                }
+            }
+            finally {QualitySettings.SetQualityLevel(previous);}
+        }
+
         [UnityTest] public IEnumerator CoreSignalsAndRestoration()
         {
             var shards=Read<Transform[]>("satellitesCore");
             var jewel=Read<Material>("prismSkin");
             var seal=Read<Material>("baseSkin");
             Assert.AreEqual("Astra/Beacon",jewel.shader.name);
+            var shell=Read<Renderer>("damageOverlay");
+            Assert.IsTrue(shell.sharedMaterial.shader.isSupported);
+            Assert.IsFalse(shell.enabled);
             Assert.AreEqual(4,shards.Count(s=>s.gameObject.activeSelf));
             for(int stage=1;stage<=3;stage++)
             {
@@ -540,6 +615,9 @@ namespace Astra.Tests
                 Assert.AreEqual(stage,m.CoreStage);
                 Assert.AreEqual(4-stage,shards.Count(s=>s.gameObject.activeSelf));
                 Assert.AreEqual(stage,jewel.GetFloat("_Stage"));
+                Assert.IsTrue(shell.enabled);
+                Assert.AreEqual(stage,shell.sharedMaterial.GetFloat("_Stage"));
+                Assert.AreEqual(1f,shell.sharedMaterial.GetVector("_Strikes")[stage],.001f);
                 Assert.AreEqual(1-stage*.25f,seal.GetFloat("_Life"),.001f);
                 Assert.AreEqual(1f,seal.GetVector("_Strikes")[stage],.001f);
             }
@@ -550,6 +628,7 @@ namespace Astra.Tests
             Assert.AreEqual(0,m.CoreStage);
             Assert.AreEqual(4,shards.Count(s=>s.gameObject.activeSelf));
             Assert.AreEqual(Vector4.zero,seal.GetVector("_Strikes"));
+            Assert.IsFalse(shell.enabled);
             Assert.AreEqual(0,Read<float>("coreAlarm"));
             Call("TestCommand",System.Enum.Parse(kind,"CoreShield"),0);
             Call("StrikeKeep",70f,Vector3.forward*3);
@@ -793,6 +872,100 @@ namespace Astra.Tests
             Assert.IsTrue(rig.GetCurrentAnimatorStateInfo(0).IsName("Cast"));
         }
 
+        [UnityTest] public IEnumerator TowerAndHeroReactWithoutRecursiveDamage()
+        {
+            var plot=Read<List<Plot>>("plots")[0];
+            m.gold=1000;
+            Assert.IsTrue((bool)Call("Build",plot,1,0));
+            var a=Call("CreateEnemy",Breed.Spore,0,0f);
+            Get<Transform>(a,"body").position=plot.position+Vector3.right;
+            Call("TickTowers",.1f);
+            var effects=Get<StatusEffectController>(a,"status");
+            Assert.AreEqual(ElementSource.Tower,effects.Chilled.source);
+            Assert.IsTrue(effects.Chilled.Active);
+            Read<Progression>("talents").ranks[(int)Talent.Fire]=1;
+            float before=Get<Health>(a,"hp").Value;
+            Call("HeroImpact",a,new DamageRoll(10));
+            Assert.AreEqual(before-13.5f,Get<Health>(a,"hp").Value,.01f);
+            Assert.AreEqual(Reaction.ThermalShock,effects.Last);
+            var hero=Read<Transform>("hero");
+            object Place(Breed breed,float x)
+            {
+                var foe=Call("CreateEnemy",breed,0,0f);
+                Get<Transform>(foe,"body").position=hero.position+Vector3.right*x;
+                Set(foe,"hp",new Health(500));
+                return foe;
+            }
+            var b=Place(Breed.Runner,0);
+            var c=Place(Breed.Spore,2.95f);
+            var d=Place(Breed.Spore,3.05f);
+            var boss=Place(Breed.Boss,-2);
+            void Mark(object f,ElementType element)=>Call("Infuse",f,element,ElementSource.Tower,40f,2f,.25f,0f);
+            Mark(c,ElementType.Lightning);
+            Mark(b,ElementType.Fire);
+            Mark(b,ElementType.Lightning);
+            Assert.AreEqual(490,Get<Health>(b,"hp").Value);
+            Assert.AreEqual(490,Get<Health>(c,"hp").Value);
+            Assert.AreEqual(500,Get<Health>(d,"hp").Value);
+            Assert.AreEqual(495,Get<Health>(boss,"hp").Value);
+            Assert.AreEqual(Reaction.None,Get<StatusEffectController>(c,"status").Last);
+            Mark(boss,ElementType.Ice);
+            Mark(boss,ElementType.Fire);
+            Assert.AreEqual(488,Get<Health>(boss,"hp").Value);
+            Mark(d,ElementType.Lightning);
+            Mark(d,ElementType.Ice);
+            Call("Hurt",d,10f);
+            Assert.AreEqual(488,Get<Health>(d,"hp").Value,.001f);
+            Call("TickStatuses",d,3.1f);
+            Call("Hurt",d,10f);
+            Assert.AreEqual(478,Get<Health>(d,"hp").Value,.001f);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator FreezeStopsAndPooledEnemyStartsClean()
+        {
+            var target=Call("CreateEnemy",Breed.Runner,0,0f);
+            var hero=Read<Transform>("hero");
+            var point=hero.position+Vector3.forward*5;
+            Get<Transform>(target,"body").position=point;
+            for(int i=0;i<3;i++) Call("Infuse",target,ElementType.Ice,ElementSource.Tower,10f,2f,.3f,0f);
+            Call("TickEnemies",.1f);
+            Assert.AreEqual(0,Get<Animator>(target,"anim").speed);
+            Assert.AreEqual(point,Get<Transform>(target,"body").position);
+            Call("TickEnemies",.6f);
+            Assert.Greater(Get<Animator>(target,"anim").speed,0);
+            Call("Infuse",target,ElementType.Lightning,ElementSource.Hero,10f,0f,0f,0f);
+            Assert.Greater(Get<StatusEffectController>(target,"status").ArmorReduction,0);
+            Call("Hurt",target,99999f);
+            Call("TickEnemies",.01f);
+            Time.timeScale=8;
+            yield return new WaitForSeconds(.92f);
+            Call("Recycle");
+            var next=Call("CreateEnemy",Breed.Runner,0,0f);
+            Assert.AreSame(target,next);
+            var state=Get<StatusEffectController>(next,"status");
+            Assert.AreEqual(ElementType.None,state.Active);
+            Assert.AreEqual(0,state.Cooldown+state.Slow+state.ArmorReduction);
+            Assert.AreEqual(1,Get<Animator>(next,"anim").speed);
+        }
+
+        [UnityTest] public IEnumerator DebriefCountsOnlyAppliedDamageAndNewMatchStartsEmpty()
+        {
+            var a=Call("CreateEnemy",Breed.Spore,0,0f);
+            Call("Hurt",a,10f);
+            for(int i=0;i<3;i++) Call("TowerHit",a,10f,i);
+            Call("ReactionHit",a,500f);
+            Call("TowerHit",a,500f,2);
+            Assert.AreEqual(1,m.kills);
+            Assert.AreEqual(50,m.dealt,.001f);
+            Assert.AreEqual(m.dealt,m.totals.Total,.001f);
+            Assert.AreEqual(10,m.totals.squad);
+            Assert.AreEqual(10,m.totals.reactionDamage);
+            CollectionAssert.AreEqual(new[]{10f,10f,10f},m.totals.towers);
+            Assert.AreEqual(0,new Match(game.rules).totals.Total);
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator CombinedModifiers()
         {
             var talents=Read<Progression>("talents");
@@ -806,22 +979,67 @@ namespace Astra.Tests
             Get<Transform>(b,"body").position=Get<Transform>(a,"body").position+hero.right*1.5f;
             Get<Transform>(c,"body").position=Get<Transform>(a,"body").position+hero.right*3;
             Call("HeroImpact",a,new DamageRoll(20f));
-            Assert.AreEqual(28,Get<Health>(a,"hp").Value,.01f);
+            Assert.AreEqual(21,Get<Health>(a,"hp").Value,.01f); // 22 direct and 7 thermal
+            Assert.AreEqual(Reaction.ThermalShock,Get<StatusEffectController>(a,"status").Last);
             Assert.AreEqual(38,Get<Health>(b,"hp").Value,.01f);
             Assert.AreEqual(50,Get<Health>(c,"hp").Value,.01f);
-            Assert.AreEqual(.1f,Get<List<Vector2>>(a,"slows")[0].x,.001f);
-            Call("TickBurn",a,3.2f);
-            Assert.AreEqual(16,Get<Health>(a,"hp").Value,.01f);
-            Call("TickBurn",a,3f);
-            Assert.AreEqual(16,Get<Health>(a,"hp").Value,.01f);
+            Assert.AreEqual(.1f,Get<StatusEffectController>(a,"status").Slow,.001f);
+            Call("TickStatuses",a,3.2f);
+            Assert.AreEqual(9,Get<Health>(a,"hp").Value,.01f);
+            Call("TickStatuses",a,3f);
+            Assert.AreEqual(9,Get<Health>(a,"hp").Value,.01f);
             // Both projectiles must connect even if the secondary shot crits for 16.5.
-            Get<Health>(a,"hp").Heal(8,50);
+            Get<Health>(a,"hp").Heal(15,50);
             Call("Cast");
             Assert.AreEqual(2,Read<IList>("bolts").Count);
             Call("MoveBolts",.4f);
             Assert.IsFalse(Get<Health>(a,"hp").Alive);
             Assert.AreEqual(1,m.kills);
             Assert.AreEqual(0,Read<IList>("bolts").Count);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator MeadowAndPrismGeometry()
+        {
+            Material common=null;
+            for(int i=0;i<4;i++)
+            {
+                var meadow=game.transform.Find("Wind meadow "+i);
+                Assert.IsTrue(meadow);
+                var surface=meadow.GetComponent<MeshRenderer>().sharedMaterial;
+                if(i==0) common=surface;
+                Assert.AreSame(common,surface);
+                Assert.AreEqual("Astra/Meadow",surface.shader.name);
+                Assert.IsTrue(surface.shader.isSupported);
+                Assert.Greater(meadow.GetComponent<MeshFilter>().sharedMesh.vertexCount,500);
+                Assert.AreNotSame(surface,game.transform.Find("Wildflowers and ruins "+i).GetComponent<MeshRenderer>().sharedMaterial);
+            }
+            var crystal=Read<Mesh>("iceCrystal");
+            Assert.AreEqual(72,crystal.vertexCount);
+            var vertices=crystal.vertices;
+            var normals=crystal.normals;
+            for(int i=0;i<vertices.Length;i+=3)
+                Assert.Greater(Vector3.Dot(vertices[i],normals[i]),0,"Inward facet "+i);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator OrbitVisibilityKeepsWorldRadius()
+        {
+            var hero=Read<Transform>("hero");
+            Read<Progression>("talents").ranks[(int)Talent.Orbit]=1;
+            var camera=game.view.transform;
+            var old=camera.position;
+            camera.position=hero.position+Vector3.up+Vector3.forward*9;
+            Call("Orbit",0f);
+            var orb=(Transform)Read<IList>("satellitesHero")[0];
+            var position=orb.position;
+            float small=orb.localScale.x;
+            camera.position=hero.position+Vector3.up+Vector3.right*9;
+            Call("Orbit",0f);
+            Assert.Greater(orb.localScale.x,small*1.9f);
+            Assert.AreEqual(position,orb.position);
+            Assert.AreEqual(2.55f,Vector3.Distance(hero.position+Vector3.up,position),.001f);
+            camera.position=old;
             yield return null;
         }
 
@@ -1103,6 +1321,79 @@ namespace Astra.Tests
         [UnityTest, Timeout(220000)] public IEnumerator MageEquipped()=>RunCampaign(1,127,true);
 
         [UnityTest, Timeout(220000)] public IEnumerator BarbarianSnow()=>RunCampaign(2,41,false,Battlefield.Pass);
+        [UnityTest] public IEnumerator TrainedUltimatesChangeCombatForEachHero()
+        {
+            for(int who=0;who<4;who++)
+            {
+                typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,who);
+                yield return Start();
+                var p=Read<HeroProfile>("profile");
+                var money=Read<VillageLedger>("wallet");
+                var vault=Read<CampaignSaveData>("account").progress.vault;
+                var academy=Resources.Load<StudyBook>("StudyBook");
+                p.Win(HeroProfile.MaxXP);
+                for(int r=0;r<3;r++)
+                {
+                    var c=academy.Cost(12,r);
+                    money.gold+=c.gold;
+                    void Stock(LootKind type,int n)=>Assert.IsTrue(vault.Collect(new LootAward{
+                        kind=type,quantity=n,source=LootSource.Elite,run="study",level="forest-05"},p));
+                    Stock(c.plant,c.herbs);
+                    Stock(c.rare,c.gems);
+                    Assert.IsTrue(p.study.Train(12,r,p,academy,money,vault));
+                }
+                var hero=Read<Transform>("hero");
+                hero.SetPositionAndRotation(Vector3.forward*8,Quaternion.identity);
+                m.StartWave();m.timer=20;
+                Health Target(float x,float z)
+                {
+                    var f=Call("CreateEnemy",Breed.Elite,0,0f);
+                    Set(f,"max",5000f);
+                    Set(f,"hp",new Health(5000));
+                    Get<Transform>(f,"body").position=hero.position+new Vector3(x,0,z);
+                    return Get<Health>(f,"hp");
+                }
+                var center=Target(0,who==3?27:4);
+                var edge=who switch {0=>Target(-6.8f,0),1=>Target(-7.25f,4),2=>Target(-7.3f,0),_=>Target(12,10)};
+                var far=Target(8,0);
+                Assert.IsTrue((bool)Call("ActivateUltimate"));
+                Assert.IsFalse((bool)Call("ActivateUltimate"));
+                Assert.AreEqual(new[]{18,22,19,16}[who]*.85f,Read<float>("ultimateLeft"),.001f);
+                Assert.Less(center.Value,5000);
+                Assert.Less(edge.Value,5000);
+                Assert.AreEqual(5000,far.Value);
+                if(who==0)
+                {
+                    Assert.AreEqual(6.5f,Read<float>("shieldLeft"));
+                    var body=Read<Health>("hp");
+                    float before=body.Value;
+                    Call("HitHero",40f);
+                    Assert.AreEqual(10,before-body.Value,.001f);
+                }
+                if(who==1)
+                {
+                    var slow=Get<StatusEffectController>(foes[1],"status");
+                    Assert.AreEqual(.65f,slow.Slow,.001f);
+                    Assert.AreEqual(4.5f,slow.MagicDuration,.001f);
+                }
+                if(who==2)
+                {
+                    for(int i=0;i<3;i++)
+                    {
+                        float before=edge.Value;
+                        Call("TickUltimate",.3f);
+                        Assert.Less(edge.Value,before);
+                    }
+                    Assert.Zero(Read<int>("spins"));
+                }
+                if(who==3)
+                {
+                    Assert.AreEqual(7.8f,p.Ultimate.ArrowPower(50),.001f);
+                    Assert.AreEqual(9.75f,p.Ultimate.ArrowPower(10),.001f);
+                }
+            }
+        }
+
         [UnityTest] public IEnumerator FrontierAbilitiesRespectRangeAndVictoryCount()
         {
             for(int who=2;who<=3;who++)
@@ -1147,24 +1438,309 @@ namespace Astra.Tests
         [UnityTest, Timeout(220000)] public IEnumerator BarbarianEmber()=>RunCampaign(2,127,true,Battlefield.Caldera);
         [UnityTest, Timeout(220000)] public IEnumerator RangerSnow()=>RunCampaign(3,127,true,Battlefield.Pass);
 
-        IEnumerator RunCampaign(int who,int seed=41,bool equipped=false,Battlefield arena=Battlefield.Forest)
+        IEnumerator Arrive()
+        {
+            yield return null;
+            yield return null;
+            game=Object.FindAnyObjectByType<Session>();
+            m=Read<Match>("match");
+            foes=Read<IList>("foes");
+            Assert.IsFalse(Read<bool>("saveError"));
+        }
+
+        [UnityTest, Timeout(360000)] public IEnumerator ForestChapterJourney()=>Journey(10);
+        [UnityTest, Timeout(900000)] public IEnumerator FullChapterJourney()=>Journey(30);
+        [UnityTest, Timeout(450000)] public IEnumerator ForestClassSamples()
+        {
+            for(int who=0;who<4;who++)
+            {
+                if(who>0) yield return Start();
+                var account=Read<CampaignSaveData>("account");
+                var levels=Resources.Load<CampaignDefinition>("ForestCampaign").levels;
+                var hero=Read<HeroProfile[]>("profiles")[who];
+                for(int index=0;index<10;index++)
+                {
+                    if(index!=0 && index!=5 && index!=9)
+                    {
+                        account.progress.Win("fixture-"+index,levels[index],hero,account.wallet,.8f,5,new Spoil(who,1,0));
+                        continue;
+                    }
+                    Call("Load","MainMenu");
+                    yield return Arrive();
+                    Call("SelectHero",who);
+                    Call("StartCampaign");
+                    yield return Arrive();
+                    Assert.AreEqual(levels[index].id,Read<LevelDefinition>("stage").id);
+                    yield return RunCampaign(who,levels[index].seed,chapter:true);
+                    account=Read<CampaignSaveData>("account");
+                    hero=Read<HeroProfile>("profile");
+                }
+            }
+        }
+        IEnumerator Journey(int total)
+        {
+            Call("Load","MainMenu");
+            yield return Arrive();
+            Call("SelectHero",0);
+            Assert.IsFalse((bool)Call("SelectChapter",1));
+            Call("StartCampaign");
+            yield return Arrive();
+            int gold=0;
+            for(int i=0;i<total;i++)
+            {
+                var level=Read<LevelDefinition>("stage");
+                string region=new[]{"forest","pass","caldera"}[i/10];
+                Assert.AreEqual($"{region}-{i%10+1:D2}",level.id);
+                Assert.AreEqual(0,m.wave);
+                Assert.AreEqual(0,m.souls);
+                Assert.AreEqual(0,m.built);
+                Assert.AreEqual(1,Read<Progression>("talents").Level);
+                Assert.AreEqual(0,m.xp);
+                Assert.AreEqual(game.rules.coreHP,m.core.Value);
+                Assert.AreEqual(level.startingGold,m.gold);
+                foreach(var plot in Read<List<Plot>>("plots"))
+                    if(plot.blocked) Assert.IsFalse(m.Buy(plot,0,0));
+                yield return RunCampaign(i==0?0:1,level.seed,arena:(Battlefield)(i/10),chapter:true);
+                gold+=level.Reward(true);
+                Call("FinishRun");
+                Assert.AreEqual(gold,Read<VillageLedger>("wallet").gold);
+                Assert.AreEqual(i+1,Read<CampaignSaveData>("account").progress.victories.Count);
+                var vault=Read<CampaignSaveData>("account").progress.vault;
+                Assert.AreEqual(i+1+(i+1)/10,vault.chests.Count);
+                if(level.boss)
+                {
+                    Assert.AreEqual(1,vault.Count((LootKind)(10+level.chapter)));
+                    Assert.AreEqual(Progression.LevelCap,Read<Progression>("talents").Level);
+                }
+                Debug.Log($"LOOT {level.id} count={vault.items.Count} gain={level.Reward(true)} xp={Read<CampaignReceipt>("receipt").experience}");
+                if(i==total-1) break;
+                if(i==0)
+                {
+                    Call("Load","MainMenu");
+                    yield return Arrive();
+                    Assert.AreEqual(1,Read<int>("selectedStage"));
+                    Call("SelectHero",1);
+                    Call("StartCampaign");
+                    yield return Arrive();
+                    Assert.AreEqual(0,Read<HeroProfile>("profile").experience);
+                    Assert.AreEqual("forest-02",Read<LevelDefinition>("stage").id);
+                    m.StartWave();
+                    var lost=Read<CampaignSaveData>("account").progress.vault;
+                    int oldOre=lost.Count(LootKind.Ore);
+                    Call("CollectAwards",new List<LootAward>{new LootAward{kind=LootKind.Ore,quantity=3,level="forest-02",run="lost"}});
+                    m.core.Hit(100000);
+                    m.Resolve(0);
+                    Call("FinishRun");
+                    Assert.AreEqual(Phase.Defeat,m.phase);
+                    Assert.AreEqual(oldOre+3,lost.Count(LootKind.Ore));
+                    Assert.AreEqual(gold,Read<VillageLedger>("wallet").gold);
+                }
+                Call("ContinueBattle");
+                yield return Arrive();
+            }
+            Assert.AreEqual(1,Read<HeroProfile[]>("profiles")[0].victories);
+            Assert.AreEqual(total-1,Read<HeroProfile[]>("profiles")[1].victories);
+            Assert.IsTrue(Read<BestRun[]>("records").All(r=>r==null));
+        }
+
+        [UnityTest] public IEnumerator DeathDissolvesAndPoolRestoresSkin()
+        {
+            var foe=Call("CreateEnemy",Breed.Spore,0,0f);
+            var body=Get<Transform>(foe,"body");
+            var renderer=body.GetComponentInChildren<SkinnedMeshRenderer>();
+            var original=renderer.sharedMaterial;
+            Call("Hurt",foe,999999f);
+            Call("TickEnemies",.01f);
+            yield return new WaitForSeconds(.4f);
+            Assert.AreEqual("Astra/Sightline",renderer.sharedMaterial.shader.name);
+            var block=new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block);
+            Assert.Greater(block.GetFloat("_Dissolve"),0);
+            yield return new WaitForSeconds(.55f);
+            Assert.AreSame(foe,Call("CreateEnemy",Breed.Spore,1,0f));
+            Assert.AreSame(original,renderer.sharedMaterial);
+            Assert.IsFalse(renderer.HasPropertyBlock());
+        }
+
+        [UnityTest, Timeout(3600000)] public IEnumerator Balance30Knight()=>BalanceJourney(0);
+        [UnityTest, Timeout(3600000)] public IEnumerator Balance30Mage()=>BalanceJourney(1);
+        [UnityTest, Timeout(3600000)] public IEnumerator Balance30Barbarian()=>BalanceJourney(2);
+        [UnityTest, Timeout(3600000)] public IEnumerator Balance30Ranger()=>BalanceJourney(3);
+
+        IEnumerator BalanceJourney(int who)
+        {
+            Assert.IsTrue(Read<bool>("isolated"),"Use Unity CLI batch mode with an isolated account");
+            Assert.AreEqual(0,Read<CampaignSaveData>("account").progress.victories.Count);
+            Call("Load","MainMenu");
+            yield return Arrive();
+            Call("SelectHero",who);
+            Call("StartCampaign");
+            yield return Arrive();
+            int gold=0;
+            for(int i=0;i<30;i++)
+            {
+                for(int attempt=1;attempt<=2;attempt++)
+                {
+                    var level=Read<LevelDefinition>("stage");
+                    var hero=Read<HeroProfile>("profile");
+                    Assert.AreEqual(i/10,level.chapter);
+                    Assert.AreEqual(i%10+1,level.order);
+                    Assert.AreEqual(who,hero.hero);
+                    Assert.AreEqual(i,hero.victories);
+                    Assert.AreEqual(0,m.wave+m.souls+m.built+m.xp);
+                    Assert.AreEqual(game.rules.coreHP,m.core.Value);
+                    Assert.AreEqual(1,Read<Progression>("talents").Level);
+                    Assert.AreEqual(level.startingGold,m.gold);
+                    int before=hero.experience;
+                    game.view.enabled=false;
+                    yield return RunCampaign(who,level.seed,false,(Battlefield)level.chapter,true,attempt);
+                    Assert.IsFalse(Read<bool>("saveError") || Read<bool>("testRun"));
+                    Assert.AreEqual(m.dealt,m.totals.Total,Mathf.Max(1f,m.dealt*.0001f));
+                    if(m.phase!=Phase.Victory)
+                    {
+                        Assert.AreEqual(gold,Read<VillageLedger>("wallet").gold);
+                        Assert.IsNull(Read<CampaignReceipt>("receipt"));
+                        Assert.Less(attempt,2,"Repeat failed at "+level.id);
+                        Call("ContinueBattle");
+                        yield return Arrive();
+                        continue;
+                    }
+                    var receipt=Read<CampaignReceipt>("receipt");
+                    Assert.AreEqual(level.id,receipt.level);
+                    Assert.AreEqual(who,receipt.hero);
+                    Assert.AreEqual(level.Reward(true),receipt.gold);
+                    Assert.AreEqual(hero.experience-before,receipt.experience);
+                    gold+=receipt.gold;
+                    Assert.AreEqual(gold,Read<VillageLedger>("wallet").gold);
+                    Assert.AreEqual(i+1,Read<CampaignSaveData>("account").progress.victories.Count);
+                    Assert.AreEqual(i+1+(i+1)/10,Read<CampaignSaveData>("account").progress.vault.chests.Count);
+                    Assert.AreEqual(level.boss?1:0,m.bosses);
+                    break;
+                }
+                if(i==29) break;
+                Call("ContinueBattle");
+                yield return Arrive();
+            }
+            Assert.AreEqual(30,Read<HeroProfile>("profile").victories);
+        }
+
+        void RecordBalance(int who,int attempt,int casts)
+        {
+            var level=Read<LevelDefinition>("stage");
+            var receipt=Read<CampaignReceipt>("receipt");
+            var stats=m.totals;
+            var plots=Read<List<Plot>>("plots");
+            int Towers(int kind)=>plots.Count(p=>p.kind==kind && p.level>0);
+            var hero=Read<HeroProfile>("profile");
+            int cards=Read<Progression>("talents").ranks.Sum();
+            int drops=Read<int[]>("collected").Sum();
+            int chests=Read<CampaignSaveData>("account").progress.vault.chests.Count(c=>c.level==level.id);
+            var dmg=stats.towers;
+            Debug.Log(System.FormattableString.Invariant($"QA01,{who},{level.id},{attempt},{m.phase},{m.seconds:F1},{m.core.Value:F1},{m.wave+1},{m.kills},{stats.deaths},{cards},{m.built},{m.upgraded},{Towers(0)},{Towers(1)},{Towers(2)},{casts},{stats.squad:F1},{dmg[0]:F1},{dmg[1]:F1},{dmg[2]:F1},{stats.reactionDamage:F1},{stats.reactions[0]},{stats.reactions[1]},{stats.reactions[2]},{m.gold},{receipt?.gold??0},{receipt?.experience??0},{hero.Level},{drops},{chests},{receipt?.itemHero??-1},{receipt?.slot??-1},{receipt?.rarity??-1},{m.seed}"));
+        }
+
+        [UnityTest, Timeout(240000)] public IEnumerator CampaignIncomeOnFirstRepeatAndDefeat()
+        {
+            Assert.IsTrue(Read<bool>("isolated"));
+            int total=0;
+            for(int i=0;i<4;i++)
+            {
+                Call("Load","MainMenu");
+                yield return Arrive();
+                Call("SelectHero",1);
+                typeof(Session).GetField("selectedStage",Private).SetValue(game,i==0?0:1);
+                Call("StartCampaign");
+                yield return Arrive();
+                var level=Read<LevelDefinition>("stage");
+                Assert.AreEqual(i==0?"forest-01":"forest-02",level.id);
+                game.view.enabled=false;
+                if(i==3)
+                {
+                    m.core.Hit(100000);
+                    m.Resolve(0);
+                    Call("FinishRun");
+                    Assert.AreEqual(Phase.Defeat,m.phase);
+                    Assert.IsNull(Read<CampaignReceipt>("receipt"));
+                }
+                else
+                {
+                    yield return RunCampaign(1,level.seed,chapter:true,repeat:i==2);
+                    var receipt=Read<CampaignReceipt>("receipt");
+                    Assert.AreEqual(level.Reward(i<2),receipt.gold);
+                    total+=receipt.gold;
+                    Call("FinishRun");
+                }
+                Assert.IsFalse(Read<bool>("saveError"));
+                Assert.AreEqual(total,Read<VillageLedger>("wallet").gold);
+                Debug.Log(System.FormattableString.Invariant($"QA02_STORY,{level.id},{i},{m.phase},{m.seconds:F1},{total}"));
+            }
+            Assert.AreEqual(47+57+36,total);
+        }
+
+        [UnityTest, Timeout(1200000)] public IEnumerator SurvivalIncomeForest()=>SurvivalIncome(Battlefield.Forest);
+        [UnityTest, Timeout(1200000)] public IEnumerator SurvivalIncomePass()=>SurvivalIncome(Battlefield.Pass);
+        [UnityTest, Timeout(1200000)] public IEnumerator SurvivalIncomeCaldera()=>SurvivalIncome(Battlefield.Caldera);
+
+        IEnumerator SurvivalIncome(Battlefield arena)
+        {
+            Assert.IsTrue(Read<bool>("isolated"));
+            Call("Load","MainMenu");
+            yield return Arrive();
+            Call("SelectHero",1);
+            typeof(Session).GetField("map",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,arena);
+            Call("StartEndless");
+            yield return Arrive();
+            Assert.IsTrue(m.Endless);
+            // Replace the random queue before the first purchase, leaving all combat rules intact.
+            game.rules.seed=41;
+            m=new Match(game.rules,Read<EndlessRules>("survival"),arena);
+            typeof(Session).GetField("match",Private).SetValue(game,m);
+            game.view.enabled=false;
+            yield return RunCampaign(1,41,false,arena,true,1);
+            var paid=Read<EndlessScore>("attempt");
+            Assert.IsTrue(paid.closed);
+            Assert.AreEqual(m.wave,paid.paid);
+            Assert.AreEqual(paid.gold,Read<VillageLedger>("wallet").gold);
+            Assert.AreEqual(0,Read<CampaignSaveData>("account").progress.victories.Count);
+            Assert.Greater(paid.paid,0);
+        }
+
+        void LogPayout(string state)
+        {
+            var paid=Read<EndlessScore>("attempt");
+            var rules=Read<EndlessRules>("survival");
+            int expected=0;
+            for(int w=1;w<=m.wave;w++) expected+=rules.Reward(game.Terrain,w,w%rules.bossEvery==0?1:0);
+            Assert.AreEqual(expected,paid.gold);
+            int built=0,raised=0;
+            foreach(var p in Read<List<Plot>>("plots"))
+            for(int t=0;t<p.level;t++)
+            {
+                int cost=game.rules.Tower(p.kind)[t].cost;
+                if(t==0) built+=cost;else raised+=cost;
+            }
+            Assert.AreEqual(game.rules.gold+m.earned-m.gold,built+raised);
+            Debug.Log(System.FormattableString.Invariant($"QA02,{game.Terrain},{state},{m.wave},{m.seconds:F1},{m.core.Value:F1},{m.kills},{paid.gold},{built},{raised},{m.gold},{Read<int[]>("collected").Sum()}"));
+        }
+
+        IEnumerator RunCampaign(int who,int seed=41,bool equipped=false,Battlefield arena=Battlefield.Forest,bool chapter=false,int attempt=0,bool repeat=false)
         {
             typeof(Session).GetField("choice",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,who);
             typeof(Session).GetField("map",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,arena);
-            yield return Start();
+            if(!chapter) yield return Start();
             var talents=Read<Progression>("talents");
             var plots=Read<List<Plot>>("plots");
             var hero=Read<Transform>("hero");
             var yaw=typeof(Session).GetField("yaw",Private);
             var health=Read<Health>("hp");
-            Assert.AreEqual(100,m.gold);
+            Assert.AreEqual(chapter?game.rules.gold:100,m.gold);
             Assert.IsTrue(game.champions[who].activeSelf);
             Random.InitState(seed);
-            System.Array.Copy(WavePlan.Create(game.rules.waves,seed),m.plans,m.plans.Length);
+            if(!chapter) System.Array.Copy(WavePlan.Create(game.rules.waves,seed),m.plans,m.plans.Length);
             Time.captureDeltaTime=.1f;
             int deaths=0,orders=0,ultimates=0;
             var profile=Read<HeroProfile>("profile");
-            Assert.AreEqual(1,profile.Level);
+            if(!chapter) Assert.AreEqual(1,profile.Level);
             Assert.IsTrue(profile.equipped.All(id=>id<0));
             if(equipped)
             {
@@ -1190,21 +1766,28 @@ namespace Astra.Tests
                 }
                 if(m.phase==Phase.Waiting)
                 {
+                    if(m.Endless && m.wave>0)
+                    {
+                        LogPayout("clear");
+                        if(m.wave==40){Call("LeaveEndless");break;}
+                    }
                     Debug.Log($"RUN {name} wave={m.wave+1} core={m.core.Value:F0} level={talents.Level} kills={m.kills} deaths={deaths} towers={m.built}");
-                    // Purchases use normal prices. Skip intermission and travel between pads.
+                    // Skip walking between pads. Only classic simulations skip the intermissions.
                     for(int pad=0;pad<3;pad++)
                     for(int rank=0;rank<5;rank++)
                     foreach(int lane in m.Plan.lanes)
                     {
                         var plot=plots[lane*3+pad];
                         int kind=pad==0?0:pad==1?2:1;
-                        if(plot.level==rank && m.gold>=game.rules.Tower(kind)[rank].cost)
+                        if(attempt==1) kind=(pad+lane)%3;
+                        if(!plot.blocked && plot.level==rank && m.gold>=game.rules.Tower(kind)[rank].cost)
                         {
                             Assert.IsTrue((bool)Call("Build",plot,kind,rank));
                             orders++;
                         }
                     }
-                    m.StartWave();
+                    if(!chapter || m.wave==0) m.StartWave();
+                    else while(m.phase==Phase.Waiting) yield return null;
                 }
                 if(!health.Alive) health=Read<Health>("hp");
                 if(alive && !health.Alive) deaths++;
@@ -1244,11 +1827,28 @@ namespace Astra.Tests
                         if(aim.magnitude<=(who%2==0?4.7f:18) && (bool)Call("ActivateUltimate")) ultimates++;
                     }
                 }
-                Assert.Less(m.seconds,1500);
+                Assert.Less(m.seconds,m.Endless?3600:1500);
                 yield return null;
             }
+            if(m.Endless)
+            {
+                LogPayout(m.core.Alive?"retired":"defeat");
+                yield break;
+            }
             Debug.Log($"COMPLETE {name} seed={seed} equipped={equipped} result={m.phase} wave={m.wave+1} core={m.core.Value:F1} kills={m.kills} orders={orders} deaths={deaths} ultimates={ultimates} gold={m.gold} level={talents.Level} mastery={profile.Level} time={m.seconds:F1}");
+            if(attempt>0)
+            {
+                RecordBalance(who,attempt,ultimates);
+                if(m.phase==Phase.Defeat) yield break;
+            }
             Assert.AreEqual(Phase.Victory,m.phase);
+            if(chapter)
+            {
+                Assert.AreEqual(m.plans.Length,m.wave+1);
+                Assert.AreEqual(m.plans.Sum(plan=>plan.queue.Length),m.kills);
+                Assert.AreEqual(!repeat,Read<CampaignReceipt>("receipt").first);
+                yield break;
+            }
             Assert.AreEqual(20,m.wave+1);
             int gain=HeroProfile.Reward(m.core.Value/game.rules.coreHP,m.built)+50*(int)arena;
             Assert.AreEqual((equipped?1000:0)+gain,profile.experience);

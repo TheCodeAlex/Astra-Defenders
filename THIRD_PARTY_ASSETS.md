@@ -1,5 +1,9 @@
 # Сторонние материалы
 
+## Thaleah Fat
+
+Автор шрифта [Rick Hoppmann, Tiny Worlds](https://tinyworlds.itch.io/free-pixel-font-thaleah) распространяет его по лицензии [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Исходный TTF получен со [страницы Thaleah Fat на DaFont](https://www.dafont.com/thaleahfat.font). Версия Thaleah Astra дополняет оригинал кириллицей, пунктуацией и символами интерфейса. Воспроизвести её можно командой `python ArtSource/ThaleahCyrillic.py` с установленным fontTools. Уведомление об авторстве включено в сборку в `StreamingAssets/Thaleah-LICENSE.txt`.
+
 ## Звук и музыка Astra Defenders
 
 Две инструментальные темы и игровые эффекты созданы для проекта с помощью Sound. Для меню и передышек используется Bastion, для боя — Siege. Записи смонтированы в циклы с плавным переходом и сжаты в Ogg Vorbis. Короткие эффекты нарезаны из отдельных записей, выровнены по пикам и сохранены в WAV. В проект включены только игровые клипы в Assets/_Game/Resources/Audio. Отдельная загрузка аудиопакетов не нужна.

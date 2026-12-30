@@ -63,6 +63,98 @@ namespace Astra.Tests
             yield return null;
         }
 
+        [UnityTest] public IEnumerator CrowdedLootPreservesHeroAndCredits()
+        {
+            var gold=match.gold;
+            Call("DropReward",hero.position,0f,1,1);
+            var first=session.transform.Find("Bounty");
+            var point=first.position;
+            for(int i=1;i<32;i++) Call("DropReward",hero.position,1f,1,1);
+            Call("AnimateLoot");
+            Assert.AreEqual(point,first.position);
+            Assert.Less(first.localScale.x,.4f);
+            Assert.GreaterOrEqual(orbs[0].localScale.x,.63f);
+            Call("UpdateLoot",true,.1f);
+            Assert.AreEqual(gold+32,match.gold);
+            Call("DropReward",hero.position+Vector3.right*12,0f,1,1);
+            Call("AnimateLoot");
+            Assert.AreEqual(Vector3.one,first.localScale);
+            Assert.AreEqual(Vector3.one,orbs[0].localScale);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator SharedVisualPreservesPickupRadiusAndIcon()
+        {
+            var start=hero.position;
+            int gold=match.gold;
+            int souls=match.souls;
+            float radius=session.rules.pickup;
+            Call("DropReward",start+Vector3.right*(radius-.3f),1f,7,0);
+            Call("DropReward",start+Vector3.right*(radius+.3f),1f,0,9);
+            Assert.AreEqual(1,Read<IList>("loot").Count);
+            var art=session.transform.Find("Bounty");
+            Assert.IsTrue(art.Find("AetherWisp").gameObject.activeSelf);
+            Call("UpdateLoot",false,1f);
+            Assert.AreEqual(gold+7,match.gold);
+            Assert.AreEqual(souls,match.souls);
+            Assert.AreEqual(1,Read<int>("pickupCount"));
+            Assert.AreEqual(radius+.3f,art.position.x-start.x,.001f);
+            Assert.IsFalse(art.GetChild(0).gameObject.activeSelf);
+            hero.position+=Vector3.right;
+            Call("UpdateLoot",false,1f);
+            Assert.AreEqual(souls+9,match.souls);
+            Assert.IsFalse(art.gameObject.activeSelf);
+            Assert.Zero(Read<int>("pickupCount"));
+            Call("DropReward",start,1f,1,0);
+            Assert.IsTrue(art.gameObject.activeSelf);
+            Assert.IsFalse(art.Find("AetherWisp").gameObject.activeSelf);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator StackedRewardsRetainBonusesAcrossWaveClear()
+        {
+            int before=match.gold;
+            var expected=new Match(session.rules);
+            var control=new Progression(session.rules.growth);
+            talents.ranks[(int)Talent.Gold]=control.ranks[(int)Talent.Gold]=2;
+            talents.ranks[(int)Talent.Souls]=control.ranks[(int)Talent.Souls]=3;
+            for(int i=0;i<720;i++)
+            {
+                var location=hero.position+Vector3.forward*10+Vector3.right*(i%3)*4;
+                Call("DropReward",location,1f,i%7+1,i%3+1);
+                control.Collect(expected,i%7+1,i%3+1);
+            }
+            Assert.AreEqual(3,Read<IList>("loot").Count);
+            Call("UpdateLoot",false,1f);
+            Assert.AreEqual(before,match.gold);
+            Call("UpdateLoot",true,.1f);
+            Call("UpdateLoot",true,.1f);
+            Assert.AreEqual(expected.gold,match.gold);
+            Assert.AreEqual(expected.souls,match.souls);
+            Assert.AreEqual(expected.xp,match.xp);
+            Assert.AreEqual(expected.earned,match.earned);
+            Assert.Zero(Read<int>("pickupCount"));
+            Assert.Zero(Read<IList>("loot").Count);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator LightningProtectsHeroWithoutFadingWarnings()
+        {
+            Call("Beam",hero.position+Vector3.left*3,hero.position+Vector3.right*3,2,1);
+            Call("ClearHeroView");
+            var arc=Read<Material>("lightningSkin");
+            Assert.IsTrue(arc.shader.isSupported);
+            Assert.AreEqual(1,arc.GetVector("_Focus").w);
+            var warning=(Material)typeof(Session).GetMethod("RuneMaterial",Private).Invoke(session,new object[]{3,0});
+            Assert.AreNotSame(arc,warning);
+            Assert.AreEqual(0,warning.GetVector("_Focus").w);
+            typeof(Session).GetField("planning",Private).SetValue(session,true);
+            Call("ClearHeroView");
+            Assert.AreEqual(0,arc.GetVector("_Focus").w);
+            typeof(Session).GetField("planning",Private).SetValue(session,false);
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator HealingIsLocalSingleUseAndCapped()
         {
             match.core.Hit(100);

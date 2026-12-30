@@ -125,7 +125,7 @@ namespace Astra
         {
             int rowCount=0;
             for(int k=0;k<6;k++) if(remainingByBreed[lane,k]>0) rowCount++;
-            int h=68+25*rowCount;
+            int h=103+25*rowCount;
             // Keep the twelve build buttons free, even on the curved maps.
             float x=lane<2?1008:438;
             float y=lane<2?46:670-h;
@@ -133,6 +133,7 @@ namespace Astra
             Text(x,y+3,232,directions[lane],16,Gold,true);
             Text(x,y+30,232,$"На поле  {onRoad[lane]}     В пути  {incoming[lane]}",13,Paper,true);
             Panel(x+14,y+57,204,1,Brass);
+            GateTip(lane,x,y+h-37);
             y+=60;
             for(int k=0;k<6;k++)
             {
@@ -154,6 +155,7 @@ namespace Astra
         void PlotPin(Plot p,Vector2 v,bool hover)
         {
             bool built=p.level>0;
+            if(built) MarkPurchase(p,v);
             bool focus=p==selected || hover;
             var hue=built?school[p.kind]:Muted;
             float radius=built?21:17;

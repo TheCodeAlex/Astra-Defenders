@@ -5,18 +5,43 @@ namespace Astra
 {
     sealed partial class Grove
     {
-        // Build the canopies with the existing palette and static batch for each corner.
+        // Two shallow pools away from the roads. Matches the ellipses in Glade.
+        static bool InPond(Vector3 p)
+        {
+            float sign=p.x>0?1:-1;
+            return new Vector2((p.x-sign*16)/4.3f,(p.z-sign*13)/2.9f).sqrMagnitude<1;
+        }
+
         void Crown(Vector3 p,float r,int k)
         {
+            int start=v.Count;
             float turn=Range(0,60);
             Round(p,r*.24f,r,.58f*r,k,7,turn);
             Round(p+up*.58f*r,r,r*.79f,.74f*r,k+1,7,turn);
             Round(p+up*1.32f*r,r*.79f,r*.36f,.42f*r,k+2,7,turn);
+            MarkLeaves(start);
         }
 
         void Orchard(int side)
         {
             int scheme=30+4*side;
+            if(side%2==0)
+            {
+                for(int i=0;i<36;i++)
+                {
+                    if(i%9<3) continue;
+                    var d=Rad(i*10);
+                    var p=new Vector3(16+4.4f*d.x,0,13+2.94f*d.z);
+                    Round(p,.19f+.065f*(i%4),.15f,.085f+.058f*(i%3),14+i%3,6,i*57);
+                    if(i%3!=0) continue;
+                    for(int j=0;j<5;j++)
+                    {
+                        var a=p-d*.32f+Rad(j*137)*.18f;
+                        Round(a,.024f,.013f,.38f+.09f*j,9,4);
+                        Round(a+up*(.38f+.09f*j),.045f,.036f,.16f,18,5);
+                    }
+                }
+            }
             // Tall silhouettes stay beyond the playable square. Low shrubs frame the paths.
             for(int i=0;i<19;i++)
             {
@@ -36,6 +61,7 @@ namespace Astra
                 var p=new Vector3(Range(8,47),.015f,Range(9,44));
                 // At a low camera angle shrubs by the keep must stay below the hero's cape emblem.
                 float scale=Range(.4f,.86f)*Mathf.Lerp(.44f,1,Mathf.InverseLerp(18,36,p.magnitude));
+                if(InPond(basis*p)) p+=right*6;
                 for(int j=0;j<3;j++)
                 {
                     var q=p+Rad(j*120+n*17)*scale*.76f;

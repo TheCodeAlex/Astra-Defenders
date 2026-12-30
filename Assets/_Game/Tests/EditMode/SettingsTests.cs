@@ -55,6 +55,22 @@ namespace Astra.Tests
             Assert.AreEqual(12.5f,Preferences.Scroll(12,-.5f));
         }
 
+        [Test] public void CameraImpulseIsOptInAndBounded()
+        {
+            PlayerPrefs.SetString(Key,"{\"sensitivity\":1.5}");
+            var old=Preferences.Read(Key);
+            Assert.AreEqual(0,old.shake);
+            old.shake=.61f;
+            old.Write(Key);
+            Assert.AreEqual(.61f,Preferences.Read(Key).shake,.0001f);
+            old.shake=3;
+            old.Clamp();
+            Assert.AreEqual(1,old.shake);
+            old.shake=float.NaN;
+            old.Clamp();
+            Assert.AreEqual(0,old.shake);
+        }
+
         [Test] public void CorrectInvalidPreferences()
         {
             var a=new Preferences{master=30,music=-1,effects=float.NaN,zoom=-2,sensitivity=9,width=0,height=1080};

@@ -23,7 +23,8 @@ namespace Astra
                 ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main=ps.main;
                 main.simulationSpace=ParticleSystemSimulationSpace.World;
-                main.maxParticles=96;
+                main.maxParticles=kind==1?256:96;
+                main.startSize3D=true;
                 main.gravityModifier=.65f;
                 main.startRotation3D=true;
                 var shape=ps.shape; shape.enabled=false;
@@ -33,7 +34,7 @@ namespace Astra
                 var renderer=obj.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode=ParticleSystemRenderMode.Mesh;
                 renderer.mesh=kind==1?iceCrystal:coreGem.GetComponent<MeshFilter>().sharedMesh;
-                renderer.sharedMaterial=kind==3?danger:elements[kind];
+                renderer.sharedMaterial=kind==3?danger:kind==1?elementSkin[1]:elements[kind];
                 renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 ps.Play();
             }
@@ -96,6 +97,12 @@ namespace Astra
             AnimateMeridian(hit);
             prismSkin.SetFloat(HeartHit,Mathf.Pow(hit,5)*.8f);
             baseSkin.SetVector(AttackSides,strikes);
+            damageOverlay.enabled=coreStage>0 || hit>0;
+            if(damageOverlay.enabled)
+            {
+                fractureSkin.SetVector(AttackSides,strikes);
+                fractureSkin.SetFloat("_Stage",coreStage);
+            }
             baseSkin.SetFloat(MarkLife,match.core.Value/rules.coreHP);
             for(int i=0;i<4-coreStage;i++)
             {
@@ -123,6 +130,7 @@ namespace Astra
                 if(stage>0 && worse)
                 {
                     coreAlarm=Time.time+3;
+                    CameraImpulse(.46f*(1-Mathf.InverseLerp(6,23,hero.position.magnitude)));
                     sound.Play(Cue.Alarm);
                     Shock(zero,5.5f,danger);
                     Sparks(coreGem.position,3,28,4);

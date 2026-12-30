@@ -58,7 +58,7 @@ namespace Astra
         {
             PreviewPose(-1);
             bringAlly=wallet.Depart(choice,map);
-            if(!isolated) wallet.Save();
+            SaveAccount();
             Load("Arena_01");
         }
 
@@ -107,11 +107,19 @@ namespace Astra
             VitalityHUD();
             bool waiting=match.phase==Phase.Waiting;
             Panel(470,18,340,58,HudGlass);
-            Text(470,17,340,$"ВОЛНА  {match.wave+1:D2} / {match.plans.Length}     •     {LaneNames()}",16,Paper,true);
+            string total=match.Endless?"∞":match.plans.Length.ToString();
+            Text(470,17,340,$"ВОЛНА  {match.wave+1:D2} / {total}     •     {LaneNames()}",16,Paper,true);
             string info=waiting?$"До атаки   {Mathf.CeilToInt(match.timer)} с"+(match.wave>0?"      [Пробел] начать":"      [E] построить башню"):
                 $"На поле   {foes.Count}      В пути   {match.pending}";
             Text(470,40,340,info,14,Gold,true);
-            for(int i=0;i<match.plans.Length;i++)
+            if(match.Endless)
+            {
+                float fraction=(match.wave%survival.bossEvery)/(float)survival.bossEvery;
+                Meter(488,68,304,fraction,Mint,3);
+                Diamond(792,69,6,Coral);
+                PayoutNotice(waiting);
+            }
+            else for(int i=0;i<match.plans.Length;i++)
             {
                 float x=490+300f*i/(match.plans.Length-1);
                 var color=i==match.wave?Gold:i<match.wave?Mint:match.plans[i].bossLane>=0?Coral:new Color(.38f,.46f,.58f);
@@ -142,8 +150,7 @@ namespace Astra
                 if(Mathf.Abs(px-heroX)<48 && Mathf.Abs(py-heroY+15)<29) continue;
                 Panel(px-27,py-2,54,9,Ink);
                 Meter(px-25,py,50,f.hp.Value/f.max,Coral,5);
-                if(f.slows.Count>0) Diamond(px-32,py+2,7,school[1]);
-                if(f.burnTicks>0) Diamond(px+32,py+2,7,school[0]);
+                StatusBadges(f.status,px,py-10,false);
                 if(f.strikeIn>0 && f.aimHero) Meter(px-25,py+8,50,1-f.strikeIn/f.StrikeDelay,Gold,3);
             }
             if(anchor.z>0) DirectionCue(heroX,heroY);

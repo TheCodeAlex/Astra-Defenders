@@ -8,12 +8,13 @@ namespace Astra
         static readonly string[] WeaponLabels={"Взмах меча  •  Ближний бой","Посох  •  Дальний бой",
             "Секира  •  Широкий удар","Арбалет  •  Быстрый выстрел"};
         static readonly string[] Ultimates={"Щит рассвета","Звездопад","Вихрь стали","Веер стрел"};
-        static readonly string[] UltimateInfo={
-            "Удар по кругу, +30 здоровья и −65% входящего урона на 5 с.",
-            "Удар по группе в направлении взгляда. Замедляет на 3 с.",
-            "Три круговых удара радиусом 6 м. Каждый восстанавливает 8 здоровья.",
-            "Пронзающий залп по всем целям в секторе 80° на дальность до 24 м."};
-        static readonly int[] Cooldowns={18,22,19,16};
+        static string SignatureInfo(int id,Signature s)=>id switch
+        {
+            0=>$"Круг {s.radius:0.#} м, +{s.heal} здоровья и −{(1-s.ShieldFactor)*100:0}% урона на {s.duration:0.#} с",
+            1=>$"Круг {s.radius:0.#} м, замедление на {s.Slow(false)*100:0}% на {s.duration:0.#} с",
+            2=>$"Ударов {s.hits} по кругу {s.radius:0.#} м, каждый даёт +{s.heal} здоровья",
+            _=>$"Пронзающий залп в секторе {s.angle}° на {s.radius:0.#} м"+(s.Mastered?"  •  +25% в центре":"")
+        };
         static string UltimateName(int id)=>Ultimates[id];
         bool RangedHero=>owner==1 || owner==3;
         float BaseDelay(int id)=>id switch {1=>.65f,2=>.94f,3=>.43f,_=>rules.attackDelay};

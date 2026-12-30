@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astra Defenders · Баланс кампании</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1323;color:#f8f2e3;font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1380px;margin:auto;padding:36px 4vw}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a,h3,.kicker{color:#f3c477}h1{font-size:clamp(22px,3vw,40px);margin:2px 0 8px}h2{font-size:22px;margin:0}h3{margin:0 0 5px;text-transform:uppercase;font-size:13px;letter-spacing:1px}p{color:#adbed1;margin:7px 0 13px}.kicker{font-weight:bold;letter-spacing:2px;font-size:12px;text-transform:uppercase}
+section,article{background:#121f32;border:1px solid #293953;border-radius:12px;padding:20px;margin-top:18px}button,select{font:inherit;color:#f8f2e3;background:#1a3045;border:1px solid #3e526a;border-radius:6px;cursor:pointer;padding:7px 12px}button:hover,select:hover{border-color:#f6cb83}button:focus-visible,select:focus-visible{outline:2px solid white;outline-offset:2px}button[aria-pressed=true]{color:#091623;background:#7de3ca;border-color:#7de3ca;font-weight:600}nav{display:flex;flex-wrap:wrap;gap:6px}
+.wrap{overflow:auto}table{width:100%;text-align:right;border-collapse:collapse;white-space:nowrap}td,th{padding:10px 12px;border-bottom:1px solid #263a50}th{font-size:13px;color:#a6bad2;font-weight:500}td:first-child,th:first-child{text-align:left;padding-left:2px}tr:last-child td{border-bottom:0}td:first-child{color:#86e2d3;font-weight:600}
+.grid{display:grid;grid-template-columns:108px repeat(10,minmax(62px,1fr));align-items:center;gap:6px;min-width:800px;text-align:center;padding:5px 3px}.grid b{text-align:left;font-size:14px}.grid span{font-size:12px;color:#cfdded}
+.grid button{padding:12px 3px;border:1px solid transparent;font-size:14px;color:#fff}.grid button:hover,.grid button.sel{border-color:#ffe0a6;box-shadow:inset 0 0 0 1px #ffe0a6}.grid button.sel{font-weight:700}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:18px}.pill{border-radius:24px;padding:4px 11px;background:#1a3e41;color:#8ce3c8;font-size:13px}.bar{height:8px;background:#283950;border-radius:9px;overflow:hidden;margin:6px 0 15px}.bar div{height:100%;border-radius:inherit}.stat{display:grid;grid-template-columns:1fr auto;gap:9px 16px}.stat span{color:#b4c6de}footer{margin-top:20px;font-size:13px;color:#a6bad2}small{color:#9eafcd;font-size:13px}
+@media(max-width:820px){main{padding:18px 12px}.split{display:block}section,article{padding:14px}button{padding:6px 8px}nav{gap:4px}}
+</style>
+<main>
+<header><div><div class="kicker">Astra Defenders &nbsp; / &nbsp; Кампания</div><h1>Баланс четырёх героев</h1></div><a href="Balance120.csv" download>Скачать результаты CSV</a></header>
+<p id="intro"></p>
+<section><div class="row"><h2>Итоги кампании</h2><small>Победы без экипировки, питомцев и компаньонов</small></div>
+<div class="wrap"><table><thead><tr><th>Герой</th><th>Побед</th><th>Время</th><th>Ядро, среднее</th><th>Минимум</th><th>Гибели</th><th>Урон героя</th><th>Золото</th></tr></thead><tbody id="summary"></tbody></table></div></section>
+<section>
+<div class="row"><nav id="chapters"></nav><select aria-label="Показатель для сравнения" id="metric"></select></div>
+<p id="explain"></p>
+<div class="wrap"><div class="grid" id="grid"></div></div>
+<small>Выберите ячейку, чтобы увидеть подробности боя. Цвет отражает величину показателя внутри главы.</small>
+</section>
+<div class="split" aria-live="polite">
+<article id="details"></article><article id="damage"></article>
+</div>
+<footer>Автоматические бои Unity PlayMode. У каждого героя свой новый профиль. Сценарий покупает башни по обычным ценам, сам выбирает карты, прицеливается и активирует доступное умение. Время включает передышки между волнами. Перед первой постройкой ожидание пропущено. Время в таблице округлено до секунд. Урон осколков, орбит и горения учтён у героя. Прямой урон башен показан отдельно от дополнительного урона реакций. Опыт ограничен 10-м уровнем героя. В CSV включены все записанные попытки.</footer>
+</main>
+<script>
+const data=/*DATA*/null;
+const el=id=>document.getElementById(id);
+const heroes=['Рыцарь','Маг','Варвар','Следопыт'], maps=['Лесной бастион','Ледяной перевал','Огненная кальдера'];
+const wins=data.rows.filter(r=>r.outcome==='Victory'), levels=Object.keys(data.titles);
+const sum=(list,k)=>list.reduce((s,r)=>s+(+r[k]),0);
+const dmg=['squadDamage','fireDamage','iceDamage','lightningDamage','reactionDamage'];
+const total=r=>dmg.reduce((s,k)=>s+(+r[k]),0);
+const fmt=n=>Math.round(n).toLocaleString('ru-RU');
+const pct=(n,d)=>(d?100*n/d:0).toFixed(1).replace('.',',')+'%';
+const time=n=>{let s=Math.round(n);return Math.floor(s/60)+'∶'+String(s%60).padStart(2,'0')};
+const metrics={core:'Здоровье Ядра',seconds:'Время боя',deaths:'Гибели героя',cards:'Выбрано карт',towers:'Башни',upgrades:'Улучшения',ultimates:'Способность ПКМ',thermalShock:'Термический шок',overload:'Перегрузка',fracture:'Раскол',villageGold:'Золото',heroXp:'Опыт'};
+let chosen=wins.reduce((a,b)=>+a.core<+b.core?a:b),chapter=Math.floor(levels.indexOf(chosen.level)/10);
+el('intro').textContent=levels.length+' уровней   ·   '+wins.length+' побед за '+data.rows.length+' попыток   ·   '+fmt(sum(wins,'kills'))+' побеждённых врагов';
+heroes.forEach((name,i)=>{
+ const r=wins.filter(t=>+t.hero===i),secs=Math.round(sum(r,'seconds'));
+ const info=[name,r.length,Math.floor(secs/3600)+' ч '+Math.floor(secs%3600/60)+' мин',fmt(sum(r,'core')/r.length),fmt(Math.min(...r.map(t=>+t.core))),sum(r,'deaths'),pct(sum(r,'squadDamage'),r.reduce((n,t)=>n+total(t),0)),fmt(sum(r,'villageGold'))];
+ el('summary').insertAdjacentHTML('beforeend','<tr>'+info.map(t=>'<td>'+t+'</td>').join('')+'</tr>');
+});
+Object.entries(metrics).forEach(([key,name])=>el('metric').add(new Option(name,key)));
+el('metric').onchange=render;
+maps.forEach((name,i)=>{
+ let b=document.createElement('button');b.textContent=name;el('chapters').append(b);
+ b.onclick=()=>{chapter=i;chosen=wins.find(t=>t.hero===chosen.hero&&t.level===levels[10*i+levels.indexOf(chosen.level)%10]);render()};
+});
+function render(){
+ [...el('chapters').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===chapter)));
+ const ids=levels.slice(chapter*10,chapter*10+10),k=el('metric').value;
+ const scores=wins.filter(t=>ids.includes(t.level)).map(t=>+t[k]);
+ const lo=Math.min(...scores),hi=Math.max(...scores),txt=v=>k==='seconds'?time(v):fmt(v);
+ el('explain').textContent=metrics[k]+'   ·   '+(lo===hi?'У всех одинаково':txt(lo)+' — '+txt(hi))+'   ·   '+(k==='core'?'из 1 000 HP':k==='seconds'?'минуты и секунды':'за один бой');
+ const grid=el('grid');grid.innerHTML='<span>Уровень</span>'+ids.map((id,j)=>'<span title="'+data.titles[id]+'">'+(j===9?'✦ ': '')+(j+1)+'</span>').join('');
+ heroes.forEach((name,i)=>{
+   grid.insertAdjacentHTML('beforeend','<b>'+name+'</b>');
+   ids.forEach(id=>{
+     const r=wins.find(t=>+t.hero===i&&t.level===id),v=+r[k],f=lo===hi ? .5 : (v-lo)/(hi-lo);
+     const b=document.createElement('button');
+     b.style.background=k==='deaths'?'hsl(12,48%,'+(18+f*21)+'%)':k==='core'&&v<800?'#9a482d':'hsl('+(206-34*f)+',51%,'+(17+f*14)+'%)';
+     b.textContent=txt(v);b.title=name+' · '+data.titles[id]+' · '+b.textContent;b.setAttribute('aria-label',b.title);
+     if(r===chosen)b.className='sel';
+     b.onclick=()=>{chosen=r;grid.querySelector('.sel')?.classList.remove('sel');b.className='sel';detail()};
+     grid.append(b);
+   });
+ });detail();
+}
+function detail(){
+ const r=chosen;
+ const pairs=[['Здоровье Ядра',fmt(r.core)+' / 1 000'],['Волн и врагов',r.waves+' / '+r.kills],['Карт и активаций ПКМ',r.cards+' / '+r.ultimates],['Огонь · лёд · молния',r.fire+' · '+r.ice+' · '+r.lightning],['Улучшения башен',r.upgrades],['Гибели героя',r.deaths],['Золото деревни','+'+r.villageGold],['Опыт и уровень','+'+r.heroXp+' · ур. '+r.heroLevel],['Сундуки и полевая добыча',r.chests+' / '+r.fieldUnits+' ед.'],['Предмет для героя',heroes[r.gearHero]+' · '+['обычный','редкий','эпический'][r.gearRarity]]];
+ el('details').innerHTML='<div class="row"><h3>'+heroes[r.hero]+' · '+time(r.seconds)+'</h3><span class="pill">Победа · '+r.attempt+'-я попытка</span></div><h2>'+data.titles[r.level]+'</h2><p>'+maps[chapter]+' · '+(+r.level.slice(-2))+'/10</p><div class="stat">'+pairs.map(([label,val])=>'<span>'+label+'</span><b>'+val+'</b>').join('')+'</div>';
+ let html='<div class="row"><h3>Источники урона</h3><b>'+fmt(total(r))+'</b></div><p>Учтено здоровье, фактически потерянное целями</p>';
+ dmg.forEach((key,i)=>{
+   const c=['#80e4c3','#f69b64','#7dd5ff','#b799ef','#f3c477'][i];
+   html+='<div class="row"><span>'+['Герой','Огненные башни','Ледяные башни','Башни молнии','Реакции'][i]+'</span><b>'+fmt(r[key])+' · '+pct(r[key],total(r))+'</b></div><div class="bar"><div style="background:'+c+';width:'+100*r[key]/total(r)+'%"></div></div>';
+ });
+ el('damage').innerHTML=html+'<h3>Срабатывания</h3>Шок '+r.thermalShock+' &nbsp; · &nbsp; Перегрузка '+r.overload+' &nbsp; · &nbsp; Раскол '+r.fracture;
+}
+render();
+</script></html>

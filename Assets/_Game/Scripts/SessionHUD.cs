@@ -156,6 +156,15 @@ namespace Astra
         void NoticeHUD()
         {
             int y=117;
+            if(ally)
+            {
+                Panel(20,y,220,32,HudGlass);
+                Emblem(allyMember.Rig+1,39,y+15,24);
+                Text(58,y,113,allyMember.title+(allyRank>0?"  +"+allyRank:""),14,tints[allyMember.Tint]);
+                Text(162,y,72,allyDelay>0?$"{allyDelay:0.0} с":"Готов",12,Paper,true);
+                Meter(57,y+26,170,1-allyDelay/allyStats.period,tints[allyMember.Tint],2);
+                y+=36;
+            }
             if(profile.favorite!=Favorite.None){PetStatus(y);y+=47;}
             if(healUntil>Time.time || coreAlarm>Time.time)
             {
@@ -182,6 +191,7 @@ namespace Astra
                 Text(151,y-1,83,"+"+gainSouls,15,new Color(Lilac.r,Lilac.g,Lilac.b,a));
                 y+=31;
             }
+            if(stage!=null) y=TreasureNotice(y);
             SkillStatus(y);
         }
 
@@ -259,10 +269,12 @@ namespace Astra
                 Panel(40,y,320,78,active?Ocean:new Color(.055f,.102f,.16f));
                 Panel(40,y,3,78,c);
                 Portrait(42,y+1,76,k,1);
-                Text(120,y+6,115,names[k],18,c);
-                Text(208,y+7,146,can?t.cost+" зол.":"Не хватает "+(t.cost-match.gold),15,can?Gold:Coral,true);
+                Text(120,y+1,115,names[k],17,c);
+                Text(208,y+2,146,can?t.cost+" зол.":"Не хватает "+(t.cost-match.gold),15,can?Gold:Coral,true);
                 float damage=t.damage*(1+talents.Bonus(Talent.Engineer));
-                Text(120,y+39,236,$"{damage:0.#} урона   •   {t.range} м   •   {t.cooldown:0.##} с",14,Paper);
+                Text(120,y+26,236,$"{damage:0.#} урона   •   {t.range} м   •   {t.cooldown:0.##} с",14,Paper);
+                string ability=k==0?$"Взрыв {t.effect:0.#} м":k==1?$"Замедление {t.effect*100:0}%":$"Целей {t.effect}";
+                Text(120,y+48,231,$"{PrimaryDps(t):0.#} урона/с   •   {ability}",13,c);
                 if(can && GUI.Button(rect,GUIContent.none,GUIStyle.none) && Build(plot,k,level)) { PreviewRange(); return; }
             }
             if(Button(40,top+85+rows*88,320,"Снять выбор")) ClearPlot();
@@ -300,8 +312,8 @@ namespace Astra
             Text(272,311,86,last?"Макс.":"Ур. "+(n+1),14,c,true);
             void Pair(int i,string title,float a,float b,string units="")
             {
-                float y=339+i*26;
-                if(i%2==0) Panel(39,y,322,26,Ocean);
+                float y=336+i*22;
+                if(i%2==0) Panel(39,y,322,22,Ocean);
                 Text(45,y-1,144,title,15,Paper);
                 Text(189,y-1,78,$"{a:0.##}{units}",15,Paper,true);
                 Text(272,y-1,86,last?"—":$"{b:0.##}{units}",15,b==a?Muted:c,true);
@@ -313,6 +325,7 @@ namespace Astra
             if(kind==0) Pair(3,"Радиус взрыва",current.effect,next.effect," м");
             if(kind==1) Pair(3,"Замедление",current.effect*100,next.effect*100,"%");
             if(kind==2) Pair(3,"Целей в цепи",current.effect,next.effect);
+            Pair(4,"Урон/с по цели",PrimaryDps(current),PrimaryDps(next));
             if(last) Text(24,457,352,"Улучшения завершены",17,Mint,true);
             else if(match.gold<next.cost)
                 Text(24,457,352,$"Цена {next.cost}   •   Не хватает {next.cost-match.gold} зол.",16,Coral,true);
@@ -323,9 +336,12 @@ namespace Astra
         void Results()
         {
             Panel(-1500,-1200,4300,3100,new Color(.01f,.015f,.05f,.64f));
+            if(match.Endless){EndlessResults();return;}
             bool won=match.phase==Phase.Victory;
-            bool rewarded=won && !testRun;
+            bool rewarded=won && !testRun && !saveError;
             if(rewarded) GUI.matrix*=Matrix4x4.Translate(new Vector3(0,-62,0));
+            if(stage!=null && !testRun && !saveError) LootSummary();
+            DamageReport(rewarded?147:100);
             Frame(360,92,560,rewarded?650:514,won?Mint:Coral);
             string award=testRun?"Тестовый матч   •   Прогресс не сохранён":"Уровень героя не изменился";
             if(rewarded)
@@ -333,9 +349,10 @@ namespace Astra
                     (awardedXP>0?"   •   +"+awardedXP+" опыта":"   •   Макс. уровень")+
                     (profile.Level==3 && previousLevel<3?"   •   Открыта ПКМ":"");
             Text(360,104,560,award,16,won?Gold:Muted,true);
-            Text(360,144,560,won?"Бастион защищён":"Ядро разрушено",32,won?Mint:Coral,true);
+            string victory=stage?.boss==true && rewarded?(stage.chapter==chapters.Length-1?"Кампания пройдена":"Глава завершена"):"Бастион защищён";
+            Text(360,144,560,won?victory:"Ядро разрушено",32,won?Mint:Coral,true);
             int seconds=(int)match.seconds;
-            Text(360,199,560,$"{MapNames[(int)map]}   •   Волна {match.wave+1} / {match.plans.Length}   •   {seconds/60:D2}:{seconds%60:D2}",17,Gold,true);
+            Text(360,199,560,$"{stage?.title??MapNames[(int)map]}   •   Волна {match.wave+1} / {match.plans.Length}   •   {seconds/60:D2}:{seconds%60:D2}",17,Gold,true);
             void Stat(int row,string name,string value)
             {
                 float y=250+row*34;
@@ -345,25 +362,31 @@ namespace Astra
             }
             Stat(0,"Уничтожено врагов",match.kills.ToString());
             Stat(1,"Суммарный урон",$"{match.dealt:0}");
-            if(rewarded) Stat(2,"В казну деревни",$"+{VillageLedger.Reward(map)} золота");
+            if(rewarded) Stat(2,"В казну деревни",$"+{receipt?.gold??VillageLedger.Reward(map)} золота");
             else Stat(2,"Уровень в этом бою",talents.Level.ToString());
             Stat(3,"Собрано душ",match.souls.ToString());
-            Stat(4,"Золото на башни",match.earned.ToString());
+            TowerExpenses(out int construction,out int improvements);
+            Stat(4,"Затраты на башни / улучшения",$"{construction} / {improvements}");
             Stat(5,"Построено башен / улучшений",$"{match.built} / {match.upgraded}");
             Stat(6,"Здоровье Ядра",$"{Mathf.CeilToInt(match.core.Value)} / {rules.coreHP}");
-            Text(360,489,560,(newBest?"Новый рекорд   •   ":"Рекорд   •   ")+BestLabel(choice),14,Gold,true);
+            var result=(newBest?"Новый рекорд   •   ":"Рекорд   •   ")+BestLabel(choice);
+            if(stage!=null) result=testRun?"Тест без наград":!won?$"{MapNames[NextStage().chapter]}   •   Доступен уровень {NextStage().order}":
+                receipt?.first==true?$"Первая победа   •   Включая +{stage.firstGold} золота":"Повторное прохождение";
+            Text(360,489,560,result,14,Gold,true);
             if(rewarded)
             {
                 var shade=rareColors[prize.rarity];
                 string breakdown=profile.Max?profile.Progress:
                     $"Карта +{HeroProfile.BaseReward+50*(int)map}   •   Ядро +{HeroProfile.CoreBonus(match.core.Value/rules.coreHP)}   •   Башни +{HeroProfile.TowerBonus(match.built)}";
+                if(stage!=null && !profile.Max) breakdown=$"Ядро {match.core.Value/rules.coreHP:P0}   •   Башен {match.built}";
                 Text(395,519,325,breakdown,14,Paper);
                 if(!profile.Max) Text(720,519,165,profile.Progress,15,Mint,true);
                 Meter(395,550,490,profile.Max?1:(profile.experience%HeroProfile.Step)/(float)HeroProfile.Step,Mint);
                 Frame(394,572,492,77,shade);
                 LootIcon(prize,399,573,72);
                 Text(481,576,392,lootNames[prize.hero,prize.slot]+"   •   "+rareNames[prize.rarity],17,shade);
-                Text(481,607,395,HeroNames[prize.hero]+"   •   "+prize.Trait+"   •   ×"+profiles[prize.hero].Copies(prize),14,Paper);
+                Text(481,607,395,HeroNames[prize.hero]+"   •   "+(awardedItem==null?prize.Trait:PowerText(awardedItem))+"   •   "+
+                    (awardedItem?.pending==true?"Резерв":receipt?.stored==true || classicStored?"На складе":"×"+profiles[prize.hero].Copies(prize)),14,Paper);
                 for(int i=0;i<5;i++)
                 {
                     float t=Mathf.Repeat(i*.23f+Time.unscaledTime*.54f,1);
@@ -372,7 +395,9 @@ namespace Astra
                 }
             }
             int buttonsY=rewarded?666:524;
-            if(Button(394,buttonsY,238,"Ещё раз")) Load("Arena_01");
+            string action=stage==null?"Ещё раз":NextStage().chapter!=stage.chapter?MapNames[NextStage().chapter]:
+                NextStage()==stage?"Пройти снова":$"К уровню {NextStage().order}";
+            if(Button(394,buttonsY,238,action)) ContinueBattle();
             if(Button(648,buttonsY,238,"В деревню")) Load("MainMenu");
         }
     }

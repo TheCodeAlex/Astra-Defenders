@@ -34,8 +34,6 @@ namespace Astra
             isolated=Application.isBatchMode || System.Array.IndexOf(args,"-astraSmoke")>=0 || System.Array.IndexOf(args,"-astraMix")>=0 ||
                      System.Array.IndexOf(args,"-astraLoad")>=0;
             prefs=isolated?new Preferences():Preferences.Read();
-            if(!isolated)
-                for(int i=0;i<records.Length;i++) records[i]=BestRun.Read(recordKeys[i]);
             cameraRange=prefs.zoom;
             // Unity can restore the old platform quality index (1, now Medium)
             // independently of the game's own preferences.
@@ -152,7 +150,11 @@ namespace Astra
             UpdatePortraits();
             AimCrossbow();
             AnimateRunes();
-            if(inVillage) AnimateTown();
+            if(inVillage)
+            {
+                AnimateTown();
+                if(Application.isFocused) CursorState();
+            }
             FollowPet(Time.deltaTime);
             if(!menu) AnimateLoot();
             ClearHeroView();
@@ -240,22 +242,24 @@ namespace Astra
             Slider(237,356,"Эффекты",ref draft.effects);
             Slider(237,428,"Интерфейс",ref draft.ui);
             Text(678,164,335,"КАМЕРА",16,Gold);
-            Slider(678,203,"Чувствительность мыши",ref draft.sensitivity,.25f,2.5f);
-            Slider(678,261,"Расстояние",ref draft.zoom,Preferences.Near,Preferences.Far,true);
-            Text(678,331,335,"ЭКРАН",16,Gold);
+            Slider(678,196,"Чувствительность мыши",ref draft.sensitivity,.25f,2.5f);
+            Slider(678,250,"Расстояние",ref draft.zoom,Preferences.Near,Preferences.Far,true);
+            Slider(678,304,"Тряска при ударах",ref draft.shake);
+            Text(678,361,335,"ЭКРАН",16,Gold);
             int count=QualitySettings.names.Length;
             string qualityLabel=QualitySettings.names[draft.quality] switch {
                 "Low"=>"Низкое","Medium"=>"Среднее","High"=>"Высокое","Ultra"=>"Ультра",
                 _=>QualitySettings.names[draft.quality]};
-            int q=Cycle(678,376,"Качество",qualityLabel);
+            int q=Cycle(678,398,"Качество",qualityLabel);
             draft.quality=(draft.quality+count+q)%count;
             int index=sizes.IndexOf(new Vector2Int(draft.width,draft.height));
-            int step=Cycle(678,425,"Разрешение",$"{draft.width} × {draft.height}");
+            int step=Cycle(678,441,"Разрешение",$"{draft.width} × {draft.height}");
             var res=sizes[(index+step+sizes.Count)%sizes.Count];
             draft.width=res.x;draft.height=res.y;
-            if(Cycle(678,474,"Режим",draft.fullscreen?"Полный экран":"Окно")!=0) draft.fullscreen=!draft.fullscreen;
-            Text(237,517,372,"Дальность камеры меняется колесом мыши",15,Muted);
-            if(Cycle(678,523,"Счётчик FPS",draft.showFPS?"Включён":"Выключен")!=0)
+            if(Cycle(678,484,"Режим",draft.fullscreen?"Полный экран":"Окно")!=0) draft.fullscreen=!draft.fullscreen;
+            Text(237,503,372,"Колесо мыши меняет дальность камеры.",15,Muted);
+            Text(237,530,372,"Тряска выключена при значении 0%.",15,Muted);
+            if(Cycle(678,527,"Счётчик FPS",draft.showFPS?"Включён":"Выключен")!=0)
                 draft.showFPS=!draft.showFPS;
             if(Button(234,575,242,"По умолчанию"))
             {

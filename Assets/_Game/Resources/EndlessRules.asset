@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06a30ef9b76a4ce091ca7f57e846c411, type: 3}
+  m_Name: EndlessRules
+  m_EditorClassIdentifier:
+  bossEvery: 5
+  crowdLimit: 64
+  waveLimit: 144
+  healthStep: 0.074
+  damageStep: 0.042
+  bossStep: 0.3
+  eliteStep: 0.65
+  countStep: 4
+  breakTime: 12
+  waveGold: {x: 3, y: 4, z: 5}
+  bossGold: {x: 9, y: 12, z: 16}
+  bonusLimit: {x: 3, y: 4, z: 5}
+  raiseEvery: 5
+  lootEvery: 5

@@ -118,11 +118,11 @@ def shop(id,roof,accent):
             x=1.36+j*.4
             cone(x,-3.36,1.1,.16,.18,.31,pick([18,13,10,19]) if id==0 else 6)
             cone(x,-3.36,1.41,.096,.086,.14,8)
-shop(0,[18,19,18],19);save("HavenSchool",(-11.6,8.85,0),.53)
-shop(1,[9,10,9],10);save("HavenSmith",(11.6,8.85,0),-.53)
+shop(0,[18,19,18],19);save("HavenSchool",(-17.6,8.85,0),.53)
+shop(1,[9,10,9],10);save("HavenSmith",(17.6,8.85,0),-.53)
 shop(2,[12,13,12],13);save("HavenInn",(0,15,0))
-shop(3,[15,16,15],16);save("HavenGarden",(14,-4.75,0),-1.26)
-shop(4,[30,31,30],30);save("HavenHall",(-14,-4.75,0),1.26)
+shop(3,[15,16,15],16);save("HavenGarden",(20,-4.75,0),-1.26)
+shop(4,[30,31,30],30);save("HavenHall",(-20,-4.75,0),1.26)
 for i,(r,c) in enumerate([(2.81,1),(2.62,6),(2.54,2),(2.21,7),(2.13,0)]):
     cone(0,0,i*.101,r,r-.04,.104,c,32)
 for i in range(32):
@@ -161,10 +161,10 @@ def flower(x,y,z,r,k):
     oval(x,y-.034,z,.67*r,.51*r,.67*r,7,7)
 
 for id,(name,cloth,trim,hair,skin,wx,wy) in enumerate([
- ("Aphelia",18,20,4,24,-8.4,4),
- ("Brian",21,6,6,23,8.4,4),
- ("Drake",30,10,21,24,-8.4,-5.7),
- ("Elissa",15,17,5,24,8.4,-5.7)]):
+ ("Aphelia",18,20,4,24,-14.4,4),
+ ("Brian",21,6,6,23,14.4,4),
+ ("Drake",30,10,21,24,-14.4,-5.7),
+ ("Elissa",15,17,5,24,14.4,-5.7)]):
     scholar,smith,officer,keeper=[id==t for t in range(4)]
     w=[.34,.455,.385,.335][id]
     def part(label,x=0,y=0,z=0):save(name+label,(wx+x,wy+y,z))
@@ -306,19 +306,21 @@ for id,(name,cloth,trim,hair,skin,wx,wy) in enumerate([
         part("Right" if s==1 else "Left",s*(w+.084),0,1.41)
 # Four open routes, a northern mill and a fenced orchard.
 box(0,0,-.31,90,90,.5,16)
-for i in range(-22,23):
+for i in range(-28,29):
     for j in range(-24,25):
         x=i*.75+(j%2)*.375;y=j*.62
         r=math.hypot(x,y)
-        lane=abs(abs(y+.52)-abs(x)*.57)
-        if r<4.64 or (abs(x)<1.86 and abs(y)<16) or (lane<1.38 and abs(x)<12) or (abs(abs(x)-8)<1.14 and abs(y)<6.2):
+        lane=abs(abs(y+.52)-min(abs(x),8)*.57)
+        # Twin arcades lead to the relocated shops without stretching any paving stones.
+        side=abs(abs(x)-14.25)<1.17 and abs(y)<6.6
+        if r<4.64 or (abs(x)<1.86 and abs(y)<16) or side or (lane<1.38 and abs(x)<16.6) or (abs(abs(x)-8)<1.14 and abs(y)<6.2):
             c=pick([25,26,26,3]) if r<4.68 else pick([26,26,26,25,26])
             box(x,y,-.089+rng.uniform(-.009,.009),.72,.59,.16,c,0,0,rng.uniform(-.038,.038))
         elif rng.random()<.30:
             for k in range(3):cone(x+rng.uniform(-.22,.22),y,-.07,.08,.008,rng.uniform(.19,.42),pick([15,16,17]),3)
             if rng.random()<.48:gem(x,y,.23,.09,pick([8,10,20,7]))
 # A small apple seller's cart to the west and sacks of grain by the fence
-for x,y in [(-10.7,-9.6),(10.7,-9.6)]:
+for x,y in [(-16.7,-9.6),(16.7,-9.6)]:
     box(x,y,.49,1.78,.81,.76,22)
     for j in range(4):box(x,y-.43,.25+.18*j,1.87,.06,.12,23)
     for s in (-1,1):box(x+s*.88,y,.59,.08,.91,.94,5)
@@ -333,14 +335,14 @@ for i in range(56):
 save("HavenSquare")
 # Fruit trees, painted fences and the forest rim
 for s in [-1,1]:
-    for x,y in [(8.8,-13.7),(12,-9),(6,11),(12,11),(11,-13),(16,1),(15,6),(15,-5),(7,15),(4,-17)]:
+    for x,y in [(8.8,-13.7),(18,-9),(11.8,11.65),(18,11),(14,-13),(22,1),(21,6),(21,-5),(7,15),(4,-17)]:
         cone(s*x,y,-.1,.327,.20,2.77,22)
         for k in range(6):
             a=k*2.39
             oval(s*x+sin(a),y+cos(a),2.71+.28*k,1.51,1.32,1.23,pick([15,16,16]),7)
             for t in range(3):gem(s*x+sin(a+t*.27)*2.21,y+cos(a+t*.27)*2.18,2.7+.28*k,.144,pick([10,7]))
     for y in [-12.8,11.9]:
-        for j in range(9):
+        for j in range(14):
             x=s*(2.75+j*1.12)
             box(x,y,.51,.155,.14,1.1,22)
             for z in [.36,.86]:box(x,y,z,1.13,.095,.12,23)
@@ -348,21 +350,21 @@ for s in [-1,1]:
             if j%2==1:lantern(x,y,1.05)
     for i in range(26):
         a=i*pi/26
-        x,y=s*19*sin(a),19*cos(a)
+        x,y=s*25*sin(a),19*cos(a)
         h=rng.uniform(4.8,9.5)
         cone(x,y,-.1,.42,.18,h*.72,5)
         for j in range(4):cone(x,y,h*(.18+j*.16),h*(.35-.048*j),.02,h*.41,[15,16,15,16][j],9)
     for i in range(12):
         a=i*pi/12
-        cone(26*s*sin(a),26*cos(a),-2,9,.5,rng.uniform(12,21),pick([1,2,12]),6)
+        cone(33*s*sin(a),26*cos(a),-2,9,.5,rng.uniform(12,21),pick([1,2,12]),6)
 save("HavenPines")
 # Pinwheel on the mill, herb beds and garlands
 for s in [-1,1]:
     for z in [0,1.05,2.1]:
-        box(s*11.83,z-1.6,.27,1.14,1.16,.54,22)
+        box(s*17.83,z-1.6,.27,1.14,1.16,.54,22)
         for i in range(3):
-            oval(s*11.84,-1.98+z+i*.36,.58,.54,.24,.34,15,7)
-            flower(s*11.44,-1.98+z+i*.36,.91,.107,pick([7,20,10]))
+            oval(s*17.84,-1.98+z+i*.36,.58,.54,.24,.34,15,7)
+            flower(s*17.44,-1.98+z+i*.36,.91,.107,pick([7,20,10]))
     for y in [-12.25,8.35]:
         for x in [3.15,8.13]:
             cone(s*x,y,0,.135,.084,4.32,22)
@@ -388,7 +390,7 @@ save("HavenWindmill",(0,11.58,4.78))
 for z,w,d,h,c in [(.29,.64,.59,.58,22),(.65,.75,.54,.17,1),(.81,.37,.31,.33,1),(.983,.892,.408,.157,2),(1.074,.96,.46,.075,3)]:
     box(0,0,z,w,d,h,c)
 box(0,-.056,1.14,.384,.172,.07,28)
-save("HavenAnvil",(8.94,3.20,0))
+save("HavenAnvil",(14.94,3.20,0))
 bpy.data.libraries.write(str(root/"ArtSource/Starfall.blend"),{scene},compress=True)
 objs=list(scene.objects)
 bpy.data.batch_remove(ids=[scene]+objs+[o.data for o in objs]+mats)

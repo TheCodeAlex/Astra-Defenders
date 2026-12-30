@@ -7,10 +7,14 @@ namespace Astra
     public partial class Session
     {
         static readonly Vector3 Centre=new(180,0,0);
-        static readonly Vector3[] Stops={zero,new(-8.4f,0,4),new(8.4f,0,4),new(-8.4f,0,-5.7f),new(8.4f,0,-5.7f)};
-        static readonly string[] Services={"Портал","Наставница","Кузнец","Рекрутер","Зоолог"};
-        static readonly string[] TownNames={"Врата Астры","Афелия","Брайн","Дрейк","Элисса"};
-        readonly Transform[] locals=new Transform[Stops.Length];
+        Vector3 DepotDoor=>InTown(account.village.lots[0].Door)-Centre;
+        const int Architect=6;
+        const float PlazaScale=1.6f;
+        readonly Vector3[] Stops={zero,new(-21,0,9),new(21,0,9),new(-23,0,-6),new(23,0,-6),new(10.2f,0,-6.5f),new(-9.45f,0,-5.06f)};
+        static readonly Vector3 AnvilPoint=new(21.54f,0,8.2f);
+        static readonly string[] Services={"Портал","Наставница","Кузнец","Рекрутер","Зоолог","Садовник","Строитель"};
+        static readonly string[] TownNames={"Врата Астры","Афелия","Брайн","Дрейк","Элисса","Мирон","Торен"};
+        readonly Transform[] locals=new Transform[TownNames.Length];
         float azimuth,tilt=25,townZoom=1,stageClip;
         // Carry the current balance across scene loads. Cold starts use the persisted ledger.
         static VillageLedger travelWallet;
@@ -18,7 +22,7 @@ namespace Astra
         bool inVillage,walking;
         int visiting=-1,client;
         Lesson lesson;
-        Vector3 stage;
+        Vector3 stageCamera;
         Transform traveller,gate,gateLight,footRing;
         Animator walker;
         MeshRenderer gateRenderer;
@@ -28,24 +32,34 @@ namespace Astra
         {
             if(inVillage) return;
             inVillage=true;
-            stage=view.transform.position;
+            ignoreLookThrough=Time.frameCount+1;
+            stageCamera=view.transform.position;
             stageClip=view.nearClipPlane;
             void Building(string key,float x,float z,float yaw=0)
             {
                 var art=forge.Mount(transform,"Haven"+key,Centre+right*x+forward*z,Quaternion.Euler(0,yaw,0));
+                if(key is "Square" or "Pines" or "Garlands") art.transform.localScale=new Vector3(PlazaScale,1,PlazaScale);
                 if(key is not ("Square" or "Anvil" or "Garlands" or "Pines")) scenery.Add(art);
+                if(key is "Smith" or "School" or "Garden" or "Hall" or "Inn" or "Garlands")
+                    LightFacade(art,key=="Garlands");
             }
             Building("Square",0,0);
             Building("Pines",0,0);
             Building("Garlands",0,0);
             Pollen(Centre);
-            Building("School",-11.6f,8.85f,-30);
-            Building("Smith",11.6f,8.85f,30);
-            Building("Inn",0,15);
-            Building("Hall",-14,-4.75f,-72);
-            Building("Garden",14,-4.75f,72);
-            Building("Anvil",8.94f,3.2f);
-            mill=forge.Mount(transform,"HavenWindmill",Centre+new Vector3(0,4.78f,11.58f),Quaternion.identity).transform;
+            Building("School",-24.65f,14.4f,-30);
+            Building("Smith",24.65f,14.4f,30);
+            Building("Inn",0,22.2f);
+            Building("Hall",-30,-6.2f,-72);
+            Building("Garden",30,-6.2f,72);
+            blueprints=Resources.Load<BuildingCatalog>("BuildingCatalog");
+            ResidentialRows();
+            PlaceGardener();
+            PlaceArchitect();
+            DrawLots();
+            Building("Anvil",AnvilPoint.x,AnvilPoint.z);
+            LightSquare();
+            mill=forge.Mount(transform,"HavenWindmill",Centre+new Vector3(0,4.78f,18.78f),Quaternion.identity).transform;
             gateRenderer=forge.Mount(transform,"HavenGate",Centre,Quaternion.identity);
             gate=gateRenderer.transform;
             sightShader=Resources.Load<Shader>("Sightline");
@@ -60,6 +74,7 @@ namespace Astra
             PopulateTown();
             footRing=Symbol(transform,Centre,.91f,5,4);
             RefreshTraveller();
+            StartVillageDay();
             VillageCamera();
         }
 
@@ -72,7 +87,7 @@ namespace Astra
 
         void RefreshTraveller()
         {
-            var p=traveller?traveller.position:Centre+back*7.6f;
+            var p=traveller?traveller.position:Centre+back*9.7f;
             var q=traveller?traveller.rotation:Quaternion.identity;
             if(traveller) Destroy(traveller.gameObject);
             traveller=Villager(wallet.lastHero,p,q);
@@ -83,7 +98,7 @@ namespace Astra
 
         void StageCamera()
         {
-            view.transform.SetPositionAndRotation(stage,Quaternion.Euler(1.5f,0,0));
+            view.transform.SetPositionAndRotation(stageCamera,Quaternion.Euler(1.5f,0,0));
             view.nearClipPlane=stageClip;
             view.fieldOfView=49;
             ApplyLighting(Place.Stage);
@@ -104,25 +119,23 @@ namespace Astra
             ClearTownView(p+up*1.35f);
         }
 
-        void ReadOrbit(Keyboard key,float dt)
+        // Only capture the mouse when walking or inspecting a bed. Menu buttons need a pointer.
+        bool VillageLook=>inVillage && !choosingHero && visiting<0 && workshop<0 && !Configuring &&
+            !yardOpen && !bagsOpen && !treasury && (!gardenOpen || gardenInspect) &&
+            Keyboard.current?.altKey.isPressed!=true && (isolated || Application.isFocused);
+        int ignoreLookThrough;
+
+        void ReadOrbit(Keyboard key)
         {
             var mouse=Mouse.current;
-            if(mouse!=null)
+            if(mouse!=null && VillageLook && Time.frameCount>ignoreLookThrough)
             {
-                if(mouse.rightButton.isPressed)
-                {
-                    Vector2 drag=mouse.delta.ReadValue()*(.18f*prefs.sensitivity);
-                    azimuth+=drag.x;
-                    tilt=Mathf.Clamp(tilt-drag.y,15,54);
-                }
-                townZoom=Mathf.Clamp(townZoom-.09f*Mathf.Clamp(mouse.scroll.ReadValue().y,-1,1),.69f,1.46f);
+                var delta=mouse.delta.ReadValue()*prefs.sensitivity;
+                azimuth+=delta.x*.13f;
+                tilt=Mathf.Clamp(tilt-delta.y*.11f,15,54);
+                townZoom=Mathf.Clamp(townZoom-.09f*Mathf.Clamp(mouse.scroll.ReadValue().y,-1,1),.69f,1.8f);
             }
-            if(key!=null)
-            {
-                if(key.qKey.isPressed) azimuth-=95*dt;
-                if(key.rKey.isPressed) azimuth+=95*dt;
-                if(key.homeKey.wasPressedThisFrame){azimuth=0;tilt=25;townZoom=1;}
-            }
+            if(key!=null && key.homeKey.wasPressedThisFrame){azimuth=0;tilt=25;townZoom=1;}
             azimuth=Mathf.Repeat(azimuth,360);
         }
 
@@ -147,17 +160,27 @@ namespace Astra
                 best=i;
                 distance=d;
             }
-            return best;
+            if(best!=-1) return best;
+            if((p-DepotDoor).sqrMagnitude<(account.village.lots[0].Original?7.84f:2.56f)) return Stops.Length;
+            foreach(var lot in account.village.lots)
+                if(lot.kind==YardKind.Workshop && (p-(InTown(lot.Door)-Centre)).sqrMagnitude<2.56f) return Stops.Length+1;
+            if(gardenBed && (p-(gardenBed.position-Centre)).sqrMagnitude<7.84f) return Stops.Length+2;
+            return -1;
         }
 
         void Interact()
         {
             int stop=NearStop();
             if(stop<0) return;
+            if(stop==Architect){OpenYard();return;}
+            if(stop==Stops.Length){OpenBags(wallet.lastHero,1);return;}
+            if(stop==Stops.Length+1){choice=wallet.lastHero;OpenTreasury();return;}
+            if(stop==Stops.Length+2){OpenGarden();return;}
             sound.Play(Cue.Tap);
             if(stop==0)
             {
                 choosingHero=true;
+                selectedStage=chapter.Frontier(account.progress);
                 ShowHero(choice);
                 PortalCamera();
             }
@@ -166,6 +189,15 @@ namespace Astra
                 visiting=stop;
                 lesson=stop==2?Lesson.Armor:Lesson.Power;
                 client=wallet.lastHero;
+                if(stop==1) OpenAcademy(client);
+                if(stop==3) OpenRecruitment();
+                if(stop==4) OpenSanctuary();
+                if(stop==5) OpenNursery();
+                if(stop==2)
+                {
+                    smithMastery=false;
+                    RebuildSmith(null);
+                }
             }
         }
 
@@ -178,12 +210,10 @@ namespace Astra
             VillageCamera();
         }
 
-        static Vector3 ConstrainVillage(Vector3 v)
+        Vector3 ConstrainVillage(Vector3 v)
         {
             // Cut the corners of the square around the shopfronts.
-            v.z=Mathf.Clamp(v.z,-11.65f,10.64f);
-            float width=Mathf.Min(9.92f,15.28f-v.z,19.65f+v.z);
-            v.x=Mathf.Clamp(v.x,-width,width);
+            v=VillageLayout.ClampToSquare(v);
             void Avoid(Vector3 point,float radius)
             {
                 Vector3 delta=v-point;
@@ -191,25 +221,31 @@ namespace Astra
             }
             Avoid(zero,2.88f);
             for(int i=1;i<Stops.Length;i++) Avoid(Stops[i],1.08f);
-            Avoid(new Vector3(8.94f,0,3.2f),.92f);
+            Avoid(AnvilPoint,.92f);
             float sign=Mathf.Sign(v.x);
+            Avoid(new Vector3(Brazier.x*sign,0,Brazier.z),.96f);
             foreach(var peg in Posts) Avoid(new Vector3(peg.x*sign,0,peg.y),.52f);
-            Avoid(new Vector3(6*sign,0,11),.82f);
-            return v;
+            return VillageLayout.ClampToSquare(AvoidLots(AvoidStalls(v)));
         }
-        static readonly Vector2[] Posts={new(3.15f,-12.25f),new(8.13f,-12.25f),new(3.15f,8.35f),new(8.13f,8.35f)};
+        static readonly Vector2[] Posts={new(5.04f,-19.6f),new(13.008f,-19.6f),new(5.04f,13.36f),new(13.008f,13.36f)};
 
         void VillageTick(Keyboard key)
         {
+            if(yardOpen){YardTick(key);return;}
+            if(!choosingHero && visiting<0 && key!=null && key.gKey.wasPressedThisFrame){OpenGarden();return;}
+            if(!choosingHero && visiting<0 && key!=null && key.bKey.wasPressedThisFrame){OpenYard();return;}
+            if(key!=null && key.iKey.wasPressedThisFrame && visiting<0)
+            {OpenBags(choosingHero?choice:wallet.lastHero,0);return;}
             if(key!=null && key.escapeKey.wasPressedThisFrame)
             {
                 if(choosingHero) LeavePortal();
+                else if(visiting==3) LeaveRecruitment();
                 else visiting=visiting<0?0:-1;
                 return;
             }
             if(choosingHero || visiting>=0) return;
             float dt=Time.deltaTime;
-            ReadOrbit(key,dt);
+            ReadOrbit(key);
             var v=zero;
             if(key!=null)
             {
@@ -222,7 +258,7 @@ namespace Astra
             if(v!=zero)
             {
                 traveller.rotation=Quaternion.RotateTowards(traveller.rotation,Quaternion.LookRotation(v),720*dt);
-                traveller.position=Centre+ConstrainVillage(traveller.position-Centre+v.normalized*(5.6f*dt*(wallet.favorite==Favorite.Kit?1.1f:1)));
+                traveller.position=Centre+ConstrainVillage(traveller.position-Centre+v.normalized*(6.65f*dt*(1+profiles[wallet.lastHero].PetEffect(Favorite.Kit))));
             }
             bool moving=v!=zero && !(key!=null && key.eKey.wasPressedThisFrame);
             if(moving!=walking)
@@ -239,21 +275,20 @@ namespace Astra
         {
             if(visiting<1 || visiting>3) return false;
             var p=profiles[client];
-            if(!(visiting==3?wallet.Hire():wallet.Improve(p,lesson))) return false;
-            if(!isolated)
-            {
-                if(visiting!=3) p.Save(HeroProfile.Key(client));
-                wallet.Save();
-            }
+            if(visiting==3) return Enlist(false,0);
+            if(!wallet.Improve(p,lesson)) return false;
+            SaveAccount();
             Celebrate();
             return true;
         }
 
         bool ChooseFavorite(Favorite next)
         {
-            if(visiting!=4 || !wallet.Choose(next)) return false;
-            foreach(var p in profiles) p.favorite=next;
-            if(!isolated) wallet.Save();
+            if(visiting!=4 || saveError || !wallet.Choose(next)) return false;
+            petCard=next;
+            petCheer=Time.unscaledTime;
+            SyncPet();
+            SaveAccount();
             Celebrate();
             return true;
         }

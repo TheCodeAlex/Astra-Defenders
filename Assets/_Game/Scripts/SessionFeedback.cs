@@ -43,11 +43,12 @@ namespace Astra
             nextHit=(nextHit+1)%hits.Length;
         }
 
-        readonly Rect[] visibleHits=new Rect[14];
+        readonly Rect[] visibleHits=new Rect[14+LabelLimit];
         void CombatFeedback(float scale)
         {
             if(Free || !hp.Alive || Event.current.type!=EventType.Repaint) return;
-            int drawn=0;
+            int drawn=ReactionLabels(scale);
+            labelsDrawn=drawn;
             // Reserve screen space for critical hits before placing normal or tower damage.
             for(int pass=0;pass<2;pass++)
             for(int i=0;i<hits.Length;i++)

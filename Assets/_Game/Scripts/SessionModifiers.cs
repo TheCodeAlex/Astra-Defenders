@@ -9,7 +9,7 @@ namespace Astra
     {
         public float extraPower=.5f,extraStep=.15f;
         public float splashRadius=2.5f,splashPower=.25f;
-        public float orbitRadius=2.55f,orbitPower=.5f,orbitSpeed=145,orbitInterval=.45f;
+        public float orbitRadius=3.35f,orbitPower=.5f,orbitSpeed=145,orbitInterval=.45f;
         public float burnPower=.2f;
         public int burnSeconds=3;
         public float icePower=.1f,iceSlow=.1f,iceDuration=2.5f;
@@ -24,6 +24,7 @@ namespace Astra
         int Rank(Talent t)=>talents.Rank(t);
         float echoDelay,rainTimer,orbitAngle;
         readonly List<Transform> satellitesHero=new();
+        readonly List<TrailRenderer> satelliteTrails=new();
         readonly List<Foe> adjacent=new(4);
         readonly List<Foe> marked=new(6);
         sealed class Meteor
@@ -49,18 +50,11 @@ namespace Astra
             Vector3 center=f.Pos;
             int fire=Rank(Talent.Fire),ice=Rank(Talent.Ice),spark=Rank(Talent.Spark),blast=Rank(Talent.Blast);
             ApplyHit(f,damage*(1+ice*mods.icePower));
-            if(fire>0 && f.hp.Alive)
-            {
-                if(f.burnTicks<=0) f.burnTimer=1;
-                f.burnTicks=mods.burnSeconds;
-                f.burnPower=Mathf.Max(f.burnPower,damage.amount*mods.burnPower*fire);
-                Embers(center);
-            }
-            if(ice>0 && f.hp.Alive)
-            {
-                f.slows.Add(new Vector2(ice*mods.iceSlow*(f.Boss?.5f:1),Time.time+mods.iceDuration));
-                Frost(center);
-            }
+            var incoming=(fire>0?ElementType.Fire:0)|(ice>0?ElementType.Ice:0)|(spark>0?ElementType.Lightning:0);
+            Infuse(f,incoming,ElementSource.Hero,damage.amount,mods.iceDuration,ice*mods.iceSlow,
+                damage.amount*mods.burnPower*fire);
+            if(fire>0 && f.hp.Alive) Embers(center);
+            if(ice>0) Frost(center);
             if(spark>0)
             {
                 adjacent.Clear();
@@ -70,7 +64,9 @@ namespace Astra
                     if(next==null) break;
                     adjacent.Add(next);
                     Beam(center+up,next.Pos+up,2);
-                    ApplyHit(next,damage*mods.lightningPower);
+                    var arc=damage*mods.lightningPower;
+                    ApplyHit(next,arc);
+                    Infuse(next,ElementType.Lightning,ElementSource.Hero,arc.amount);
                 }
             }
             if(blast>0) Burst(center,mods.splashRadius,damage*mods.splashPower*blast,f,ElementColor());
@@ -91,12 +87,16 @@ namespace Astra
             return result;
         }
 
-        void Burst(Vector3 point,float radius,DamageRoll damage,Foe except,int color)
+        void Burst(Vector3 point,float radius,DamageRoll damage,Foe except,int color,
+            ElementType element=ElementType.None,ElementSource source=ElementSource.Ultimate)
         {
             Shock(point,radius,elements[color]);
             foreach(var other in foes)
                 if(other!=except && other.hp.Alive && (other.Pos-point).sqrMagnitude<=radius*radius)
+                {
                     ApplyHit(other,damage);
+                    Infuse(other,element,source,damage.amount);
+                }
         }
 
         void Embers(Vector3 point)
@@ -109,20 +109,7 @@ namespace Astra
             }
         }
 
-        void TickBurn(Foe f,float dt)
-        {
-            f.orbitLock-=dt;
-            if(!f.hp.Alive || f.burnTicks<=0) return;
-            f.burnTimer-=dt;
-            while(f.burnTicks>0 && f.burnTimer<=0 && f.hp.Alive)
-            {
-                f.burnTimer+=1;
-                f.burnTicks--;
-                Hurt(f,f.burnPower);
-                Embers(f.Pos);
-            }
-            if(f.burnTicks==0) f.burnPower=0;
-        }
+
 
         Transform MagicOrb(Vector3 start,Quaternion rot,int kind,float size)
         {
@@ -147,18 +134,31 @@ namespace Astra
             {
                 var item=MagicOrb(hero.position+up,Quaternion.identity,2,.48f);
                 if(!RangedHero) grove.SpectralBlade(item);
+                var trail=item.GetComponent<TrailRenderer>();
+                trail.time=.095f;
+                satelliteTrails.Add(trail);
                 satellitesHero.Add(item);
             }
+            float radius=RangedHero?mods.orbitRadius:2.55f;
             float previous=orbitAngle;
             orbitAngle+=dt*mods.orbitSpeed;
+            var sight=(hero.position+up*1.2f-view.transform.position).normalized;
+            float density=Mathf.Lerp(1,.8f,Mathf.InverseLerp(1,4,count));
             for(int i=0;i<count;i++)
             {
                 var item=satellitesHero[i];
                 float phase=360f*i/count;
                 var rotation=Quaternion.Euler(0,orbitAngle+phase,0);
-                var from=hero.position+Quaternion.Euler(0,previous+phase,0)*forward*mods.orbitRadius;
-                var to=hero.position+rotation*forward*mods.orbitRadius;
+                var from=hero.position+Quaternion.Euler(0,previous+phase,0)*forward*radius;
+                var to=hero.position+rotation*forward*radius;
                 item.SetPositionAndRotation(to+up,rotation*Quaternion.Euler(0,90,45));
+                // Shrink the effect as it crosses the hero in screen space.
+                // Damage still follows the swept world-space segment below.
+                float gap=Cross(item.position-view.transform.position,sight).magnitude;
+                float clear=Mathf.SmoothStep(.44f,1,Mathf.InverseLerp(.51f,1.74f,gap));
+                float size=density*clear;
+                item.localScale=one*((RangedHero?.48f:1)*size);
+                satelliteTrails[i].startWidth=(RangedHero?.235f:.13f)*size;
                 if(match.phase!=Phase.Fighting) continue;
                 var segment=to-from;
                 foreach(var f in foes)
@@ -203,7 +203,7 @@ namespace Astra
                 rock.remaining-=dt;
                 rock.body.position=rock.point+up*(.4f+14*Mathf.Clamp01(rock.remaining/.5f));
                 if(rock.remaining>0) continue;
-                Burst(rock.point,mods.rainRadius,HeroDamage()*mods.rainPower,null,0);
+                Burst(rock.point,mods.rainRadius,HeroDamage()*mods.rainPower,null,0,ElementType.Fire,ElementSource.Meteor);
                 sound.Play(Cue.Fire,Distance(hero.position,rock.point));
                 Embers(rock.point);
                 Destroy(rock.body.gameObject);

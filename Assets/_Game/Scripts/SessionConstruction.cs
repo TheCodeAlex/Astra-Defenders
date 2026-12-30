@@ -20,7 +20,7 @@ namespace Astra
             var parts=new List<Renderer>(coreGem.GetComponentsInChildren<Renderer>(true))
             {
                 coreMasonry,transform.Find("CoreLanterns").GetComponent<Renderer>(),
-                mantle,dials[0].GetComponent<Renderer>(),dials[1].GetComponent<Renderer>()
+                mantle,damageOverlay,dials[0].GetComponent<Renderer>(),dials[1].GetComponent<Renderer>()
             };
             foreach(var shard in satellitesCore) parts.Add(shard.GetComponent<Renderer>());
             coreRenderers=parts.ToArray();
@@ -61,7 +61,7 @@ namespace Astra
 
         void SelectPlot(Plot plot)
         {
-            if(!planning || !plots.Contains(plot)) return;
+            if(!planning || !plots.Contains(plot) || plot.blocked) return;
             selected=plot;
             preview=plot.level==0?0:plot.kind;
             PreviewRange();
@@ -86,7 +86,9 @@ namespace Astra
             Text(26,15,350,"РЕЖИМ СТРОИТЕЛЬСТВА",23,Gold,true);
             Panel(26,62,348,1,Brass);
             Text(32,70,165,$"Золото   {match.gold}",18,Gold);
-            Text(205,70,169,$"Башни   {match.built} / {plots.Count}",18,Paper,true);
+            int available=0;
+            foreach(var slot in plots) if(!slot.blocked) available++;
+            Text(205,70,169,$"Башни   {match.built} / {available}",18,Paper,true);
             Text(32,108,155,$"Герой   {hp.Value:0}",16,Paper);
             Text(217,108,158,$"Ядро   {match.core.Value:0}",16,CoreColor);
             Meter(32,139,150,hp.Value/MaxHp,Mint,5);
@@ -139,6 +141,12 @@ namespace Astra
             foreach(var p in plots)
             {
                 var v=BoardPoint(p.position);
+                if(p.blocked)
+                {
+                    Diamond(v.x,v.y,16,Ink);
+                    Text(v.x-16,v.y-15,32,"×",18,Coral,true);
+                    continue;
+                }
                 var rect=new Rect(v.x-25,v.y-23,52,47);
                 if((v-player).sqrMagnitude<30*30) player=v+new Vector2(22,-21);
                 PlotPin(p,v,rect.Contains(Event.current.mousePosition));

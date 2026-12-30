@@ -15,7 +15,12 @@ namespace Astra
         readonly List<int> idx=new();
         readonly List<Mesh> owned=new();
         Texture2D palette;
-        Material paint;
+        Material paint,canopy;
+        void MarkLeaves(int start)
+        {
+            for(int i=start;i<v.Count;i++)
+                uv[i]=new Vector2(uv[i].x,-Mathf.Clamp01(v[i].y*.102f));
+        }
         Quaternion basis=Quaternion.identity;
         Battlefield map;
         bool paving;
@@ -102,22 +107,57 @@ namespace Astra
             return mesh;
         }
 
-        void Batch(string title)
+        MeshRenderer Batch(string title,Material surface=null)
         {
             var mesh=Bake(title);
             var obj=new GameObject(title,typeof(MeshFilter),typeof(MeshRenderer));
             obj.transform.SetParent(transform,false);
             obj.GetComponent<MeshFilter>().sharedMesh=mesh;
             var renderer=obj.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial=paint;
+            renderer.sharedMaterial=surface?surface:paint;
+            if(surface && (surface==wind || surface==canopy))
+            {
+                if(surface==wind) renderer.shadowCastingMode=ShadowCastingMode.Off;
+                var bounds=mesh.bounds;
+                bounds.Expand(new Vector3(.42f,.04f,.25f));
+                renderer.localBounds=bounds;
+            }
+            return renderer;
+        }
 
+        public void Braziers(Vector3 centre,Vector3 offset)
+        {
+            basis=Quaternion.identity;
+            for(int side=-1;side<=1;side+=2)
+            {
+                var p=centre+new Vector3(offset.x*side,0,offset.z);
+                Round(p,.63f,.55f,.15f,14,8);
+                Round(p+up*.15f,.51f,.42f,.13f,16,8);
+                Round(p+up*.28f,.38f,.26f,.45f,13,8);
+                Round(p+up*.32f,.39f,.39f,.06f,19,8);
+                Round(p+up*.68f,.32f,.32f,.09f,20,8);
+                Round(p+up*.77f,.31f,.55f,.31f,13,12);
+                Round(p+up*1.04f,.57f,.57f,.08f,19,12);
+                Round(p+up*1.12f,.47f,.4f,.06f,30,12);
+                for(int i=0;i<8;i++)
+                {
+                    var d=Rad(i*45);
+                    Round(p+d*.51f+up*1.07f,.066f,0,.26f,20,4);
+                    Round(p+d*.31f+up*1.16f,.12f,.065f,.12f, i%2==0?31:12,5);
+                }
+            }
+            Batch("Village braziers");
         }
 
         void OnDestroy()
         {
             foreach(var m in owned) Destroy(m);
             if(ground) Destroy(ground);
+            if(wind) Destroy(wind);
+            if(outcrop) Destroy(outcrop);
+            if(haze) Destroy(haze);
             if(paint) Destroy(paint);
+            if(canopy) Destroy(canopy);
             if(palette) Destroy(palette);
         }
 
@@ -132,6 +172,7 @@ namespace Astra
                 return;
             }
             Round(p,h*.06f,h*.025f,h*.64f,12,5);
+            int firstLeaf=v.Count;
             int k=Pick(5,3);
             float turn=Range(0,60);
             for(int j=0;j<4;j++)
@@ -141,6 +182,7 @@ namespace Astra
                 if(map==Battlefield.Pass)
                     Round(p+up*h*(.245f+j*.166f),r*.87f,0,h*.34f,28,8,turn+j*24);
             }
+            MarkLeaves(firstLeaf);
         }
 
         void Gate()
@@ -214,6 +256,9 @@ namespace Astra
             }
         }
 
+        Material wind;
+        readonly List<(Vector3 root,Vector3 width,Vector3 tip,int color,int flower)> stems=new();
+
         void Meadow()
         {
             // Low ground cover keeps sightlines open across the centre.
@@ -231,8 +276,7 @@ namespace Astra
                     Vector3 x=Rad(Range(0,360))*.075f;
                     var tip=a+up*Range(.13f,.48f)*size+Cross(up,x)*1.6f;
                     int col=Pick(2,3);
-                    Face(a-x,a+x,tip,col);Face(a+x,a-x,tip,col);
-                    if(i%5==1 && j<4) Round(tip-up*.065f,.035f,.09f,.085f,p.x%3>1?20:28,5,j);
+                    stems.Add((a,x,tip,col,i%5==1 && j<4?(p.x%3>1?20:28):0));
                 }
                 if(i%10==0)
                 {
@@ -245,6 +289,35 @@ namespace Astra
                     }
                 }
             }
+        }
+
+        // Separate batches keep the wind off stones, road edges and tower pads.
+        // UV.y is height above the root. Every petal moves with the stem tip.
+        void WindField(int sector)
+        {
+            if(!wind)
+            {
+                wind=new Material(Resources.Load<Shader>("Meadow"));
+                wind.SetTexture("_BaseMap",palette);
+            }
+            foreach(var (a,x,tip,color,flower) in stems)
+            {
+                if(InPond(basis*a)) continue;
+                int start=v.Count;
+                Vector3 mid=Lerp(a,tip,.6f)+Cross(up,x)*.24f;
+                var w=x*.55f;
+                Quad(a-x,a+x,mid+w,mid-w,color);
+                Face(mid-w,mid+w,tip,color);
+                for(int n=start;n<v.Count;n++)
+                    uv[n]=new Vector2(uv[n].x,Mathf.Max(0,v[n].y-a.y));
+                if(flower==0) continue;
+                start=v.Count;
+                Round(tip-up*.046f,.028f,.105f,.068f,flower,5);
+                Round(tip+up*.022f,.048f,.028f,.032f,32,5);
+                for(int n=start;n<v.Count;n++) uv[n]=new Vector2(uv[n].x,tip.y-a.y);
+            }
+            stems.Clear();
+            Batch("Wind meadow "+sector,wind);
         }
 
         void Keep()
@@ -301,6 +374,8 @@ namespace Astra
             paint=new Material(Shader.Find("Universal Render Pipeline/Lit"));
             paint.SetTexture("_BaseMap",palette);
             paint.SetFloat("_Smoothness",.02f);
+            canopy=new Material(Resources.Load<Shader>("Canopy"));
+            canopy.SetTexture("_BaseMap",palette);
             foreach(var root in gameObject.scene.GetRootGameObjects())
             {
                 switch(root.name)
@@ -342,8 +417,9 @@ namespace Astra
                     basis=Quaternion.Euler(0,90*i,0);
                     Gate();
                     if(map==Battlefield.Forest){Meadow();Orchard(i);}
-                    else Frontier(session);
-                    Batch("Wildflowers and ruins "+i);
+                    else Frontier(session,i);
+                    Batch("Wildflowers and ruins "+i,map==Battlefield.Forest?canopy:null);
+                    if(map==Battlefield.Forest) WindField(i);
                 }
             }
             for(int i=0;i<4;i++)
@@ -365,7 +441,7 @@ namespace Astra
                         Round(p,Range(8,19),Range(1,4),Range(20,40),Pick(13,4),7,j*36);
                     }
                 }
-                Batch("Timberline "+i);
+                Batch("Timberline "+i,map==Battlefield.Caldera?null:canopy);
             }
         }
         Material ground;

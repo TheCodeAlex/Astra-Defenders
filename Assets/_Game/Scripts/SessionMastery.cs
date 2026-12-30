@@ -12,15 +12,13 @@ namespace Astra
         Transform ward;
         Material wardSkin;
         float AttackPeriod=>BaseDelay(owner)/(1+talents.Bonus(Talent.Haste)+profile.Haste);
-        float UltimatePeriod=>Cooldowns[owner]*profile.Recovery;
+        float UltimatePeriod=>profile.Ultimate.delay;
         int spins;
         float spinDelay;
 
         void InitProfiles()
         {
-            for(int i=0;i<profiles.Length;i++)
-                profiles[i]=isolated?new HeroProfile(i):HeroProfile.Read(HeroProfile.Key(i));
-            foreach(var p in profiles) p.favorite=wallet.favorite;
+            SyncPet();
             owner=choice;
             profile=profiles[owner];
         }
@@ -30,14 +28,16 @@ namespace Astra
             if(Free || !hp.Alive || !UltimateAvailable || match.phase!=Phase.Fighting ||
                ultimateLeft>0 || dodgeLeft>0 || Configuring) return false;
             var center=hero.position;
+            var skill=profile.Ultimate;
             if(owner==2)
             {
                 windingUp=false;
                 stride=null;
-                actionEnd=Time.time+.8f;
-                swing=Mathf.Max(swing,.8f);
+                float span=skill.hits==4?1.09f:.8f;
+                actionEnd=Time.time+span;
+                swing=Mathf.Max(swing,span);
                 animator.CrossFadeInFixedTime("Spin",.04f,0,0);
-                spins=3;
+                spins=skill.hits;
                 spinDelay=0;
                 TickUltimate(0);
             }
@@ -49,17 +49,19 @@ namespace Astra
                 bowStart=Time.time;
                 animator.CrossFadeInFixedTime("Shoot",.04f,0,0);
                 var start=center+up;
-                for(int i=-5;i<=5;i++)
+                int half=5+skill.rank;
+                for(int i=-half;i<=half;i++)
                 {
-                    var end=start+Quaternion.Euler(0,8*i,0)*hero.forward*24;
-                    Trail(new[]{start,end},i%2==0?4:5,.38f);
+                    var end=start+Quaternion.Euler(0,skill.angle*.5f*i/half,0)*hero.forward*skill.radius;
+                    Trail(new[]{start,end},i%2==0?4:5,.38f,skill.Mastered && Mathf.Abs(i)<=2?1.7f:1);
                 }
                 foreach(var f in foes)
                 {
                     var delta=f.Pos-center;
-                    if(!f.hp.Alive || delta.sqrMagnitude>24*24 || Angle(delta,hero.forward)>40) continue;
+                    float degrees=Angle(delta,hero.forward);
+                    if(!f.hp.Alive || delta.sqrMagnitude>skill.radius*skill.radius || degrees>skill.angle*.5f) continue;
                     Sparks(f.Pos+up,ElementColor(),8,2);
-                    ApplyHit(f,HeroDamage()*6);
+                    ApplyHit(f,HeroDamage()*skill.ArrowPower(degrees));
                 }
             }
             else if(owner==1)
@@ -79,19 +81,19 @@ namespace Astra
                 sound.Play(Cue.Bolt);
                 for(int i=0;i<6;i++)
                 {
-                    var p=center+Quaternion.Euler(0,60*i,0)*forward*3.1f;
+                    var p=center+Quaternion.Euler(0,60*i,0)*forward*(3.1f+skill.rank*.45f);
                     Beam(p+up*11,center+up,2);
                 }
-                Burst(center,6,HeroDamage()*5.5f,null,2);
+                Burst(center,skill.radius,HeroDamage()*skill.power,null,2,ElementType.Lightning);
                 foreach(var f in foes)
-                    if(f.hp.Alive && (f.Pos-center).sqrMagnitude<=36)
-                        f.slows.Add(new Vector2(f.Boss?.25f:.5f,Time.time+3));
+                    if(f.hp.Alive && (f.Pos-center).sqrMagnitude<=skill.radius*skill.radius)
+                        f.status.SlowByMagic(skill.duration,skill.Slow(false));
             }
             else
             {
                 sound.Play(Cue.Heal);
-                shieldLeft=5;
-                hp.Heal(30,MaxHp);
+                shieldLeft=skill.duration;
+                hp.Heal(skill.heal,MaxHp);
                 if(!ward)
                 {
                     ward=Symbol(transform,center,1.58f,4,4);
@@ -106,10 +108,34 @@ namespace Astra
                     renderer.sharedMaterial=wardSkin;
                 }
                 TickUltimate(0);
-                Burst(center,5.5f,HeroDamage()*3.5f,null,1);
+                Burst(center,skill.radius,HeroDamage()*skill.power,null,1);
             }
-            ultimateLeft=UltimatePeriod;
+            if(skill.rank>0) SignatureFlash(center,skill);
+            ultimateLeft=skill.delay;
+            CameraImpulse(owner==3?.35f:.66f);
             return true;
+        }
+
+        // Draw the trained spell at its gameplay radius, leaving a clear centre for targets.
+        void SignatureFlash(Vector3 center,Signature skill)
+        {
+            int kind=owner switch {0=>4,1=>2,2=>0,_=>5};
+            int segments=owner==3?24:48;
+            float start=owner==3?-skill.angle*.5f:0;
+            float span=owner==3?skill.angle:360;
+            var arc=new Vector3[segments+1];
+            var axis=owner==3?hero.forward:forward;
+            for(int i=0;i<=segments;i++)
+            {
+                var radial=Quaternion.Euler(0,start+span*i/segments,0)*axis;
+                var point=center+up*.18f+radial*skill.radius;
+                arc[i]=point;
+                if(i==segments || i%6!=0) continue;
+                var tangent=Cross(up,radial)*.33f;
+                Trail(new[]{point-tangent,point-radial*.53f+up*.22f,point+tangent},kind,.44f,.56f);
+                if(skill.Mastered) Sparks(point,owner switch {0=>1,1=>0,2=>2,_=>3},5,2.4f);
+            }
+            Trail(arc,kind,.45f,.34f+.12f*skill.rank);
         }
 
         void TickUltimate(float dt)
@@ -123,11 +149,12 @@ namespace Astra
                 spins--;
                 spinDelay+=.29f;
                 sound.Play(Cue.Slash);
-                Burst(hero.position,6,HeroDamage()*1.45f,null,0);
-                hp.Heal(8,MaxHp);
+                var skill=profile.Ultimate;
+                Burst(hero.position,skill.radius,HeroDamage()*skill.power,null,0);
+                hp.Heal(skill.heal,MaxHp);
                 var arc=new Vector3[27];
                 for(int i=0;i<arc.Length;i++)
-                    arc[i]=hero.position+up*(.32f+spins*.53f)+Quaternion.Euler(0,i*12+spins*120,0)*forward*(3+i*.11f);
+                    arc[i]=hero.position+up*(.32f+spins*.53f)+Quaternion.Euler(0,i*12+spins*120,0)*forward*((3+i*.11f)*skill.radius/6);
                 Trail(arc,4,.34f);
             }
             if(ward)
@@ -144,11 +171,12 @@ namespace Astra
             Ability(1134,0,"Shift",dash,rules.dashDelay,Mint,dashReadyAt,false,hp.Alive);
             Ability(1220,owner+1,"ПКМ",ultimateLeft,UltimatePeriod,accent,ultimateReadyAt,
                 !UltimateAvailable,hp.Alive && match.phase==Phase.Fighting);
+            for(int i=0;i<profile.Ultimate.rank;i++) Diamond(1191,612+14*i,7,accent);
             if(shieldLeft>0)
             {
                 Panel(1186,570,68,23,HudGlass);
                 Text(1186,569,68,$"Щит {shieldLeft:0.0}",12,Gold,true);
-                Meter(1186,592,68,shieldLeft/5,Gold,2);
+                Meter(1186,592,68,shieldLeft/profile.Ultimate.duration,Gold,2);
             }
         }
 

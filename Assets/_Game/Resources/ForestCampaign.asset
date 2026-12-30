@@ -1,0 +1,227 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad112471179841c9974fb54258f74e7a, type: 3}
+  m_Name: ForestCampaign
+  m_EditorClassIdentifier:
+  chapterId: forest
+  arena: 0
+  levels:
+  - id: forest-01
+    title: Дозор у ручья
+    difficulty: Легко
+    waves: 0100000002000000030000000400000005000000
+    startingGold: 100
+    seed: 157
+    baseGold: 27
+    firstGold: 20
+    baseXP: 65
+    preparation: 25
+    interval: 12
+    healthScale: 0.033
+    damageScale: 0.019
+    soulScale: 1.115
+    blockedPads: 4
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 1
+    boss: 0
+  - id: forest-02
+    title: Две тропы
+    difficulty: Легко
+    waves: 010000000200000003000000040000000600000007000000
+    startingGold: 100
+    seed: 228
+    baseGold: 36
+    firstGold: 21
+    baseXP: 78
+    preparation: 25
+    interval: 12
+    healthScale: 0.036
+    damageScale: 0.021
+    soulScale: 1.115
+    blockedPads: 32
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 2
+    boss: 0
+  - id: forest-03
+    title: Терновая роща
+    difficulty: Средне
+    waves: 010000000200000004000000050000000600000008000000
+    startingGold: 125
+    seed: 299
+    baseGold: 37
+    firstGold: 29
+    baseXP: 88
+    preparation: 25
+    interval: 12
+    healthScale: 0.039
+    damageScale: 0.023
+    soulScale: 1.115
+    blockedPads: 256
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 3
+    boss: 0
+  - id: forest-04
+    title: Старая застава
+    difficulty: Средне
+    waves: 01000000020000000300000005000000060000000700000009000000
+    startingGold: 145
+    seed: 370
+    baseGold: 48
+    firstGold: 30
+    baseXP: 103
+    preparation: 25
+    interval: 18
+    healthScale: 0.042
+    damageScale: 0.024
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 4
+    boss: 0
+  - id: forest-05
+    title: Осада мельницы
+    difficulty: Средне
+    waves: 010000000200000003000000040000000600000008000000090000000a000000
+    startingGold: 155
+    seed: 441
+    baseGold: 53
+    firstGold: 37
+    baseXP: 114
+    preparation: 25
+    interval: 14
+    healthScale: 0.045
+    damageScale: 0.026
+    soulScale: 1.115
+    blockedPads: 260
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 5
+    boss: 0
+  - id: forest-06
+    title: Каменный брод
+    difficulty: Средне
+    waves: 010000000200000003000000050000000600000007000000090000000a0000000c000000
+    startingGold: 200
+    seed: 512
+    baseGold: 60
+    firstGold: 41
+    baseXP: 127
+    preparation: 25
+    interval: 14
+    healthScale: 0.048
+    damageScale: 0.028
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 6
+    boss: 0
+  - id: forest-07
+    title: Забытые руины
+    difficulty: Сложно
+    waves: 010000000200000003000000040000000500000007000000090000000a0000000c0000000e000000
+    startingGold: 200
+    seed: 583
+    baseGold: 67
+    firstGold: 45
+    baseXP: 141
+    preparation: 25
+    interval: 14
+    healthScale: 0.051
+    damageScale: 0.030
+    soulScale: 1.115
+    blockedPads: 260
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 7
+    boss: 0
+  - id: forest-08
+    title: Четыре ветра
+    difficulty: Сложно
+    waves: 010000000200000003000000050000000600000007000000090000000a0000000b0000000d0000000e00000010000000
+    startingGold: 210
+    seed: 654
+    baseGold: 95
+    firstGold: 38
+    baseXP: 170
+    preparation: 25
+    interval: 22
+    healthScale: 0.054
+    damageScale: 0.032
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 8
+    boss: 0
+  - id: forest-09
+    title: Последний рубеж
+    difficulty: Сложно
+    waves: 010000000200000003000000040000000600000007000000080000000a0000000b0000000c0000000e000000100000001100000012000000
+    startingGold: 240
+    seed: 725
+    baseGold: 101
+    firstGold: 50
+    baseXP: 192
+    preparation: 25
+    interval: 16
+    healthScale: 0.057
+    damageScale: 0.033
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 9
+    boss: 0
+  - id: forest-10
+    title: Король скорпионов
+    difficulty: Босс
+    waves: 01000000020000000300000004000000060000000700000008000000090000000b0000000c0000000d0000000e0000001000000011000000120000001300000014000000
+    startingGold: 240
+    seed: 796
+    baseGold: 128
+    firstGold: 84
+    baseXP: 230
+    preparation: 25
+    interval: 16
+    healthScale: 0.060
+    damageScale: 0.035
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.45
+    specialCooldown: 8
+    bossVitality: 1
+    chapter: 0
+    order: 10
+    boss: 1

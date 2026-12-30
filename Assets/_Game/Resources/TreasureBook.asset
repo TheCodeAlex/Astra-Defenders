@@ -1,0 +1,654 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a073a458c4ff47bca336357d345193f4, type: 3}
+  m_Name: TreasureBook
+  m_EditorClassIdentifier:
+  commonChance: 6
+  commonBudget: 20
+  eliteBudget: 2
+  fullBossEvery: 20
+  gearPrices:
+  - 8
+  - 20
+  - 45
+  eliteChance: 24
+  repeatChance: 25
+  definitions:
+  - kind: 0
+    title: Древесина
+    description: Материал для изготовления сундука
+    icon: wood
+    rarity: 0
+    value: 1
+    stack: 99
+  - kind: 1
+    title: Руда
+    description: Для заточки и сундуков мастера
+    icon: ore
+    rarity: 0
+    value: 2
+    stack: 99
+  - kind: 2
+    title: Камень
+    description: Нужен для основания сундука
+    icon: rock
+    rarity: 0
+    value: 1
+    stack: 99
+  - kind: 3
+    title: Кристалл
+    description: Для обучения и создания предметов
+    icon: gem
+    rarity: 1
+    value: 5
+    stack: 99
+  - kind: 4
+    title: Лунная трава
+    description: Основа лечебного зелья
+    icon: leaf
+    rarity: 0
+    value: 2
+    stack: 99
+  - kind: 5
+    title: Звездоцвет
+    description: Цветок для эликсира ярости
+    icon: flower
+    rarity: 1
+    value: 4
+    stack: 99
+  - kind: 6
+    title: Живой корень
+    description: Усиливает лечебное зелье
+    icon: root
+    rarity: 0
+    value: 2
+    stack: 99
+  - kind: 7
+    title: Семена
+    description: Одно семя для любой культуры сада
+    icon: seed
+    rarity: 1
+    value: 3
+    stack: 99
+  - kind: 8
+    title: Зелье жизни
+    description: Восстанавливает 40% здоровья в бою
+    icon: potion
+    rarity: 1
+    value: 8
+    stack: 99
+  - kind: 9
+    title: Ярость
+    description: Повышает урон героя на 25% на 20 с
+    icon: flask
+    rarity: 1
+    value: 10
+    stack: 99
+  - kind: 10
+    title: Жало короля
+    description: Трофей Лесного бастиона
+    icon: fang
+    rarity: 2
+    value: 45
+    stack: 10
+  - kind: 11
+    title: Сердце инея
+    description: Трофей Ледяного перевала
+    icon: ice
+    rarity: 2
+    value: 60
+    stack: 10
+  - kind: 12
+    title: Искра вулкана
+    description: Трофей Огненной кальдеры
+    icon: fire
+    rarity: 2
+    value: 75
+    stack: 10
+  - kind: 13
+    title: Звезда Астры
+    description: Для высшего ранга умений у Афелии
+    icon: star
+    rarity: 3
+    value: 30
+    stack: 10
+  - kind: 14
+    title: Снаряжение
+    description: Вещь для одного из четырёх героев
+    icon: shield
+    rarity: 0
+    value: 12
+    stack: 1
+  - kind: 15
+    title: Огнецвет
+    description: Огненные лепестки для усиления оружия
+    icon: firebloom
+    rarity: 1
+    value: 4
+    stack: 99
+  - kind: 16
+    title: Ледяной корень
+    description: Кристаллический корень для защиты
+    icon: iceroot
+    rarity: 1
+    value: 5
+    stack: 99
+  - kind: 17
+    title: Грозовой лист
+    description: Лист с зарядом молнии для скорости атак
+    icon: stormleaf
+    rarity: 2
+    value: 6
+    stack: 99
+  - kind: 18
+    title: Кровавый лотос
+    description: Целебные лепестки для здоровья
+    icon: bloodlotus
+    rarity: 2
+    value: 8
+    stack: 99
+  rows:
+  - source: 2
+    kind: 7
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 1
+  - source: 4
+    kind: 7
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 1
+  - source: 5
+    kind: 7
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 2
+    max: 2
+    quality: 0
+    guaranteed: 1
+  - source: 0
+    kind: 0
+    chapter: -1
+    minLevel: 1
+    weight: 24
+    min: 1
+    max: 2
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 1
+    chapter: -1
+    minLevel: 1
+    weight: 18
+    min: 1
+    max: 2
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 2
+    chapter: -1
+    minLevel: 1
+    weight: 19
+    min: 1
+    max: 2
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 3
+    chapter: -1
+    minLevel: 1
+    weight: 6
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 4
+    chapter: -1
+    minLevel: 1
+    weight: 12
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 5
+    chapter: -1
+    minLevel: 1
+    weight: 5
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 6
+    chapter: -1
+    minLevel: 1
+    weight: 8
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 7
+    chapter: -1
+    minLevel: 1
+    weight: 4
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 8
+    chapter: -1
+    minLevel: 1
+    weight: 3
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 9
+    chapter: -1
+    minLevel: 1
+    weight: 1
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 0
+    kind: 14
+    chapter: -1
+    minLevel: 3
+    weight: 1
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 1
+    kind: 3
+    chapter: -1
+    minLevel: 1
+    weight: 40
+    min: 1
+    max: 2
+    quality: 1
+    guaranteed: 0
+  - source: 1
+    kind: 5
+    chapter: -1
+    minLevel: 1
+    weight: 11
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 1
+    kind: 7
+    chapter: -1
+    minLevel: 1
+    weight: 10
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 1
+    kind: 8
+    chapter: -1
+    minLevel: 1
+    weight: 12
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 1
+    kind: 9
+    chapter: -1
+    minLevel: 1
+    weight: 9
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 1
+    kind: 13
+    chapter: -1
+    minLevel: 1
+    weight: 3
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 1
+    kind: 14
+    chapter: -1
+    minLevel: 1
+    weight: 15
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 2
+    kind: 10
+    chapter: 0
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 1
+  - source: 2
+    kind: 3
+    chapter: 0
+    minLevel: 1
+    weight: 0
+    min: 3
+    max: 5
+    quality: 0
+    guaranteed: 1
+  - source: 2
+    kind: 11
+    chapter: 1
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 1
+  - source: 2
+    kind: 3
+    chapter: 1
+    minLevel: 1
+    weight: 0
+    min: 4
+    max: 6
+    quality: 0
+    guaranteed: 1
+  - source: 2
+    kind: 12
+    chapter: 2
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 1
+  - source: 2
+    kind: 3
+    chapter: 2
+    minLevel: 1
+    weight: 0
+    min: 5
+    max: 7
+    quality: 0
+    guaranteed: 1
+  - source: 2
+    kind: 14
+    chapter: -1
+    minLevel: 1
+    weight: 75
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 2
+    kind: 14
+    chapter: -1
+    minLevel: 1
+    weight: 25
+    min: 1
+    max: 1
+    quality: 2
+    guaranteed: 0
+  - source: 3
+    kind: 14
+    chapter: 0
+    minLevel: 1
+    weight: 60
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 3
+    kind: 14
+    chapter: 0
+    minLevel: 1
+    weight: 33
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 3
+    kind: 14
+    chapter: 0
+    minLevel: 1
+    weight: 7
+    min: 1
+    max: 1
+    quality: 2
+    guaranteed: 0
+  - source: 3
+    kind: 14
+    chapter: 1
+    minLevel: 1
+    weight: 50
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 3
+    kind: 14
+    chapter: 1
+    minLevel: 1
+    weight: 39
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 3
+    kind: 14
+    chapter: 1
+    minLevel: 1
+    weight: 11
+    min: 1
+    max: 1
+    quality: 2
+    guaranteed: 0
+  - source: 3
+    kind: 14
+    chapter: 2
+    minLevel: 1
+    weight: 40
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 3
+    kind: 14
+    chapter: 2
+    minLevel: 1
+    weight: 45
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 3
+    kind: 14
+    chapter: 2
+    minLevel: 1
+    weight: 15
+    min: 1
+    max: 1
+    quality: 2
+    guaranteed: 0
+  - source: 4
+    kind: 3
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 3
+    quality: 0
+    guaranteed: 1
+  - source: 4
+    kind: 8
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 1
+  - source: 4
+    kind: 14
+    chapter: -1
+    minLevel: 1
+    weight: 85
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 4
+    kind: 14
+    chapter: -1
+    minLevel: 4
+    weight: 15
+    min: 1
+    max: 1
+    quality: 2
+    guaranteed: 0
+  - source: 5
+    kind: 14
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 1
+    quality: 2
+    guaranteed: 1
+  - source: 5
+    kind: 13
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 1
+  - source: 5
+    kind: 3
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 6
+    max: 9
+    quality: 0
+    guaranteed: 1
+  - source: 6
+    kind: 3
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 2
+    quality: 0
+    guaranteed: 1
+  - source: 6
+    kind: 8
+    chapter: -1
+    minLevel: 1
+    weight: 35
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 6
+    kind: 9
+    chapter: -1
+    minLevel: 1
+    weight: 25
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 6
+    kind: 14
+    chapter: -1
+    minLevel: 1
+    weight: 40
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 7
+    kind: 14
+    chapter: -1
+    minLevel: 1
+    weight: 80
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0
+  - source: 7
+    kind: 14
+    chapter: -1
+    minLevel: 1
+    weight: 20
+    min: 1
+    max: 1
+    quality: 2
+    guaranteed: 0
+  - source: 7
+    kind: 8
+    chapter: -1
+    minLevel: 1
+    weight: 0
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 1
+  - source: 10
+    kind: 3
+    chapter: -1
+    minLevel: 1
+    weight: 60
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 10
+    kind: 8
+    chapter: -1
+    minLevel: 1
+    weight: 30
+    min: 1
+    max: 1
+    quality: 0
+    guaranteed: 0
+  - source: 10
+    kind: 14
+    chapter: -1
+    minLevel: 1
+    weight: 10
+    min: 1
+    max: 1
+    quality: 1
+    guaranteed: 0

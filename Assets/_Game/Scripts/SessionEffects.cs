@@ -155,8 +155,12 @@ namespace Astra
 
         void DisposeEffects()
         {
+            CloseRewardPreview();
             if(lootAtlas){lootAtlas.Release();Destroy(lootAtlas);}
+            if(cacheAtlas){cacheAtlas.Release();Destroy(cacheAtlas);}
             if(towerAtlas){towerAtlas.Release();Destroy(towerAtlas);}
+            ReleaseFinds();
+            DisposeReactions();
             DisposeRunes();
             if(hazard) Destroy(hazard);
             if(compass) Destroy(compass);
@@ -164,10 +168,12 @@ namespace Astra
             if(vesselSkin) Destroy(vesselSkin);
             if(riftSkin) Destroy(riftSkin);
             if(meridianSkin) Destroy(meridianSkin);
+            if(fractureSkin) Destroy(fractureSkin);
             if(prismSkin) Destroy(prismSkin);
             if(baseSkin) Destroy(baseSkin);
         }
 
+        Material lightningSkin;
         void Beam(Vector3 a,Vector3 b,int kind,int level=1)
         {
             float width=1+.14f*(level-1);
@@ -175,17 +181,18 @@ namespace Astra
             var points=new Vector3[10];
             for(int i=0;i<points.Length;i++)
                 points[i]=Lerp(a,b,i/9f)+(i==0||i==9?zero:Random.insideUnitSphere*.45f);
-            Trail(points,kind,width:width);
+            if(!lightningSkin) lightningSkin=RuneMaterial(2,-1);
+            Trail(points,kind,.165f,width*.76f,lightningSkin);
             for(int i=3;i<8;i+=4)
             {
                 var fork=Cross(b-a,up).normalized*(i==3?.74f:-.74f);
-                Trail(new[]{points[i],points[i]+fork*.45f+up*.25f,points[i+1]+fork},kind);
+                Trail(new[]{points[i],points[i]+fork*.45f+up*.25f,points[i+1]+fork},kind,.115f,width*.34f,lightningSkin);
             }
             Sparks(b,2,6,2.1f);
             ElementMark(b-up,.9f*width,2);
         }
 
-        void Trail(Vector3[] points,int kind,float duration=.18f,float width=1)
+        void Trail(Vector3[] points,int kind,float duration=.18f,float width=1,Material skin=null)
         {
             if(activeLines.Count>=LineBudget) return;
             LineRenderer line;
@@ -201,7 +208,7 @@ namespace Astra
                 line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 line.numCornerVertices=2;
             }
-            line.sharedMaterial=RuneMaterial(kind,0);
+            line.sharedMaterial=skin?skin:RuneMaterial(kind,0);
             line.widthMultiplier=1;
             line.startWidth=.31f*width; line.endWidth=.12f*width;
             line.positionCount=points.Length;
@@ -241,11 +248,7 @@ namespace Astra
         void Frost(Vector3 p)
         {
             Shock(p,1.15f,elements[1]);
-            for(int i=0;i<5;i++)
-            {
-                var off=Quaternion.Euler(0,72*i,0)*forward*.5f;
-                Trail(new[]{p+off,p+off*1.6f+up*(i%2==0?1.5f:1)},1);
-            }
+            IceBurst(p);
         }
 
         OrbShot NewShot(Vector3 start,Material mat,float diameter)
@@ -326,6 +329,7 @@ namespace Astra
             Recycle();
             TickRift();
             AnimateMarks();
+            AnimateReactions();
             for(int i=activeLines.Count-1;i>=0;i--)
             {
                 var effect=activeLines[i];
@@ -356,7 +360,11 @@ namespace Astra
                     Shock(s.last-up,s.radius,elements[0]);
                     Embers(s.last-up);
                     foreach(var f in foes)
-                        if(Distance(s.last-up,f.Pos)<=s.radius) Hurt(f,s.damage);
+                        if(f.hp.Alive && Distance(s.last-up,f.Pos)<=s.radius)
+                        {
+                            TowerHit(f,s.damage,0);
+                            Infuse(f,ElementType.Fire,ElementSource.Tower,s.damage);
+                        }
                 }
                 else if(s.heroTarget)
                 {

@@ -132,12 +132,28 @@ namespace Astra
             var drift=ps.velocityOverLifetime;
             drift.enabled=true;
             drift.x=snow?.62f:.23f;drift.y=snow?-1.35f:.34f;drift.z=.12f;
+            if(!menu && Terrain!=Battlefield.Forest)
+            {
+                var noise=ps.noise;
+                noise.enabled=true;
+                noise.strength=snow?.48f:.28f;
+                noise.frequency=snow?.18f:.34f;
+                noise.scrollSpeed=.38f;
+                noise.quality=ParticleSystemNoiseQuality.Low;
+                if(!snow)
+                {
+                    root.name="Caldera ash";
+                    main.startColor=new ParticleSystem.MinMaxGradient(new Color(.1f,.07f,.09f),new Color(1,.48f,.07f));
+                    main.startSize=new ParticleSystem.MinMaxCurve(.079f,.19f);
+                    drift.y=.78f;
+                }
+            }
             var size=ps.sizeOverLifetime;
             size.enabled=true;
             size.size=new ParticleSystem.MinMaxCurve(1,new AnimationCurve(
                 new Keyframe(0,0),new Keyframe(.24f,1),new Keyframe(.72f,.76f),new Keyframe(1,0)));
             var renderer=root.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial=RuneMaterial(snow?1:Terrain==Battlefield.Caldera?0:4,1);
+            renderer.sharedMaterial=!menu && Terrain==Battlefield.Caldera?RuneMaterial(0,15):RuneMaterial(snow?1:4,1);
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             ps.Play();
         }
@@ -151,6 +167,7 @@ namespace Astra
                 return;
             }
             GateLights();
+            if(Terrain==Battlefield.Caldera && activeQuality>0) grove.PulseLava(Time.time);
             UpdateApproaches();
             UpdateStrikes();
             if(charge)

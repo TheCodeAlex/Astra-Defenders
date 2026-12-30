@@ -6,12 +6,13 @@ namespace Astra
 {
     public partial class Session
     {
-        static readonly string[] ResidentMeshes={"","Aphelia","Brian","Drake","Elissa"};
-        static readonly float[] Fronts={0,-24,0,-66,66};
-        static readonly int[] GuildTints={5,2,0,4,5};
-        readonly Transform[] heads=new Transform[5],mainArms=new Transform[5],offArms=new Transform[5];
+        static readonly string[] ResidentMeshes={"","Aphelia","Brian","Drake","Elissa","Miron","Toren"};
+        static readonly float[] Fronts={0,-24,0,-66,66,8,-20};
+        static readonly int[] GuildTints={5,2,0,4,5,5,4};
+        readonly Transform[] heads=new Transform[TownNames.Length],mainArms=new Transform[TownNames.Length],offArms=new Transform[TownNames.Length];
         readonly List<MeshRenderer> scenery=new();
         readonly Transform[] motes=new Transform[20];
+        readonly Transform[] embers=new Transform[22];
         Transform mill,flare;
         Light forgeGlow;
         float impactAt,nextHammer,celebrated=-10;
@@ -33,7 +34,7 @@ namespace Astra
                 offArms[i]=Part("Left",left*shoulder+up*1.41f);
                 Symbol(root,place+up*.055f,1.11f,GuildTints[i],4);
             }
-            flare=Symbol(transform,Centre+new Vector3(8.94f,1.23f,3.2f),.52f,0,1);
+            flare=Symbol(transform,Centre+AnvilPoint+up*1.23f,.52f,0,1);
             forgeGlow=flare.gameObject.AddComponent<Light>();
             forgeGlow.type=LightType.Point;
             forgeGlow.color=new Color(1,.38f,.085f);
@@ -41,6 +42,11 @@ namespace Astra
             forgeGlow.shadows=LightShadows.None;
             for(int j=0;j<motes.Length;j++)
                 motes[j]=Symbol(transform,Centre,.094f,j<8?4:j<14?2:5,1);
+            for(int j=0;j<embers.Length;j++)
+            {
+                var spark=embers[j]=Symbol(transform,flare.position,.09f,j%3==0?0:4,1);
+                spark.gameObject.SetActive(false);
+            }
         }
 
         void ClearTownView(Vector3 focus)
@@ -68,6 +74,7 @@ namespace Astra
                 r.forceRenderingOff=visiting<=0 && Blocks(r,.85f);
             }
             mill.gameObject.SetActive(!Blocks(mill.GetComponent<Renderer>(),1));
+            UpdateTownLights();
         }
 
         void Celebrate()
@@ -78,6 +85,9 @@ namespace Astra
 
         void AnimateTown()
         {
+            TickVillageDay();
+            if(visiting!=3 && recruitModel) ClearRecruitPreview();
+            if(!AcademyOpen) AnimateAcademy(Time.unscaledTime);
             if(choosingHero || workshop>=0) return;
             float t=Time.unscaledTime;
             mill.Rotate(0,0,-16*Time.unscaledDeltaTime);
@@ -85,10 +95,11 @@ namespace Astra
             if(visiting>0)
             {
                 var actor=locals[visiting];
-                view.transform.SetPositionAndRotation(actor.TransformPoint(1.69f,2.01f,-4.72f),
+                var eye=visiting==5?new Vector3(2.68f,1.88f,-4.82f):visiting==4?new Vector3(2.62f,1.52f,-4.72f):visiting==3?new Vector3(2.68f,1.7f,-4.72f):new Vector3(SmithOpen || AcademyOpen?2.23f:1.69f,2.01f,-4.72f);
+                view.transform.SetPositionAndRotation(actor.TransformPoint(eye),
                     actor.rotation*Quaternion.Euler(7.5f,0,0));
                 view.nearClipPlane=stageClip;
-                view.fieldOfView=43;
+                view.fieldOfView=visiting==5?49:visiting==3?47:visiting==4?46:43;
                 ClearTownView(actor.position+up*1.4f);
                 if(!talking)
                 {
@@ -100,6 +111,11 @@ namespace Astra
             }
             else if(talking)
             {
+                if(outfitChanged)
+                {
+                    RefreshTraveller();
+                    outfitChanged=false;
+                }
                 traveller.gameObject.SetActive(true);
                 footRing.gameObject.SetActive(true);
                 talking=false;
@@ -123,28 +139,66 @@ namespace Astra
                 {
                     case 1:
                         arm=11+4*breath;other=38+11*Mathf.Sin(t*1.35f);
+                        if(AcademyOpen && t-academyFlash<1.2f)
+                            other+=48*Mathf.Sin(Mathf.PI*(t-academyFlash)/1.2f);
                         break;
                     case 2:
                         // Fast downswing, short contact and a slower recovery.
                         float phase=Mathf.Repeat(t,2.16f);
+                        if(SmithOpen && t-smithStrike<.95f) phase=t-smithStrike;
                         arm=phase<.26f?Mathf.SmoothStep(108,20,phase/.26f):Mathf.SmoothStep(20,108,(phase-.48f)/1.07f);
+                        if(SmithOpen && smithImpact && t-smithStrike>=.23f)
+                        {
+                            smithImpact=false;
+                            impactAt=t;nextHammer=t+1.4f;
+                            sound.Play(Cue.Build);
+                        }
                         if(phase>=.245f && phase<.54f && t>=nextHammer){impactAt=t;nextHammer=t+1.4f;}
                         break;
                     case 3:
                         arm=46+6*breath;
                         float salute=Mathf.Clamp01(2.7f-3*Mathf.Abs(Mathf.Repeat(t,5)-2));
+                        if(engaged && age<1.2f) salute=Mathf.Sin(Mathf.PI*age/1.2f);
                         other+=119*salute;
+                        break;
+                    case Architect:
+                        arm=25+13*breath;other=44+6*breath;
+                        if(dir.sqrMagnitude<17) arm+=72+11*Mathf.Sin(5*t);
+                        break;
+                    case 5:
+                        float pour=engaged?PourPhase(t):0;
+                        arm=16+5*breath+39*pour;
+                        other=engaged?42+13*breath:14+6*Mathf.Sin(t*1.65f);
+                        nod+=12*pour;
                         break;
                     case 4:
                         arm=23+17*Mathf.Sin(t*1.7f);other=11+breath*3;
+                        if(engaged){other+=23+9*breath; if(age<1) arm+=72*Mathf.Sin(age*Mathf.PI);}
                         break;
                 }
-                mainArms[i].localRotation=Quaternion.Euler(arm,0,i==2?0:i==1?-8:4+2*breath);
+                mainArms[i].localRotation=Quaternion.Euler(arm,0,i==2?0:i==1?-8:i==5 && engaged?6+27*PourPhase(t):4+2*breath);
                 offArms[i].localRotation=Quaternion.Euler(other,0,-5);
             }
+            if(AcademyOpen) AnimateAcademy(t);
+            if(visiting==3) AnimateRecruit(t);
+            if(visiting==5 || nurseryPot) AnimateNursery(t);
             float pulse=Mathf.Clamp01(1-(t-impactAt)*3.3f);
-            forgeGlow.enabled=activeQuality>0;
-            forgeGlow.intensity=.62f+4.8f*pulse*pulse;
+            forgeGlow.enabled=activePlace==Place.Village && activeQuality>0;
+            bool forging=SmithOpen && t-smithStrike>=.23f && t-smithStrike<.97f;
+            forgeGlow.intensity=.62f+(forging?14f:4.8f)*pulse*pulse;
+            for(int i=0;i<embers.Length;i++)
+            {
+                var spark=embers[i];
+                float life=(t-impactAt)/(.32f+.052f*(i%7));
+                bool show=forging && life>=0 && life<1 && i<embers.Length*ParticleDensity;
+                if(spark.gameObject.activeSelf!=show) spark.gameObject.SetActive(show);
+                if(!show) continue;
+                float angle=i*2.39996f,speed=1.02f+.15f*(i%5);
+                Vector3 v=new(Mathf.Sin(angle)*speed,1.35f+(i%6)*.55f,Mathf.Cos(angle)*speed);
+                var pos=flare.position+life*(v+down*(3.9f*life));
+                spark.SetPositionAndRotation(pos,view.transform.rotation*Quaternion.Euler(0,0,-Mathf.Sin(angle)*52));
+                spark.localScale=new Vector3(.055f,.145f,1)*(1-life);
+            }
             flare.rotation=view.transform.rotation;
             flare.localScale=one*(.14f+pulse*.57f);
             for(int i=0;i<motes.Length;i++)
@@ -156,7 +210,7 @@ namespace Astra
                 if(i<8)
                 {
                     cycle=Mathf.Clamp01((t-impactAt)*1.95f);
-                    var arc=new Vector3(Mathf.Sin(a)*.67f,(1-cycle)*3.2f,Mathf.Cos(a)*.62f);
+                    var arc=new Vector3(Mathf.Sin(a)*.67f,(1-cycle)*(forging?1.34f:3.2f),Mathf.Cos(a)*.62f);
                     pos=flare.position+arc*cycle;
                 }
                 else

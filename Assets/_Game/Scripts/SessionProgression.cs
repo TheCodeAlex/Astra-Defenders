@@ -9,7 +9,7 @@ namespace Astra
     {
         Progression talents;
         float MaxHp=>BaseHealth(owner)+talents.Bonus(Talent.Vitality)+profile.ExtraHP;
-        DamageRoll HeroDamage()=>talents.RollAttack(rules,Random.value)*profile.Damage*Power(owner);
+        DamageRoll HeroDamage()=>talents.RollAttack(rules,Random.value)*profile.Damage*Power(owner)*(Time.time<rageUntil?1.25f:1);
         static readonly string[] Cards={
             "Жизненная сила","Регенерация","Целитель","Усиленное лечение","Каменная кожа",
             "Мощь","Быстрые удары","Точность","Сокрушение","Длинная рука",
@@ -49,7 +49,8 @@ namespace Astra
         {
             public Transform body;
             public Vector3 origin;
-            public float traveled;
+            public float traveled,crystalDistance;
+            public bool frozen;
             public float remaining;
             public DamageRoll damage;
         }
@@ -69,7 +70,9 @@ namespace Astra
             var muzzle=owner==3?forge.Crossbow.position+hero.forward*.92f+up*.13f+hero.right*offset:position;
             var orb=MagicOrb(muzzle,hero.rotation,ElementColor(),.65f);
             if(owner==3) grove.Quarrel(orb);
-            bolts.Add(new Bolt{body=orb,origin=position-up,remaining=talents.Range(rules.spellReach),damage=HeroDamage()*power});
+            bool frost=Rank(Talent.Ice)>0;
+            if(frost) CrownBolt(orb,owner==3);
+            bolts.Add(new Bolt{body=orb,frozen=frost,origin=position-up,remaining=talents.Range(rules.spellReach),damage=HeroDamage()*power});
         }
         void MoveBolts(float dt)
         {
@@ -91,11 +94,14 @@ namespace Astra
                 // Sweep the full distance from the hero so point-blank enemies cannot be skipped.
                 b.traveled+=length;
                 var tip=b.origin+up+dir*b.traveled;
+                if(b.frozen) IceWake(b,tip);
                 b.body.position=tip;
                 b.remaining-=length;
                 if(aim!=null)
                 {
-                    HeroImpact(aim,b.damage);
+                    float piercing=IsCampaign && owner==3 && aim.breed==Breed.Armored?rules.campaign.rangerVsArmor:1;
+                    if(piercing>1) ArmorFlash(aim,dir);
+                    HeroImpact(aim,b.damage*piercing);
                     // The mage's basic shot splinters on contact. Secondary hits cannot proc modifiers.
                     if(owner==1)
                     {
@@ -103,8 +109,8 @@ namespace Astra
                         {
                             if(neighbour==aim || !neighbour.hp.Alive ||
                                (neighbour.Pos-aim.Pos).sqrMagnitude>2.2f*2.2f) continue;
-                            ApplyHit(neighbour,b.damage*.4f);
-                            Trail(new[]{aim.Pos+up,neighbour.Pos+up*.8f},ElementColor());
+                            ApplyHit(neighbour,b.damage*(IsCampaign?rules.campaign.splinter:.4f));
+                            PrismShard(aim.Pos,neighbour.Pos);
                         }
                     }
                     Sparks(aim.Pos+up*.62f,ElementColor(),8,2.4f);

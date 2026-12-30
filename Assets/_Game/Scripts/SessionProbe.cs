@@ -13,7 +13,7 @@ namespace Astra
         static int step;
         int probeGate=-1;
         RenderTexture probeTarget;
-        int probeFrames;
+        int probeFrames,labelsDrawn;
         Plot StartPad=>plots[match.Plan.lanes[0]*3];
         void Awake()
         {
@@ -22,11 +22,12 @@ namespace Astra
                (System.Array.IndexOf(args,"-astraLoad")>=0 || System.Array.IndexOf(args,"-astraSmoke")>=0))
             {
                 // A hidden window can have no swap chain. Render the world camera
-                // independently of the desktop. IMGUI is not included in this mode.
+                // independently of the desktop. Smoke also redirects IMGUI repaints.
                 probeTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
                 view.targetTexture=probeTarget;
                 view.enabled=false;
-                StartCoroutine(RenderProbe());
+                if(System.Array.IndexOf(args,"-astraSmoke")>=0 || System.Array.IndexOf(args,"-astraHud")>=0) captureUI=true;
+                else StartCoroutine(RenderProbe());
             }
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraMix")>=0)
                 StartCoroutine(MixCheck());
@@ -55,6 +56,8 @@ namespace Astra
                (input.IsA<StateEvent>() || input.IsA<DeltaStateEvent>())) input.handled=true;
         }
 
+        bool captureUI;
+        static int campaignProbe;
         IEnumerator RenderProbe()
         {
             var end=new WaitForEndOfFrame();
@@ -94,9 +97,15 @@ namespace Astra
             int durationArg=System.Array.IndexOf(args,"-astraSeconds");
             int duration=5;
             if(durationArg>=0 && (durationArg+1>=args.Length || !int.TryParse(args[durationArg+1],out duration)
-                || duration<5 || duration>30)){Application.Quit(19);yield break;}
+                || duration<5 || duration>300)){Application.Quit(19);yield break;}
             if(menu)
             {
+                if(captureUI) yield return StartDisplayProbe();
+                if(arenaArg>=0 && arenaArg+1<args.Length && args[arenaArg+1]=="Village")
+                {
+                    yield return VillageProbe(duration);
+                    yield break;
+                }
                 choice=1;
                 map=Battlefield.Forest;
                 if(arenaArg>=0 && (arenaArg+1>=args.Length || !System.Enum.TryParse(args[arenaArg+1],true,out map)
@@ -115,16 +124,19 @@ namespace Astra
             talents.ranks[(int)Talent.Orbit]=4;
             talents.ranks[(int)Talent.Volley]=4;
             talents.ranks[(int)Talent.Spark]=4;
-            match.StartWave(); match.timer=60;
+            match.StartWave(); match.timer=duration+30;
             // The synthetic stream never runs out of attackers. Keep the scene alive
             // for the whole measurement, independently of arena damage scaling.
             coreImmortal=true;
             hero.position=forward*6; yaw=180; pitch=34;
-            immune=60;
+            immune=duration+30;
             int serial=0;
             var times=new System.Collections.Generic.List<float>(duration*300);
+            // The first player render can include shader and level initialization.
+            yield return null;
             float start=Time.realtimeSinceStartup;
-            while(Time.realtimeSinceStartup-start<duration+1)
+            bool measuring=false;
+            while(!measuring || Time.realtimeSinceStartup-start<duration)
             {
                 if(talents.Choosing) Pick(0);
                 if(match.Finished){Application.Quit(17);yield break;}
@@ -136,22 +148,81 @@ namespace Astra
                     serial++;
                 }
                 BeginAttack();
-                if(Time.realtimeSinceStartup-start>1) times.Add(Time.unscaledDeltaTime);
+                if(!measuring && Time.realtimeSinceStartup-start>=1)
+                {
+                    measuring=true;
+                    start=Time.realtimeSinceStartup;
+                }
                 yield return null;
+                if(measuring) times.Add(Time.unscaledDeltaTime);
             }
-            if(times.Count==0){Application.Quit(18);yield break;}
-            if(probeTarget && probeFrames<times.Count){Application.Quit(96);yield break;}
-            times.Sort();
-            float total=0;
-            int overBudget=0;
-            foreach(float dt in times){total+=dt;if(dt>1f/60) overBudget++;}
-            Debug.Log($"ASTRA_LOAD {Screen.width}x{Screen.height} gpu={SystemInfo.graphicsDeviceName} towers={spires.Count} target=80 kills={match.kills} frames={times.Count} fps={times.Count/total:F1} p95ms={1000*times[(int)(.95f*times.Count)]:F1} arena={map} quality={QualitySettings.names[QualitySettings.GetQualityLevel()]} seconds={total:F2} over16ms67={overBudget} p99ms={1000*times[(int)(.99f*times.Count)]:F1}");
+            if(!ReportLoad(times,map.ToString(),$"towers={spires.Count} target=80 kills={match.kills} pickups={pickupCount} piles={loot.Count} orbs={orbs.Count}")) yield break;
             // Exercise the same HUD at the load-test window scale, after the FPS sample.
             testUltimate=true;
             dash=rules.dashDelay*.35f;
             ultimateLeft=UltimatePeriod*.65f;
             yield return Capture(arenaArg<0?"Stress":"Stress"+map,.04f);
             Application.Quit(0);
+        }
+
+        IEnumerator VillageProbe(int duration)
+        {
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=-1;
+            EnterVillage();
+            var times=new System.Collections.Generic.List<float>(duration*300);
+            // A cold first render can exceed the warm-up interval. Start the
+            // orbit only once that frame and the warm-up have both finished.
+            yield return null;
+            yield return new WaitForSecondsRealtime(1);
+            float start=Time.realtimeSinceStartup;
+            float elapsed=0;
+            while(elapsed<duration)
+            {
+                float t=elapsed/duration;
+                azimuth=t*360;
+                tilt=25+10*Mathf.Sin(2*Mathf.PI*t);
+                townZoom=1.1f-.1f*Mathf.Cos(2*Mathf.PI*t);
+                yield return null;
+                times.Add(Time.unscaledDeltaTime);
+                elapsed=Time.realtimeSinceStartup-start;
+            }
+            if(!ReportLoad(times,"Village",$"fixtures={townLights.Count} orbit=360")) yield break;
+            azimuth=0;tilt=25;townZoom=1;
+            VillageCamera();
+            yield return Capture("StressVillage",.1f);
+            Application.Quit(0);
+        }
+
+        bool ReportLoad(System.Collections.Generic.List<float> times,string arena,string workload)
+        {
+            if(times.Count==0){Application.Quit(18);return false;}
+            if(probeTarget && probeFrames<times.Count){Application.Quit(96);return false;}
+            Debug.Log($"ASTRA_HUD_LOAD included={captureUI} repaints={probeFrames} measured={times.Count}");
+            // Defer all logging and percentile sorting until sampling is over.
+            {
+                int begin=0;
+                float span=0;
+                for(int i=0;i<times.Count;i++)
+                {
+                    span+=times[i];
+                    if(span<15 && i+1<times.Count) continue;
+                    if(span>=1)
+                    {
+                        var slice=times.GetRange(begin,i+1-begin);
+                        slice.Sort();
+                        Debug.Log($"ASTRA_WINDOW arena={arena} seconds={span:F2} frames={slice.Count} fps={slice.Count/span:F1} p99ms={1000*slice[(int)(.99f*slice.Count)]:F1} maxms={1000*slice[slice.Count-1]:F1}");
+                    }
+                    begin=i+1;
+                    span=0;
+                }
+            }
+            times.Sort();
+            float total=0;
+            int overBudget=0;
+            foreach(float dt in times){total+=dt;if(dt>1f/60) overBudget++;}
+            Debug.Log($"ASTRA_LOAD {Screen.width}x{Screen.height} gpu={SystemInfo.graphicsDeviceName} {workload} frames={times.Count} fps={times.Count/total:F1} p95ms={1000*times[(int)(.95f*times.Count)]:F1} arena={arena} quality={QualitySettings.names[QualitySettings.GetQualityLevel()]} seconds={total:F2} over16ms67={overBudget} p99ms={1000*times[(int)(.99f*times.Count)]:F1}");
+            return true;
         }
 
         IEnumerator CheckFriends()
@@ -182,7 +253,7 @@ namespace Astra
             float deadline=Time.realtimeSinceStartup+2;
             while(match.dealt==oldScore && Time.realtimeSinceStartup<deadline) yield return null;
             yield return Capture("IvaFire",.01f);
-            if(match.dealt!=oldScore+AllyHit || allyTarget!=null)
+            if(match.dealt!=oldScore+allyStats.damage || allyTarget!=null)
             {Application.Quit(94);yield break;}
             Debug.Log("ASTRA_FRIENDS_OK");
             Time.timeScale=1;
@@ -194,11 +265,96 @@ namespace Astra
             hero.SetPositionAndRotation(start,oldRotation);
         }
 
+        IEnumerator StartDisplayProbe()
+        {
+            // Some hidden windows only issue IMGUI repaints after the first mode switch.
+            Screen.SetResolution(1280,720,FullScreenMode.Windowed);
+            yield return new WaitForSecondsRealtime(.55f);
+            Debug.Log($"ASTRA_DISPLAY small={Screen.width}x{Screen.height}");
+            Screen.SetResolution(1920,1080,FullScreenMode.Windowed);
+            yield return new WaitForSecondsRealtime(.55f);
+            Debug.Log($"ASTRA_DISPLAY full={Screen.width}x{Screen.height}");
+        }
+
         IEnumerator Probe()
         {
             yield return null;
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraBalance")>=0)
+            {
+                yield return BalanceProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraElements")>=0)
+            {
+                yield return ElementProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraGardener")>=0)
+            {
+                yield return GardenerProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraElissa")>=0)
+            {
+                yield return ElissaProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraDrake")>=0)
+            {
+                yield return DrakeProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraAcademy")>=0)
+            {
+                yield return AcademyProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraSmith")>=0)
+            {
+                yield return SmithProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraGarden")>=0)
+            {
+                yield return GardenProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraYard")>=0)
+            {
+                yield return YardProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraMarket")>=0)
+            {
+                yield return MarketProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraBags")>=0)
+            {
+                yield return InventoryProbe();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraEndless")>=0)
+            {
+                yield return EndlessProbe();
+                yield break;
+            }
+            if(campaignProbe==0 && menu &&
+                System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-astraChapter")>=0)
+            {
+                if(captureUI) yield return StartDisplayProbe();
+                EnterVillage();
+                Debug.Log("ASTRA_QUALITY_OK quality="+QualitySettings.names[QualitySettings.GetQualityLevel()]);
+                campaignProbe=1;
+            }
+            if(campaignProbe>0)
+            {
+                yield return CampaignProbe();
+                yield break;
+            }
             if(menu)
             {
+                if(captureUI) yield return StartDisplayProbe();
                 yield return new WaitForSecondsRealtime(3);
                 yield return Capture("Welcome");
                 yield return Capture("Crest",.57f);
@@ -250,6 +406,9 @@ namespace Astra
                 if(!choosingHero){Application.Quit(83);yield break;}
                 Debug.Log("ASTRA_VILLAGE_OK");
                 yield return Capture("Selection",.25f);
+                classicTab=true;
+                yield return Capture("Classic",.25f);
+                classicTab=false;
                 SetWorkshop(0);
                 yield return Capture("EmptyGear",.23f);
                 SetWorkshop(-1);
@@ -351,6 +510,11 @@ namespace Astra
                     yield return Capture("Quality"+levels[level],.1f);
                 }
                 Debug.Log("ASTRA_QUALITY_OK quality="+levels[originalQuality]);
+                // The showcase fills both the hero inventory and the vault. Reset them together.
+                if(!isolated) throw new System.InvalidOperationException("Expected an isolated smoke profile");
+                for(int i=0;i<profiles.Length;i++) profiles[i]=new HeroProfile(i);
+                account.progress=new CampaignProgress();
+                account.progress.EnableInventory(profiles,book);
                 SelectHero(0);
                 StartSelected();
                 yield break;
@@ -373,7 +537,7 @@ namespace Astra
             }
             if(choice==0)
             {
-                if(!ally){Application.Quit(84);yield break;}
+                if(!ally || saveError){Application.Quit(84);yield break;}
                 yield return Capture("Companion",.62f);
                 yield return CheckFriends();
                 // The existing solo attack and kill-count checks need a solo arena.
@@ -428,6 +592,13 @@ namespace Astra
                     yield return null;
                 }
                 yield return Capture("Wide",.85f);
+                if(!transform.Find("Wind meadow 0").GetComponent<Renderer>().sharedMaterial.shader.isSupported)
+                {Application.Quit(98);yield break;}
+                yield return Capture("Wind",.57f);
+                var previousSpot=hero.position;
+                hero.position=new Vector3(16,0,13);
+                yield return Capture("Spring",.65f);
+                hero.position=previousSpot;
                 if(cameraRange<19.9f){Application.Quit(21);yield break;}
                 for(int i=0;i<12;i++)
                 {
@@ -541,7 +712,8 @@ namespace Astra
             match.wave=19;
             match.phase=Phase.Victory;
             FinishRun();
-            if(profile.victories!=1 || awardedXP<=0 || profiles[prize.hero].Copies(prize)!=1)
+            if(profile.victories!=1 || awardedXP<=0 || awardedItem==null ||
+                awardedItem.stored!=(prize.hero!=owner) || profiles[prize.hero].Copies(prize)+account.progress.Stored(prize)!=1)
             {Application.Quit(55);yield break;}
             yield return Capture("VictoryLoot",.38f);
             Debug.Log("ASTRA_LOOT_OK");
@@ -554,9 +726,13 @@ namespace Astra
             var samples=new Transform[3];
             for(int i=0;i<3;i++)
             {
-                var plane=view.ViewportToWorldPoint(new Vector3(.26f+i*.25f,.53f,5));
+                float half=5*Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f);
+                var plane=view.transform.TransformPoint(new Vector3((-.48f+i*.5f)*half*view.aspect,half*.06f,5));
                 samples[i]=MagicOrb(plane,Quaternion.LookRotation(view.transform.right),i,.75f);
             }
+            yield return null;
+            foreach(var sample in samples)
+                Debug.Log($"ASTRA_PROJECTILE position={view.transform.InverseTransformPoint(sample.position)} active={sample.gameObject.activeInHierarchy} aspect={view.aspect}");
             yield return Capture("Elements",.25f);
             foreach(var sample in samples) Destroy(sample.gameObject);
             if(!fieldSkins[0].shader.isSupported){Application.Quit(58);yield break;}
@@ -708,6 +884,12 @@ namespace Astra
             hero.position=new Vector3(12,0,11);
             yaw=226; pitch=9;
             yield return Capture("Keep",.85f);
+            if(!damageOverlay.enabled || !fractureSkin.shader.isSupported){Application.Quit(101);yield break;}
+            paused=true;
+            var detail=new Vector3(3.2f,4.9f,-8.3f);
+            view.transform.SetPositionAndRotation(detail,Quaternion.LookRotation(up*3.75f-detail));
+            yield return Capture("CoreFractures",.12f);
+            paused=false;
             if(!prismSkin.shader.isSupported || !satellitesCore[0].gameObject.activeSelf || satellitesCore[1].gameObject.activeSelf)
             {Application.Quit(60);yield break;}
             Debug.Log("ASTRA_BEACON_OK");
@@ -738,6 +920,15 @@ namespace Astra
             if(!coreMasonry.forceRenderingOff || Mathf.Abs(Mathf.DeltaAngle(view.transform.eulerAngles.x,pitch))>.1f)
             {Debug.LogError("ASTRA keep blocks camera");Application.Quit(46);yield break;}
             Debug.Log("ASTRA_KEEP_CLEAR "+title);
+            bool ice=choice==2;
+            var formation=transform.Find(ice?"Frost prisms 0":"Lava vents 0");
+            if(!formation || !formation.GetComponent<Renderer>().sharedMaterial.shader.isSupported)
+            {Application.Quit(102);yield break;}
+            if(!ice && !transform.Find("Heat shimmer 0").GetComponent<Renderer>().sharedMaterial.shader.isSupported)
+            {Application.Quit(103);yield break;}
+            hero.position=forward*12+right*ArenaLayout.Bend(map,12);
+            yaw=-53; pitch=17;
+            yield return Capture(title+"Detail",.33f);
             hero.position=forward*33+right*ArenaLayout.Bend(map,33);
             yaw=choice==2?14:-22;pitch=9;
             yield return Capture(title+"Gate",.32f);
@@ -800,6 +991,153 @@ namespace Astra
             Pick(0);
             if(Time.timeScale!=1){Application.Quit(53);yield break;}
             Debug.Log("ASTRA_GODMODE_OK");
+            campaignProbe=1;
+            Load("MainMenu");
+        }
+
+        IEnumerator CampaignProbe()
+        {
+            if(campaignProbe>=4)
+            {
+                yield return GuardianProbe();
+                yield break;
+            }
+            if(campaignProbe==1)
+            {
+                traveller.position=Centre+back*3.1f;
+                VillageCamera();
+                Interact();
+                SelectHero(0);
+                if(!choosingHero || selectedStage!=0){Application.Quit(101);yield break;}
+                yield return Capture("ForestChapter",.45f);
+                portraitCheck=true;
+                for(int id=0;id<4;id++)
+                {
+                    SelectHero(id);
+                    foreach(var r in champions[id].GetComponentsInChildren<Renderer>())
+                        if(r.enabled) foreach(var mat in r.sharedMaterials)
+                            if(!mat || !mat.shader.isSupported || mat.shader.name.Contains("Error"))
+                                throw new System.InvalidOperationException("Hero material "+id+" "+r.name);
+                    yield return Capture("HeroIdle"+id,.33f);
+                    PreviewPose(id);
+                    yield return Capture("HeroReady"+id,.48f);
+                    PreviewPose(-1);
+                }
+                portraitCheck=false;
+                SelectHero(0);
+                campaignProbe++;
+                StartCampaign();
+                yield break;
+            }
+            if(stage==null || !isolated || saveError){Application.Quit(102);yield break;}
+            if(campaignProbe==2)
+            {
+                if(stage.id!="forest-01" || match.plans.Length!=chapter.levels[0].waves.Length){Application.Quit(103);yield break;}
+                yield return Capture("FirstWatch",.6f);
+                for(int i=0;i<match.plans.Length;i++)
+                {
+                    match.StartWave();
+                    match.pending=0;
+                    match.Resolve(0);
+                }
+                FinishRun();FinishRun();
+                StopCombat();Close();
+                if(receipt==null || !receipt.first || account.progress.victories.Count!=1)
+                {Application.Quit(104);yield break;}
+                yield return Capture("FirstReward",.5f);
+                if(Vault.chests.Count!=1){Application.Quit(106);yield break;}
+                OpenTreasury();
+                yield return Capture("RewardChest",.34f);
+                var seal=Vault.chests[0].id;
+                revealed=Vault.Open(seal,profile);
+                openedAt=Time.unscaledTime;
+                if(revealed==null || Vault.Open(seal,profile)!=null || Vault.Count(LootKind.Potion)!=1)
+                {Application.Quit(107);yield break;}
+                yield return Capture("ChestOpened",.64f);
+                selectedReward=revealed.contents.Find(a=>a.kind==LootKind.Gear);
+                yield return Capture("InspectGear",.55f);
+                if(!rewardCamera || displayedReward!=selectedReward){Application.Quit(116);yield break;}
+                selectedReward=revealed.contents.Find(a=>a.kind==LootKind.Potion);
+                yield return Capture("InspectPotion",.55f);
+                if(!rewardTarget || displayedReward!=selectedReward){Application.Quit(117);yield break;}
+                treasury=false;
+                yield return null;
+                yield return null;
+                if(rewardCamera || rewardTarget){Application.Quit(118);yield break;}
+                campaignProbe++;
+                ContinueBattle();
+                yield break;
+            }
+            if(stage.id!="forest-02" || match.wave!=0 || match.built!=0 || match.gold!=stage.startingGold ||
+                match.xp!=0 || talents.Level!=1 || account.progress.victories.Count!=1)
+            {Application.Quit(105);yield break;}
+            yield return Capture("NextWatch",.55f);
+            if(Vault.Count(LootKind.Potion)!=1){Application.Quit(108);yield break;}
+            hp.Hit(10);
+            UseSupply(LootKind.Potion);
+            if(hp.Value!=MaxHp || Vault.Count(LootKind.Potion)!=0){Application.Quit(109);yield break;}
+            Debug.Log("ASTRA_CHEST_OK");
+            Debug.Log("ASTRA_CAMPAIGN_OK");
+            campaignProbe++;
+            Load("MainMenu");
+        }
+
+        IEnumerator GuardianProbe()
+        {
+            if(!isolated){Application.Quit(110);yield break;}
+            int region=campaignProbe<=5?1:2;
+            if(menu)
+            {
+                // Position a disposable account at the next boss for a visual check.
+                for(int c=0;c<=region;c++)
+                foreach(var level in chapters[c].levels)
+                {
+                    if(c==region && level.boss || account.progress.Cleared(level.id)) continue;
+                    account.progress.Win("fixture-"+level.id,level,profiles[choice],wallet,1,6,new Spoil(choice,0,0));
+                }
+                traveller.position=Centre+back*3.1f;
+                VillageCamera();Interact();
+                if(campaignProbe==4 && SelectChapter(0))
+                {
+                    selectedStage=0;
+                    yield return Capture("CampaignRepeat",.35f);
+                }
+                if(!SelectChapter(region) || selectedStage!=9){Application.Quit(111);yield break;}
+                yield return Capture("Portal"+chapter.arena,.32f);
+                campaignProbe++;
+                StartCampaign();
+                yield break;
+            }
+            if(stage==null || !stage.boss || stage.chapter!=region){Application.Quit(112);yield break;}
+            match.wave=match.plans.Length-1;
+            match.StartWave();match.timer=90;
+            var spot=ArenaLayout.Road(map,forward,24);
+            hero.position=spot-forward*2.85f;
+            yaw=0;pitch=11;cameraRange=prefs.zoom=11.6f;
+            var boss=CreateEnemy(Breed.Boss,0,0);
+            boss.body.position=spot;
+            boss.slam=8;
+            yield return Capture("Guardian"+map,.44f);
+            Hurt(boss,boss.max*.61f);
+            boss.slam=rules.warningTime;
+            yield return Capture("Warning"+map,.32f);
+            if(omenCount!=5 || boss.parts==null){Application.Quit(113);yield break;}
+            Hurt(boss,999999);
+            if(omenCount!=0){Application.Quit(114);yield break;}
+            match.pending=0;
+            yield return Capture("ChapterEnd"+map,.45f);
+            if(receipt==null || !receipt.first || Vault.Count((LootKind)(10+region))!=1)
+            {Application.Quit(115);yield break;}
+            OpenTreasury();
+            chestIndex=Vault.chests.Count-1;
+            yield return Capture("Chest"+map,.28f);
+            if(region==1){campaignProbe++;Load("MainMenu");yield break;}
+            for(int i=0;i<(int)LootKind.Gear;i++)
+                Vault.Collect(new LootAward{kind=(LootKind)i,quantity=1,source=LootSource.Forge,
+                    run="probe-"+i,level="village"},profile);
+            inspected=LootKind.EmberHeart;
+            yield return Capture("Treasures",.45f);
+            Debug.Log("ASTRA_GUARDIANS_OK");
             Debug.Log("ASTRA_SMOKE_OK");
             Application.Quit(0);
         }

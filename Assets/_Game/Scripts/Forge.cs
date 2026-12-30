@@ -15,7 +15,8 @@ namespace Astra
         static readonly string[] Shrines={"OakShrine","IceShrine","ForgeShrine"};
         readonly Dictionary<string,Mesh> meshes=new();
         readonly List<Texture2D> textures=new();
-        readonly Material[] finishes=new Material[3];
+        // Original, gold and silver, followed by one livery per company role.
+        readonly Material[] finishes=new Material[6];
         readonly MeshRenderer[] arms=new MeshRenderer[4],coats=new MeshRenderer[4],pins=new MeshRenderer[4];
         readonly MeshRenderer[] plates=new MeshRenderer[4];
         static readonly string[] Bases={"InfernoKiln","GlacierLotus","ThunderCoil"};
@@ -61,9 +62,13 @@ namespace Astra
                 textures.Add(albedo);textures.Add(glow);
                 for(int j=0;j<palette.Length;j++)
                 {
-                    if(!ColorUtility.TryParseHtmlString("#"+palette[j],out var c)) throw new FormatException("Forge palette");
+                    // Recolour cloth and trim only. Player equipment keeps the original palette.
+                    int column=j;
+                    if(i>=3 && j>=9 && j<=11) column=(i==3?15:i==4?12:5)+j-9;
+                    if(i==4 && j>=18 && j<=20) column=12+j-18;
+                    if(!ColorUtility.TryParseHtmlString("#"+palette[column],out var c)) throw new FormatException("Forge palette");
                     if(i==1 && j>=5 && j<=8) c=Color.Lerp(c,new Color(1,.74f,.25f),.32f);
-                    if(i==2 && j>=5 && j<=8) c=Color.Lerp(new Color(.18f,.31f,.58f),new Color(.78f,1,1),(j-5)/3f);
+                    if((i==2 || i==4) && j>=5 && j<=8) c=Color.Lerp(new Color(.18f,.31f,.58f),new Color(.78f,1,1),(j-5)/3f);
                     albedo.SetPixel(j,0,c);
                     bool lit=j is 11 or 14 or 17 or 20 or 28 or 29 || (i>0 && j==8);
                     glow.SetPixel(j,0,lit?c:Color.black);
@@ -101,6 +106,31 @@ namespace Astra
             return r;
         }
 
+        // A recruit can share a rig with the player. Never write into the player's equipment sockets.
+        public Transform OutfitRecruit(Transform actor,Recruit recruit,int rank,bool preview)
+        {
+            int rig=recruit.Rig;
+            var bones=actor.GetComponentsInChildren<Transform>(true);
+            Transform Find(string name)=>Array.Find(bones,b=>b.name==name);
+            var hand=Find("handslot.r");
+            var chest=Find("chest");
+            var head=Find("head");
+            foreach(var r in hand.GetComponentsInChildren<Renderer>(true)) r.enabled=false;
+            foreach(var r in actor.GetComponentsInChildren<MeshRenderer>(true))
+                if((r.transform.parent==chest || r.transform.parent==head) && Array.IndexOf(finishes,r.sharedMaterial)>=0)
+                    r.enabled=false;
+            var metal=finishes[3+(int)recruit.role];
+            void Part(Transform anchor,string key)=>Mount(anchor,key,zero,Quaternion.identity).sharedMaterial=metal;
+            Part(head,Helms[rig]);
+            Part(chest,Coats[rig]);
+            Part(chest,rank==0?"Clasp"+rig:rig==1?"StarCharm":"SwiftCharm");
+            if(rank>=2 || rig==0) Part(chest,rank>=2?"Aegis":"Lamellar");
+            var pose=!preview?Quaternion.identity:rig==3?Quaternion.Euler(-22,-18,0):Quaternion.Euler(30,0,-34);
+            var arm=Mount(hand,rank>=3?Alternatives[rig]:Weapons[rig],zero,pose);
+            arm.sharedMaterial=metal;
+            return arm.transform;
+        }
+
         public void Dress(Transform actor,int id,HeroProfile profile,bool preview)
         {
             var bones=actor.GetComponentsInChildren<Transform>(true);
@@ -123,10 +153,23 @@ namespace Astra
                 _=>Quaternion.Euler(-22,-18,0)
             };
             arms[id]=Mount(hand,Weapons[id],zero,display);
+            if(id==1)
+            {
+                var grip=arms[id].gameObject.AddComponent<StaffGrip>();
+                grip.actor=actor;
+                grip.head=head;
+                grip.preview=preview;
+            }
             Refresh(id,profile);
         }
 
         Material Finish(Spoil item)=>finishes[item.rarity==0?0:item.rarity==1?2:1];
+        public void DisplayAward(MeshRenderer r,LootAward item)
+        {
+            r.GetComponent<MeshFilter>().sharedMesh=Model(item.Key);
+            r.sharedMaterial=item.IsGear?Finish(item.Gear):finishes[0];
+        }
+
         public MeshRenderer PreviewLoot(Transform stage,Spoil item)
         {
             var r=Mount(stage,item.Model,zero,Quaternion.identity);

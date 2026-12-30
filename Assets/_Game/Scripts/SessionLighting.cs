@@ -61,6 +61,7 @@ namespace Astra
             }
             activeQuality=quality;
             activePlace=place;
+            RefreshTownLights();
             foreach(var system in weather)
             {
                 var emission=system.emission;
@@ -83,6 +84,9 @@ namespace Astra
                 sun.shadowStrength=place==Place.Pass?.78f:.87f;
             }
             var cameraData=view.GetUniversalAdditionalCameraData();
+            bool heat=place==Place.Caldera && quality>=2;
+            cameraData.requiresColorTexture=heat;
+            if(grove && place==Place.Caldera) grove.SetHeat(quality);
             cameraData.renderPostProcessing=quality>0;
             cameraData.antialiasing=quality>=2?AntialiasingMode.SubpixelMorphologicalAntiAliasing:
                 quality==1?AntialiasingMode.FastApproximateAntialiasing:AntialiasingMode.None;
@@ -95,10 +99,13 @@ namespace Astra
             glare.highQualityFiltering.Override(quality>=3);
             vignette.intensity.Override(place==Place.Stage?.21f:.115f);
             vignette.smoothness.Override(.38f);
+            if(place==Place.Village) LightVillage();
         }
 
         void ReleaseLighting()
         {
+            if(windowGlass) Destroy(windowGlass);
+            if(windowMap) Destroy(windowMap);
             if(!worldProfile) return;
             if(worldVolume) worldVolume.sharedProfile=null;
             foreach(var component in worldProfile.components) Destroy(component);

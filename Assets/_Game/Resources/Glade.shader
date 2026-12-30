@@ -74,6 +74,21 @@ Shader "Astra/Glade"
                     float canopy=Noise(p*.105+float2(.026,.013)*_Time.y);
                     float dapple=smoothstep(.32,.68,canopy+Noise(p*.64)*.18);
                     grass*=lerp(half3(.54,.75,.81),half3(1.11,1.02,.87),dapple);
+                    float2 q=p-sign(p.x)*float2(16,13);
+                    float shore=length(q/float2(4.4,2.95))+.23*(patches-.5);
+                    if(shore<1.17)
+                    {
+                        float t=_Time.y;
+                        float rings=length(q-float2(1.5,.4));
+                        float wave=sin(p.y*11+t*2+Noise(p*1.4-t*.36)*6);
+                        float ripple=sin(22*rings-4*t)*saturate(1-rings*.39);
+                        float glint=smoothstep(.84,1.08,wave+.44*ripple)*Noise(p*2+t*.25);
+                        float fresnel=1-saturate(GetWorldSpaceNormalizeViewDir(f.world).y);
+                        half3 water=lerp(half3(.009,.10,.135),half3(.055,.4,.35),smoothstep(.26,1,shore));
+                        water+=half3(.31,.53,.78)*fresnel*fresnel+half3(.48,.81,.82)*glint;
+                        water+=half3(.31,.64,.59)*(1-smoothstep(.012,.053,abs(shore-.95+.018*wave)));
+                        grass=lerp(water,lerp(half3(.23,.25,.125),grass,smoothstep(1,1.17,shore)),smoothstep(.975,1,shore));
+                    }
                 }
                 Light light=GetMainLight(TransformWorldToShadowCoord(f.world));
                 grass*=lerp(half3(.43,.58,.67),half3(1,1,1),light.shadowAttenuation);

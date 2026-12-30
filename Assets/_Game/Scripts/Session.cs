@@ -38,14 +38,13 @@ namespace Astra
 
         void Start()
         {
-            match=new Match(rules);
-            talents=new Progression(rules.growth);
             InitOptions();
+            bool returning=menu && travelWallet!=null;
+            OpenAccount();
+            match=new Match(rules,attempt!=null?survival:null,map);
+            talents=new Progression(rules.growth);
             ApplyLighting(menu?Place.Stage:Terrain switch {
                 Battlefield.Pass=>Place.Pass,Battlefield.Caldera=>Place.Caldera,_=>Place.Forest});
-            bool returning=menu && travelWallet!=null;
-            wallet=travelWallet??(isolated?new VillageLedger():VillageLedger.Read());
-            travelWallet=null;
             if(menu){choice=wallet.lastHero;map=wallet.lastMap;emblems=Resources.Load<Texture2D>("BattleEmblems");}
             InitProfiles();
             InitRoster();
@@ -64,7 +63,8 @@ namespace Astra
                 view.transform.rotation=Quaternion.Euler(1.5f,0,0);
             }
             hp=new Health(MaxHp);
-            foreach(var t in pads) plots.Add(new Plot{position=t.position});
+            foreach(var t in pads) plots.Add(new Plot{position=t.position,
+                blocked=stage!=null && (stage.blockedPads & (1<<plots.Count))!=0});
             if(!menu)
             {
                 SetupEnemies();
@@ -89,8 +89,15 @@ namespace Astra
 
         void CursorState()
         {
-            Cursor.lockState=Free?CursorLockMode.None:CursorLockMode.Locked;
-            Cursor.visible=Free;
+            bool capture=inVillage?VillageLook && !isolated:!Free;
+            var mode=capture?CursorLockMode.Locked:CursorLockMode.None;
+            if(Cursor.lockState!=mode)
+            {
+                Cursor.lockState=mode;
+                // Discard the pointer warp when recapturing after a window or Alt.
+                if(inVillage) ignoreLookThrough=Time.frameCount+1;
+            }
+            if(Cursor.visible==capture) Cursor.visible=!capture;
         }
 
         void OnDisable()
@@ -102,9 +109,37 @@ namespace Astra
             if(godPanel || paused || talents?.Choosing==true) Time.timeScale=1;
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
         }
-        void OnApplicationFocus(bool focus){if(focus && match!=null) CursorState();}
+        void OnApplicationFocus(bool focus)
+        {
+            if(inVillage) ignoreLookThrough=Time.frameCount+1;
+            if(focus && match!=null) CursorState();
+        }
         void Update()
         {
+            if(inVillage && !VillageLook) ignoreLookThrough=Time.frameCount+1;
+            if(gardenOpen)
+            {
+                var input=Keyboard.current;
+                if(gardenInspect && input!=null && input.escapeKey.wasPressedThisFrame) InspectGarden(false);
+                else if(input!=null && (input.escapeKey.wasPressedThisFrame || input.gKey.wasPressedThisFrame)) CloseGarden();
+                else if(gardenInspect) GardenCamera();
+                return;
+            }
+            if(bagsOpen)
+            {
+                var keys=Keyboard.current;
+                if(keys!=null && (keys.escapeKey.wasPressedThisFrame || keys.iKey.wasPressedThisFrame))
+                {
+                    if(bagDialog!=null) bagDialog=null;
+                    else CloseBags();
+                }
+                return;
+            }
+            if(treasury)
+            {
+                if(Keyboard.current!=null && Keyboard.current.escapeKey.wasPressedThisFrame) treasury=false;
+                return;
+            }
             if(workshop>=0)
             {
                 if(Keyboard.current!=null && Keyboard.current.escapeKey.wasPressedThisFrame) SetWorkshop(-1);
@@ -137,6 +172,7 @@ namespace Astra
                 return;
             }
             if(paused) return;
+            if(!testRun) GrowGarden(Time.deltaTime);
             if(key!=null && (key.eKey.wasPressedThisFrame || key.bKey.wasPressedThisFrame))
             {
                 if(planning) Close(); else BeginPlanning();
@@ -163,6 +199,11 @@ namespace Astra
             }
             if(hp.Alive && !Free && key!=null)
             {
+                if(stage!=null && !testRun && !saveError)
+                {
+                    if(key.hKey.wasPressedThisFrame) UseSupply(LootKind.Potion);
+                    if(key.jKey.wasPressedThisFrame) UseSupply(LootKind.Elixir);
+                }
                 Control(key,dt);
                 if(match.wave>0 && key.spaceKey.wasPressedThisFrame) match.StartWave();
             }
@@ -182,6 +223,7 @@ namespace Astra
                 UpdateLoot(clear,dt);
                 if(clear) ClearShots();
                 match.Resolve(foes.Count);
+                if(match.Endless && match.phase==Phase.Waiting) PayWave();
                 if(match.Finished) {FinishRun(); StopCombat(); Close();}
                 else CheckLevel();
             }
@@ -210,6 +252,7 @@ namespace Astra
                                   (k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0));
             var dir=hero.rotation*input.normalized;
             float length=rules.speed*dt*(1+talents.Bonus(Talent.Steps)+profile.Speed);
+            if(Time.time<chilledUntil) length*=.6f;
             if(k.shiftKey.wasPressedThisFrame && dash<=0 && !windingUp) StartDodge(input);
             if(dodgeLeft>0)
             {
@@ -270,14 +313,41 @@ namespace Astra
                     hitsLanded++;
                 }
             }
-            if(power==1 && hitsLanded>0) hp.Heal(Mathf.Min(8,4*hitsLanded),MaxHp);
+            float leech=IsCampaign && owner==2?rules.campaign.barbarianLeech:4;
+            if(power==1 && hitsLanded>0)
+            {
+                if(owner==2 && hitsLanded>=2 && hp.Value<MaxHp && Time.time-bloomAt>1) bloomAt=Time.time;
+                hp.Heal(Mathf.Min(2,hitsLanded)*leech,MaxHp);
+            }
         }
 
         readonly RaycastHit[] cameraHits=new RaycastHit[12];
+        float impulseStart,impulsePower;
+        const float ImpulseDuration=.29f;
+
+        void CameraImpulse(float power)
+        {
+            if(Free || Configuring || !hp.Alive || prefs.shake<=0 || power<=0) return;
+            // Repeated strikes never stack into a larger displacement.
+            if(power<impulsePower && Time.time-impulseStart<ImpulseDuration*.45f) return;
+            impulseStart=Time.time;
+            impulsePower=Mathf.Clamp01(power);
+        }
+
+        Vector3 CameraDisplacement(Quaternion rotation)
+        {
+            float age=(Time.time-impulseStart)/ImpulseDuration;
+            if(Free || Configuring || !hp.Alive || age>=1 || prefs.shake<=0) impulsePower=0;
+            if(impulsePower<=0) return zero;
+            float amplitude=.115f*impulsePower*prefs.shake*(1-age)*(1-age);
+            return rotation*new Vector3(.56f*Mathf.Sin(31*age),.8f*Mathf.Cos(24*age),0)*amplitude;
+        }
+
         void Follow()
         {
             if(planning)
             {
+                impulsePower=0;
                 float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
                 view.orthographic=true;
                 view.orthographicSize=Screen.height/(2*scale*MapScale);
@@ -288,6 +358,7 @@ namespace Astra
             view.orthographic=false;
             var target=hero.position+up*1.8f+Quaternion.Euler(0,yaw,0)*right*.95f;
             var rot=Quaternion.Euler(pitch,yaw,0);
+            target+=CameraDisplacement(rot);
             var dir=rot*back;
             cameraRange=Mathf.Lerp(cameraRange,prefs.zoom,1-Mathf.Exp(-14*Time.unscaledDeltaTime));
             if(Mathf.Abs(cameraRange-prefs.zoom)<.01f) cameraRange=prefs.zoom;
@@ -329,8 +400,8 @@ namespace Astra
                 }
                 else if(p.kind==1)
                 {
-                    Frost(aim.Pos); Hurt(aim,damage);
-                    aim.slows.Add(new Vector2(aim.breed==Breed.Boss?tier.effect*.5f:tier.effect,Time.time+rules.freeze));
+                    Frost(aim.Pos); TowerHit(aim,damage,1);
+                    Infuse(aim,ElementType.Ice,ElementSource.Tower,damage,rules.freeze,tier.effect);
                 }
                 else
                 {
@@ -338,7 +409,10 @@ namespace Astra
                     float power=damage;
                     while(aim!=null && hit.Count<tier.effect)
                     {
-                        hit.Add(aim); Hurt(aim,power); power*=rules.falloff;
+                        hit.Add(aim);
+                        TowerHit(aim,power,2);
+                        Infuse(aim,ElementType.Lightning,ElementSource.Tower,power);
+                        power*=rules.falloff;
                         if(hit.Count>=tier.effect) break;
                         Foe next=null;
                         float reach=rules.jump;

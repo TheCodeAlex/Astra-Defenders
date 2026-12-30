@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ce83e2b570b4b10ae62a34649e2457b, type: 3}
+  m_Name: PetBook
+  m_EditorClassIdentifier:
+  care:
+  - pet: 1
+    plant: 4
+    gold: 000000003700000069000000af000000
+  - pet: 2
+    plant: 5
+    gold: 00000000410000007d000000be000000
+  - pet: 3
+    plant: 18
+    gold: 000000003c00000073000000b4000000
+  - pet: 4
+    plant: 15
+    gold: 640000004b0000008c000000d2000000
+  - pet: 5
+    plant: 16
+    gold: 550000004600000082000000c8000000

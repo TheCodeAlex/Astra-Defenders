@@ -113,11 +113,11 @@ namespace Astra
             int count=0;
             for(int i=(int)Talent.Volley;i<talents.ranks.Length;i++)
                 if(talents.ranks[i]>0) count++;
-            Frame(70,185,284,134+35*count,Brass);
+            Frame(70,185,284,(IsCampaign?203:134)+35*count,Brass);
             Emblem(0,104,219,44);
             Text(134,204,205,"Shift   •   Рывок",15,Mint);
             Emblem(1+owner,104,269,44);
-            Text(134,245,206,"ПКМ   •   "+UltimateName(owner),15,Gold);
+            Text(134,245,206,"ПКМ   •   "+UltimateName(owner)+(profile.Ultimate.rank>0?" +"+profile.Ultimate.rank:""),15,Gold);
             Text(134,267,206,UltimateAvailable?$"Перезарядка {UltimatePeriod:0.#} с":"С уровня героя 3",13,Muted);
             int y=309;
             for(int i=(int)Talent.Volley;i<talents.ranks.Length;i++)
@@ -128,6 +128,20 @@ namespace Astra
                 Text(134,y,167,Title(t),14,Paper);
                 Text(302,y,45,"×"+Rank(t),14,Gold,true);
                 y+=35;
+            }
+            if(IsCampaign)
+            {
+                var tuning=rules.campaign;
+                Panel(85,y+4,254,1,Brass);
+                Text(85,y+10,254,"КАМПАНИЯ   •   "+HeroNames[owner],13,Gold,true);
+                string perk=owner switch
+                {
+                    0=>$"−{100*(1-tuning.knightGuard):0}% урона от ближних атак",
+                    1=>$"Осколки наносят {tuning.splinter*100:0}% урона",
+                    2=>$"−{100*(1-tuning.barbarianHeavyGuard):0}% в ближнем бою с элитой и боссом",
+                    _=>$"+{100*(tuning.rangerVsArmor-1):0}% урона болта по големам"
+                };
+                Text(80,y+36,264,perk,14,Mint,true);
             }
         }
 

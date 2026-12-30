@@ -64,6 +64,7 @@ namespace Astra
                 case TestAction.Ultimate: testUltimate=!testUltimate; break;
                 case TestAction.Recharge: dash=swing=ultimateLeft=rainTimer=0; break;
             }
+            CheckpointLoot();
             testRun=true;
         }
 

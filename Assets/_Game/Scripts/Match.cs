@@ -20,6 +20,7 @@ namespace Astra
     public sealed class Plot
     {
         public Vector3 position;
+        public bool blocked;
         public int kind=-1, level;
         public float cooldown;
     }
@@ -30,9 +31,18 @@ namespace Astra
     {
         readonly Rules rules;
         public readonly Health core;
+        public readonly BattleTotals totals=new();
         public readonly int seed;
         public readonly WavePlan[] plans;
-        public WavePlan Plan=>plans[wave];
+        readonly EndlessRules endless;
+        readonly Battlefield arena;
+        readonly System.Random waveRandom;
+        WavePlan generated;
+        public int bosses;
+        public bool Endless=>endless!=null;
+        WaveDefinition generatedWave;
+        public WaveDefinition CurrentWave=>generatedWave??rules.waves[wave];
+        public WavePlan Plan=>generated??plans[wave];
         public int gold, xp, wave, pending, kills;
         public int earned, souls, built, upgraded;
         public float seconds, dealt;
@@ -41,14 +51,25 @@ namespace Astra
         public Phase phase;
         public bool Finished => phase==Phase.Victory || phase==Phase.Defeat;
 
-        public Match(Rules rules)
+        public Match(Rules rules,EndlessRules endless=null,Battlefield arena=Battlefield.Forest)
         {
             this.rules=rules;
+            this.endless=endless;
+            this.arena=arena;
             seed=rules.seed==0?System.Environment.TickCount:rules.seed;
-            plans=WavePlan.Create(rules.waves,seed);
+            plans=Endless?System.Array.Empty<WavePlan>():WavePlan.Create(rules.waves,seed);
+            if(Endless) waveRandom=new System.Random(seed);
+            PrepareWave();
             core=new Health(rules.coreHP);
             gold=rules.gold;
             timer=rules.preparation;
+        }
+
+        void PrepareWave()
+        {
+            if(!Endless) return;
+            generatedWave=endless.Generate(wave+1,arena);
+            generated=new WavePlan(CurrentWave,waveRandom,generated?.mask??-1);
         }
 
         public void StartWave()
@@ -61,7 +82,7 @@ namespace Astra
 
         public bool Buy(Plot plot,int kind,int expectedLevel)
         {
-            if(Finished || !core.Alive || kind<0 || kind>2 || expectedLevel!=plot.level ||
+            if(plot.blocked || Finished || !core.Alive || kind<0 || kind>2 || expectedLevel!=plot.level ||
                (plot.level>0 && plot.kind!=kind)) return false;
             var tiers=rules.Tower(kind);
             if(plot.level>=tiers.Length || gold<tiers[plot.level].cost) return false;
@@ -78,11 +99,11 @@ namespace Astra
             if(Finished) return;
             if(!core.Alive) {phase=Phase.Defeat; pending=0; return;}
             if(phase!=Phase.Fighting || pending!=0 || living!=0) return;
-            int stipend=rules.bonus+rules.extra*(wave+1)+(wave==0?rules.firstClear:0);
+            int stipend=rules.bonus+rules.extra*(Endless?Mathf.Min(20,wave+1):wave+1)+(wave==0?rules.firstClear:0);
             earned+=stipend;
             gold+=stipend;
-            if(wave+1==plans.Length) phase=Phase.Victory;
-            else {wave++; phase=Phase.Waiting; timer=rules.interval;}
+            if(!Endless && wave+1==plans.Length) phase=Phase.Victory;
+            else {wave++; PrepareWave(); phase=Phase.Waiting; timer=rules.interval;}
         }
     }
 }

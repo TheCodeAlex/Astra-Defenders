@@ -73,7 +73,7 @@ namespace Astra
             }
         }
 
-        WavePlan(WaveDefinition wave,Random rng,int avoid)
+        internal WavePlan(WaveDefinition wave,Random rng,int avoid)
         {
             int[] sides={0,1,2,3};
             lanes=new int[wave.lanes];

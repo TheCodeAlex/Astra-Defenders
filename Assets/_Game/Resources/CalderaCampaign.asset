@@ -1,0 +1,227 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad112471179841c9974fb54258f74e7a, type: 3}
+  m_Name: CalderaCampaign
+  m_EditorClassIdentifier:
+  chapterId: caldera
+  arena: 2
+  levels:
+  - id: caldera-01
+    title: Край пепла
+    difficulty: Легко
+    waves: 0100000002000000030000000400000006000000
+    startingGold: 150
+    seed: 2175
+    baseGold: 47
+    firstGold: 40
+    baseXP: 93
+    preparation: 25
+    interval: 12
+    healthScale: 0.037
+    damageScale: 0.021
+    soulScale: 1.115
+    blockedPads: 256
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 1
+    boss: 0
+  - id: caldera-02
+    title: Медные ворота
+    difficulty: Легко
+    waves: 010000000200000003000000040000000700000007000000
+    startingGold: 150
+    seed: 2246
+    baseGold: 58
+    firstGold: 41
+    baseXP: 106
+    preparation: 25
+    interval: 12
+    healthScale: 0.040
+    damageScale: 0.023
+    soulScale: 1.115
+    blockedPads: 2048
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 2
+    boss: 0
+  - id: caldera-03
+    title: Расколотый путь
+    difficulty: Средне
+    waves: 010000000200000004000000050000000700000008000000
+    startingGold: 175
+    seed: 2317
+    baseGold: 61
+    firstGold: 49
+    baseXP: 116
+    preparation: 25
+    interval: 12
+    healthScale: 0.043
+    damageScale: 0.025
+    soulScale: 1.115
+    blockedPads: 4
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 3
+    boss: 0
+  - id: caldera-04
+    title: Огненный дождь
+    difficulty: Средне
+    waves: 01000000020000000300000005000000070000000700000009000000
+    startingGold: 195
+    seed: 2388
+    baseGold: 82
+    firstGold: 42
+    baseXP: 131
+    preparation: 25
+    interval: 18
+    healthScale: 0.046
+    damageScale: 0.026
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 4
+    boss: 0
+  - id: caldera-05
+    title: Чёрный базальт
+    difficulty: Средне
+    waves: 010000000200000003000000040000000700000008000000090000000b000000
+    startingGold: 205
+    seed: 2459
+    baseGold: 90
+    firstGold: 48
+    baseXP: 142
+    preparation: 25
+    interval: 14
+    healthScale: 0.049
+    damageScale: 0.028
+    soulScale: 1.115
+    blockedPads: 260
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 5
+    boss: 0
+  - id: caldera-06
+    title: Реки магмы
+    difficulty: Средне
+    waves: 010000000200000003000000050000000700000007000000090000000b0000000c000000
+    startingGold: 250
+    seed: 2530
+    baseGold: 100
+    firstGold: 51
+    baseXP: 155
+    preparation: 25
+    interval: 14
+    healthScale: 0.052
+    damageScale: 0.030
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 6
+    boss: 0
+  - id: caldera-07
+    title: Багровые пики
+    difficulty: Сложно
+    waves: 010000000200000003000000040000000600000007000000090000000b0000000c0000000e000000
+    startingGold: 250
+    seed: 2601
+    baseGold: 115
+    firstGold: 49
+    baseXP: 169
+    preparation: 25
+    interval: 14
+    healthScale: 0.055
+    damageScale: 0.032
+    soulScale: 1.115
+    blockedPads: 260
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 7
+    boss: 0
+  - id: caldera-08
+    title: Остывшая кузня
+    difficulty: Сложно
+    waves: 010000000200000003000000050000000700000007000000090000000b0000000b0000000d0000000f00000010000000
+    startingGold: 260
+    seed: 2672
+    baseGold: 159
+    firstGold: 28
+    baseXP: 198
+    preparation: 25
+    interval: 22
+    healthScale: 0.058
+    damageScale: 0.034
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 8
+    boss: 0
+  - id: caldera-09
+    title: Пасть вулкана
+    difficulty: Сложно
+    waves: 010000000200000003000000040000000700000007000000080000000b0000000b0000000c0000000f000000100000001100000012000000
+    startingGold: 290
+    seed: 2743
+    baseGold: 165
+    firstGold: 42
+    baseXP: 220
+    preparation: 25
+    interval: 16
+    healthScale: 0.061
+    damageScale: 0.035
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 9
+    boss: 0
+  - id: caldera-10
+    title: Владыка пепла
+    difficulty: Босс
+    waves: 010000000200000003000000040000000700000007000000080000000a0000000b0000000c0000000e0000000e0000001000000012000000120000001300000014000000
+    startingGold: 290
+    seed: 2814
+    baseGold: 208
+    firstGold: 62
+    baseXP: 258
+    preparation: 25
+    interval: 16
+    healthScale: 0.064
+    damageScale: 0.037
+    soulScale: 1.115
+    blockedPads: 0
+    bossPhase: 0.62
+    specialCooldown: 7
+    bossVitality: 1.45
+    chapter: 2
+    order: 10
+    boss: 1

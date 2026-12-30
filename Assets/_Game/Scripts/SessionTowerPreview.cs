@@ -35,7 +35,13 @@ namespace Astra
 
         void Photograph(Transform stage,RenderTexture target,float halfHeight)
         {
-            portraitCamera=new GameObject("Portrait camera").AddComponent<Camera>();
+            portraitCamera=StudioCamera(stage,target,halfHeight);
+            portraitFrame=Time.frameCount;
+        }
+
+        static Camera StudioCamera(Transform stage,RenderTexture target,float halfHeight)
+        {
+            var portraitCamera=new GameObject("Portrait camera").AddComponent<Camera>();
             portraitCamera.transform.SetParent(stage,false);
             portraitCamera.transform.localPosition=back*6;
             portraitCamera.clearFlags=CameraClearFlags.SolidColor;
@@ -46,8 +52,7 @@ namespace Astra
             portraitCamera.nearClipPlane=.1f;
             portraitCamera.farClipPlane=12;
             portraitCamera.targetTexture=target;
-            portraitCamera.useOcclusionCulling=false;
-            portraitFrame=Time.frameCount;
+            return portraitCamera;
         }
 
         RenderTexture lootAtlas;
@@ -85,8 +90,120 @@ namespace Astra
             GUI.DrawTextureWithTexCoords(new Rect(x,y,size,size),lootAtlas,uv,true);
         }
 
+        // First fourteen cells contain the inventory. The last ten share a fixed
+        // camera and hinge so the chest doesn't shift as the lid swings open.
+        RenderTexture cacheAtlas;
+        const int CacheCols=4, CacheRows=6, FirstChest=(int)LootKind.Gear;
+        void PrepareCacheAtlas()
+        {
+            if(portraitCamera || (cacheAtlas && cacheAtlas.IsCreated())) return;
+            if(!cacheAtlas) cacheAtlas=new RenderTexture(CacheCols*192,CacheRows*192,24,RenderTextureFormat.ARGB32)
+                {name="Treasury portraits",filterMode=FilterMode.Bilinear};
+            cacheAtlas.Create();
+            var studio=new GameObject("Treasury studio").transform;
+            studio.SetParent(transform,false);
+            studio.position=up*160;
+            for(int i=0;i<CacheCols*CacheRows;i++)
+            {
+                var cell=right*((i%CacheCols-1.5f)*2)+up*((2.5f-i/CacheCols)*2);
+                if(i<FirstChest)
+                {
+                    var model=forge.Mount(studio,"Cache"+(LootKind)i,zero,Quaternion.Euler(13,165,0));
+                    Surface(model,model.name);
+                    var size=model.bounds.size;
+                    model.transform.localScale=one*(1.76f/Mathf.Max(size.x,size.y));
+                    model.transform.position+=studio.position+cell-model.bounds.center;
+                    continue;
+                }
+                float lift=(i-FirstChest)/(float)(CacheCols*CacheRows-1-FirstChest);
+                var chest=forge.Mount(studio,"CacheBase",cell+down*.65f,Quaternion.Euler(20,157,0),.54f);
+                forge.Mount(chest.transform,"CacheLid",new Vector3(0,1.04f,-.7f),Quaternion.Euler(-102*lift,0,0));
+            }
+            foreach(var r in studio.GetComponentsInChildren<Renderer>())
+                r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            Photograph(studio,cacheAtlas,CacheRows);
+        }
+
+        void CacheIcon(int i,float x,float y,float size,float alpha=1)
+        {
+            if(!cacheAtlas || !cacheAtlas.IsCreated()) return;
+            var uv=new Rect((i%CacheCols)/(float)CacheCols,(CacheRows-1-i/CacheCols)/(float)CacheRows,
+                1f/CacheCols,1f/CacheRows);
+            var color=GUI.color;
+            GUI.color=new Color(1,1,1,alpha);
+            GUI.DrawTextureWithTexCoords(new Rect(x,y,size,size),cacheAtlas,uv,true);
+            GUI.color=color;
+        }
+
+        // Only the selected award needs a live camera. The list continues to use the atlases.
+        LootAward selectedReward,displayedReward;
+        Camera rewardCamera;
+        Transform rewardPivot;
+        RenderTexture rewardTarget;
+        float rewardAngle;
+        void CloseRewardPreview()
+        {
+            if(rewardCamera)
+            {
+                rewardCamera.enabled=false;
+                rewardCamera.targetTexture=null;
+                Destroy(rewardCamera.transform.parent.gameObject);
+            }
+            if(rewardTarget)
+            {
+                rewardTarget.Release();
+                Destroy(rewardTarget);
+            }
+            rewardCamera=null;
+            rewardTarget=null;
+            selectedReward=displayedReward=null;
+        }
+
+        void UpdateRewardPreview()
+        {
+            if((!bagsOpen && !SmithOpen && (!treasury || revealed==null)) || selectedReward==null)
+            {
+                if(rewardCamera || selectedReward!=null) CloseRewardPreview();
+                return;
+            }
+            if(!rewardCamera)
+            {
+                var stage=new GameObject("Reward turntable").transform;
+                stage.SetParent(transform,false);
+                stage.position=up*185;
+                rewardTarget=new RenderTexture(384,384,24,RenderTextureFormat.ARGB32){name="Award detail"};
+                rewardCamera=StudioCamera(stage,rewardTarget,1);
+                rewardPivot=new GameObject("Pivot").transform;
+                rewardPivot.SetParent(stage,false);
+            }
+            if(displayedReward!=selectedReward)
+            {
+                if(rewardPivot.childCount>0)
+                {
+                    var previous=rewardPivot.GetChild(0).gameObject;
+                    previous.SetActive(false);
+                    Destroy(previous);
+                }
+                var item=displayedReward=selectedReward;
+                bool gear=item.kind==LootKind.Gear;
+                var model=gear?forge.PreviewLoot(rewardPivot,item.Gear):
+                    forge.Mount(rewardPivot,item.Key,zero,Quaternion.identity);
+                Surface(model,item.Key);
+                model.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                var bounds=model.localBounds;
+                var rotation=gear && item.slot==0 && item.hero==3?Quaternion.Euler(-54,0,0):Quaternion.identity;
+                float scale=1.84f/bounds.size.magnitude;
+                model.transform.localScale=one*scale;
+                model.transform.SetLocalPositionAndRotation(-(rotation*bounds.center)*scale,rotation);
+                rewardAngle=0;
+            }
+            rewardAngle+=Time.unscaledDeltaTime*32;
+            rewardPivot.localRotation=Quaternion.Euler(12,bagsOpen || SmithOpen?174+31*Mathf.Sin(rewardAngle*.0349f):164+rewardAngle,0);
+        }
+
         void UpdatePortraits()
         {
+            UpdateRewardPreview();
             if(portraitCamera && portraitFrame<Time.frameCount)
             {
                 portraitCamera.enabled=false;
@@ -95,7 +212,10 @@ namespace Astra
                 portraitCamera=null;
             }
             if(planning) PrepareTowerAtlas();
-            if(workshop>=0 || (match.phase==Phase.Victory && !testRun)) PrepareLootAtlas();
+            if(yardOpen){PrepareYardAtlas();PrepareCacheAtlas();}
+            if(gardenOpen || bagsOpen || treasury || SmithOpen || AcademyOpen || visiting==4 || visiting==5) PrepareFloraAtlas();
+            if(bagsOpen || treasury || SmithOpen || AcademyOpen || visiting==4 || visiting==5 || (stage!=null && !testRun && (match.phase==Phase.Victory || match.phase==Phase.Defeat))) PrepareCacheAtlas();
+            if(bagsOpen || workshop>=0 || treasury || SmithOpen || (match.phase==Phase.Victory && !testRun)) PrepareLootAtlas();
         }
 
         void Portrait(float x,float y,float size,int kind,int level)

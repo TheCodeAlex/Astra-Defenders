@@ -3,21 +3,55 @@ using UnityEngine;
 namespace Astra
 {
     public enum Lesson { Power, Tempo, Focus, Armor, Weapon, Charm }
-    public enum Favorite { None, Kit, Owl, Bear }
+    public enum Favorite { None, Kit, Owl, Bear, Fox, Hare }
 
     // One account wallet. Round gold stays inside Match and is never exchanged here.
     [System.Serializable]
     public sealed class VillageLedger
     {
-        const string Key="Astra.Village.v1";
-        public const int Limit=3,HireFee=60;
+        public const string Key="Astra.Village.v1";
+        public const int Limit=3;
         public int gold,lastHero;
         public Battlefield lastMap;
         public bool contract;
+        public int contractId;
+        [System.Serializable] struct Promotion { public int id,rank; }
+        [SerializeField] Promotion[] promotions=System.Array.Empty<Promotion>();
+        public int RecruitRank(int id)
+        {
+            if(promotions!=null)
+                foreach(var p in promotions) if(p.id==id) return p.rank;
+            return 0;
+        }
+        internal void SetRecruitRank(int id,int rank)
+        {
+            promotions??=System.Array.Empty<Promotion>();
+            int i=System.Array.FindIndex(promotions,p=>p.id==id);
+            if(i<0){i=promotions.Length;System.Array.Resize(ref promotions,i+1);}
+            promotions[i]=new Promotion{id=id,rank=rank};
+        }
+        public bool ValidCompany()
+        {
+            if(contractId<0) return false;
+            if(promotions==null) return true;
+            for(int i=0;i<promotions.Length;i++)
+            {
+                var p=promotions[i];
+                if(p.id<0 || (uint)p.rank>RecruitBook.MaxRank) return false;
+                for(int j=0;j<i;j++) if(p.id==promotions[j].id) return false;
+            }
+            return true;
+        }
         public Favorite favorite;
+        public PetCollection pets=new();
+        public bool ValidPets()
+        {
+            pets??=new PetCollection();
+            return pets.Valid(favorite);
+        }
         public bool Choose(Favorite next)
         {
-            if((uint)next>(uint)Favorite.Bear || favorite==next) return false;
+            if(favorite==next || next!=Favorite.None && pets.Level(next)==0) return false;
             favorite=next;
             return true;
         }
@@ -53,13 +87,7 @@ namespace Astra
             return true;
         }
 
-        public bool Hire()
-        {
-            if(contract || gold<HireFee) return false;
-            gold-=HireFee;
-            contract=true;
-            return true;
-        }
+        public bool Hire()=>Resources.Load<RecruitBook>("RecruitBook").RecruitFor(this,System.Array.Empty<HeroProfile>(),0);
 
         public bool Depart(int hero,Battlefield map)
         {
@@ -80,7 +108,7 @@ namespace Astra
             }
             data.lastHero=Mathf.Clamp(data.lastHero,0,3);
             data.lastMap=(Battlefield)Mathf.Clamp((int)data.lastMap,0,2);
-            if((uint)data.favorite>(uint)Favorite.Bear) data.favorite=Favorite.None;
+            if(!data.ValidPets()){data.favorite=Favorite.None;data.pets=new PetCollection();}
             data.gold=Mathf.Max(0,data.gold);
             return data;
         }

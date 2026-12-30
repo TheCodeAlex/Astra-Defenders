@@ -29,7 +29,9 @@ namespace Astra
         public int victories;
         public int training,smith,tempo,focus,edge,charm;
         [System.NonSerialized] public Favorite favorite;
-        float KitBoost=>favorite==Favorite.Kit?.10f:0;
+        [System.NonSerialized] public int petLevel=1;
+        public float PetEffect(Favorite kind)=>favorite==kind?PetCollection.Power(kind,petLevel)*.01f:0;
+        float KitBoost=>PetEffect(Favorite.Kit);
         public int experience;
         public int Level=>1+experience/Step;
         public bool Max=>Level==LevelCap;
@@ -64,6 +66,18 @@ namespace Astra
         public HeroProfile(int hero=0){this.hero=hero;}
         public int Copies(Spoil item)=>item.Valid && item.hero==hero?inventory[item.Index]:0;
         public int Worn(int slot)=>worn[slot];
+        public long ItemCount
+        {
+            get {long total=0;foreach(int count in inventory) total+=count;return total;}
+        }
+        public bool ValidInventory()
+        {
+            if(inventory?.Length!=9 || worn?.Length!=3 || equipped?.Length!=3) return false;
+            foreach(int count in inventory) if(count<0) return false;
+            for(int i=0;i<3;i++)
+                if(worn[i]!=-1 && Copies(new Spoil(hero,i,worn[i]))==0) return false;
+            return true;
+        }
         public bool Gain(Spoil item)
         {
             if(!item.Valid || item.hero!=hero) return false;
@@ -76,13 +90,28 @@ namespace Astra
             worn[item.slot]=worn[item.slot]==item.rarity?-1:item.rarity;
             return true;
         }
-        int Bonus(int slot)=>worn[slot]<0?0:new Spoil(hero,slot,worn[slot]).Bonus;
-        public int ExtraHP=>(favorite==Favorite.Bear?25:0)+smith*10+(Has(2)?20:Has(8)?35:Has(9)?15:0)+Bonus(1);
-        public float Guard=>Has(3)?.14f:Has(9)?.10f:0;
-        public float Speed=>KitBoost+.03f*charm+(Has(4)?.08f:Has(10)?.12f:0);
-        public float Haste=>KitBoost+.04f*tempo+(Has(1)?.15f:Has(7)?.10f:Has(11)?.06f:0)+Bonus(2)*.01f;
-        public float Damage=>1+(favorite==Favorite.Owl?.10f:0)+.04f*edge+.05f*training+.01f*(Level-1)+(Has(0)?.12f:Has(6)?.18f:Has(7)?.10f:0)+Bonus(0)*.01f;
-        public float Recovery=>(1-.04f*focus)*(Has(5)?.8f:Has(11)?.75f:1);
+        public bool RemoveSpare(Spoil item)
+        {
+            if(Copies(item)==0 || Copies(item)==1 && worn[item.slot]==item.rarity) return false;
+            inventory[item.Index]--;
+            return true;
+        }
+        [System.NonSerialized] internal readonly LootAward[] equippedItems=new LootAward[3];
+        int Bonus(int slot)=>worn[slot]<0?0:equippedItems[slot]?.Power??new Spoil(hero,slot,worn[slot]).Bonus;
+        // Packed beside the original hero JSON so existing strict v2 snapshots still validate.
+        [System.NonSerialized] public Studies study=new();
+        public Signature Ultimate=>new(this,study.Rank(Studies.Ultimate));
+        SkillBonus Active(int group)
+        {
+            int id=equipped[group];
+            return Has(id) && Group(id)==group?new SkillBonus(id,study.Rank(id)):default;
+        }
+        public int ExtraHP=>(favorite==Favorite.Bear?PetCollection.Power(favorite,petLevel):0)+smith*10+Active(1).hp+Bonus(1);
+        public float Guard=>Active(1).guard*.01f+PetEffect(Favorite.Hare);
+        public float Speed=>KitBoost+.03f*charm+Active(2).speed*.01f;
+        public float Haste=>KitBoost+.04f*tempo+(Active(0).tempo+Active(2).tempo+Bonus(2))*.01f;
+        public float Damage=>1+PetEffect(Favorite.Owl)+.04f*edge+.05f*training+.01f*(Level-1)+(Active(0).damage+Bonus(0))*.01f;
+        public float Recovery=>(1-PetEffect(Favorite.Fox))*(1-.04f*focus)*(1-Active(2).haste*.01f);
         public static string Key(int id)=>id switch {
             0=>"Astra.Knight.v1",1=>"Astra.Mage.v1",2=>"Astra.Barbarian.v1",3=>"Astra.Ranger.v1",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))};

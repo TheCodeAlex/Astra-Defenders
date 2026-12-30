@@ -10,23 +10,23 @@ namespace Astra
         sealed class Foe
         {
             public Transform body;
+            public Transform[] parts;
             public Animator anim;
             public Health hp;
             public Breed breed;
             public EnemyDefinition stats;
             public int lane,serial;
             public float max,wait,windup,slam,offset,motionTime,stuck;
-            public float burnPower,burnTimer,orbitLock;
+            public float orbitLock;
             public float strikeIn,reactionReady,strideRate;
             public Vector3 strikePoint;
             public bool aimHero,veiled;
             public Renderer[] boundsParts;
             public List<(Renderer renderer,Material[] normal,Material[] ghost)> surfaces;
-            public int burnTicks;
+            public readonly StatusEffectController status=new();
             public string motion;
             public bool chasing;
             public LineRenderer warning;
-            public readonly List<Vector2> slows=new();
             public Vector3 Pos=>body.position;
             public bool Boss=>breed==Breed.Boss;
             public bool Ranged=>breed==Breed.Archer;
@@ -51,6 +51,8 @@ namespace Astra
 
         readonly Dictionary<Material,Material> sightSkins=new();
         static readonly int FocusPoint=Shader.PropertyToID("_Focus");
+        static readonly int Dissolve=Shader.PropertyToID("_Dissolve");
+        MaterialPropertyBlock deathBlock;
         Shader sightShader;
         Material SightMaterial(Material source)
         {
@@ -70,6 +72,7 @@ namespace Astra
             if(f.surfaces==null)
             {
                 f.surfaces=new();
+                f.boundsParts??=f.body.GetComponentsInChildren<Renderer>(true);
                 foreach(var r in f.boundsParts)
                 {
                     if(!(r is SkinnedMeshRenderer || r is MeshRenderer)) continue;
@@ -108,7 +111,17 @@ namespace Astra
                 SetVeil(f,blocked);
             }
             foreach(var f in foes) Check(f);
-            foreach(var gone in dying) Check(gone.foe);
+            foreach(var gone in dying)
+            {
+                float progress=Mathf.InverseLerp(.56f,0,gone.end-Time.time);
+                if(progress<=0){Check(gone.foe);continue;}
+                SetVeil(gone.foe,true);
+                deathBlock??=new MaterialPropertyBlock();
+                deathBlock.SetFloat(Dissolve,progress);
+                foreach(var part in gone.foe.surfaces) part.renderer.SetPropertyBlock(deathBlock);
+            }
+            // Only friendly arcs use this material. Danger lines and area previews keep their opacity.
+            if(lightningSkin) lightningSkin.SetVector(FocusPoint,new Vector4(target.x,target.y,target.z,playing?1:0));
             foreach(var skin in sightSkins.Values) skin.SetVector(FocusPoint,target);
         }
 
@@ -138,7 +151,11 @@ namespace Astra
 
         void OnDestroy()
         {
+            if(stage!=null) Destroy(rules);
             ReleaseLighting();
+            ReleaseVillageDay();
+            if(yardAtlas){yardAtlas.Release();Destroy(yardAtlas);}
+            if(floraAtlas){floraAtlas.Release();Destroy(floraAtlas);}
             if(probeTarget)
             {
                 if(view) view.targetTexture=null;
@@ -153,7 +170,7 @@ namespace Astra
 
         void Spawn()
         {
-            var wave=rules.waves[match.wave];
+            var wave=match.CurrentWave;
             var plan=match.Plan;
             int amount=Mathf.Min(match.pending,plan.lanes.Length*wave.groupSize);
             amount=Mathf.Min(amount,rules.activeLimit-foes.Count);
@@ -178,15 +195,20 @@ namespace Astra
             {
                 var body=Instantiate(models[k]).transform;
                 f=new Foe{body=body,breed=breed,stats=rules.enemies[k],anim=body.GetComponentInChildren<Animator>()};
+                if(f.Boss && stage!=null && map!=Battlefield.Forest)
+                {
+                    foreach(var part in body.GetComponentsInChildren<Renderer>(true)) part.enabled=false;
+                    f.parts=MountGuardian(body,map==Battlefield.Pass);
+                    body.name=stage.title;
+                }
             }
             f.serial++;
             f.lane=lane; f.offset=offset; f.chasing=false;
             f.wait=f.windup=f.motionTime=f.stuck=0;
-            f.burnTicks=0;
-            f.burnPower=f.burnTimer=f.orbitLock=0;
+            f.status.Reset(breed);
+            f.orbitLock=0;
             f.slam=rules.stompInterval;
-            f.slows.Clear();
-            f.max=rules.EnemyHP(breed,match.wave)*(1+.01f*VillageLedger.HealthPercent(map));
+            f.max=rules.EnemyHP(breed,match.wave,match.CurrentWave)*(1+.01f*VillageLedger.HealthPercent(map));
             f.hp=new Health(f.max);
             Vector3 dir=routes[lane];
             f.body.SetPositionAndRotation(dir*45+Cross(dir,up)*offset,Quaternion.LookRotation(-dir));
@@ -197,21 +219,32 @@ namespace Astra
             f.strideRate=.94f+(spawnCount%7)*.02f;
             f.anim.Play("Move",0,Mathf.Repeat(++spawnCount*.618034f,1));
             f.motion="Move";
-            if(f.Boss) king=f;
+            if(f.Boss)
+            {
+                king=f;
+                if(f.parts!=null){f.slam=3.5f;AnimateGuardian(f);}
+            }
             foes.Add(f);
             return f;
         }
 
         void Hurt(Foe f,float damage)=>ApplyHit(f,new DamageRoll(damage));
 
-        void ApplyHit(Foe f,DamageRoll hit)
+        void ApplyHit(Foe f,DamageRoll hit)=>ResolveDamage(f,hit,-1);
+        void TowerHit(Foe f,float damage,int schoolId)=>ResolveDamage(f,new DamageRoll(damage),schoolId);
+        void ReactionHit(Foe f,float damage)=>ResolveDamage(f,new DamageRoll(damage),3);
+
+        void ResolveDamage(Foe f,DamageRoll hit,int channel)
         {
             if(!f.hp.Alive || match.Finished) return;
-            float applied=hit.amount*(1-f.stats.armor);
+            float applied=hit.amount*(1-f.stats.armor+f.status.ArmorReduction);
             float dealt=Mathf.Min(f.hp.Value,applied);
             if(hit.critical && dealt>0) sound.Play(Cue.Critical);
             ShowDamage(f,dealt,hit.critical);
             match.dealt+=dealt;
+            if(channel<0) match.totals.squad+=dealt;
+            else if(channel==3) match.totals.reactionDamage+=dealt;
+            else match.totals.towers[channel]+=dealt;
             if(!f.hp.Hit(applied))
             {
                 if(f.strikeIn<=0 && f.windup<=0 && f.motionTime<=0 && Time.time>=f.reactionReady &&
@@ -223,8 +256,11 @@ namespace Astra
                 return;
             }
             match.kills++;
+            if(f.Boss) match.bosses++;
             EndWarning(f);
             if(king==f) king=null;
+            if(stage!=null && !testRun && !saveError)
+                nextAwards=RollLoot(f.Boss?LootSource.Boss:f.breed==Breed.Elite?LootSource.Elite:LootSource.Common);
             DropReward(f.Pos,Random.value,f.stats.gold,f.stats.souls);
         }
 
@@ -234,6 +270,8 @@ namespace Astra
             {
                 if(Time.time<dying[i].end) continue;
                 var f=dying[i].foe;
+                if(f.surfaces!=null)
+                    foreach(var part in f.surfaces) part.renderer.SetPropertyBlock(null);
                 SetVeil(f,false);
                 f.body.gameObject.SetActive(false);
                 reserve[(int)f.breed].Push(f);
@@ -247,11 +285,12 @@ namespace Astra
             flash=.22f;
             sound.Play(Cue.Hurt);
             if(owner==0) immune=.32f;
-            if(owner==2) immune=.22f;
-            damage*=(1-profile.Guard)*(shieldLeft>0?.35f:1f);
+            if(owner==2) immune=IsCampaign?rules.campaign.barbarianGrace:.22f;
+            damage*=(1-profile.Guard)*(shieldLeft>0?profile.Ultimate.ShieldFactor:1f);
             if(!hp.Hit(damage*(1-talents.Bonus(Talent.StoneSkin)))) {Flinch();return;}
             dodgeLeft=actionEnd=0;
             stride=null;
+            match.totals.deaths++;
             revive=rules.respawn;
             hero.gameObject.SetActive(false);
             Close();
@@ -266,6 +305,7 @@ namespace Astra
                 f.strikeIn=0;
                 f.Play("Slam",rules.warningTime);
                 SignalRift(f);
+                WarnGuardian(f);
                 sound.Play(Cue.Horn,Distance(hero.position,f.Pos));
             }
             if(f.windup<=0) return false;
@@ -273,7 +313,8 @@ namespace Astra
             f.warning.widthMultiplier=.13f+.1f*(1+Mathf.Sin(f.windup*24));
             riftSkin.SetFloat(ChargeId,Mathf.Clamp01(1-f.windup/rules.warningTime));
             if(f.windup>0) return true;
-            f.slam=rules.stompInterval;
+            f.slam=rules.stompInterval*(stage!=null && f.hp.Value<=f.max*stage.bossPhase?.67f:1);
+            ResolveOmens();
             BreakGround(f);
             if(Distance(f.Pos,hero.position)<=rules.stompRadius)
                 HitHero(MapDamage(rules.stompDamage));
@@ -309,23 +350,26 @@ namespace Astra
             for(int i=foes.Count-1;i>=0;i--)
             {
                 var f=foes[i];
-                TickBurn(f,dt);
+                TickStatuses(f,dt);
                 if(!f.hp.Alive)
                 {
                     f.anim.speed=1; f.Play("Die");
                     dying.Add((f,Time.time+.8f)); foes.RemoveAt(i); continue;
                 }
                 if(!match.core.Alive) break;
-                float slow=0;
-                for(int j=f.slows.Count-1;j>=0;j--)
+                if(f.status.Frozen.Active)
                 {
-                    var s=f.slows[j];
-                    if(s.y<=Time.time) f.slows.RemoveAt(j);
-                    else slow=Mathf.Max(slow,s.x);
+                    f.anim.speed=0;
+                    continue;
                 }
+                float slow=f.status.Slow;
                 f.wait-=dt;
                 f.motionTime-=dt;
-                if(f.Boss && Stomp(f,dt)) { f.anim.speed=1; continue; }
+                if(f.Boss)
+                {
+                    AnimateGuardian(f);
+                    if(Stomp(f,dt)) { f.anim.speed=1; continue; }
+                }
                 if(f.strikeIn>0)
                 {
                     f.strikeIn=Mathf.Max(0,f.strikeIn-dt);
@@ -380,7 +424,9 @@ namespace Astra
             else if(!f.aimHero) StrikeKeep(damage,f.Pos);
             else if(hp.Alive && InSwing(f,hero.position))
             {
-                HitHero(damage*(owner==0?.68f:1));
+                float taken=IsCampaign?rules.campaign.MeleeTaken(owner,f.breed):owner==0?.68f:1;
+                if(taken<1 && !heroImmortal && immune<=0 && match.core.Alive) GuardFlash(f.Pos);
+                HitHero(damage*taken);
                 Sparks(hero.position,3,6,2.4f);
             }
         }

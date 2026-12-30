@@ -7,12 +7,32 @@ namespace Astra
     public partial class Session
     {
         static readonly Color HealthColor=new(.1f,1,.36f);
-        // A coin and its wisp are a single pickup, even when both hit the hero at once.
+        // Neighbours share the animated model, but every drop keeps its own
+        // attraction point and reward. Never merge payouts or health orbs.
+        struct Pickup
+        {
+            public Vector3 position;
+            public int gold,souls;
+            public List<LootAward> awards;
+        }
+
         sealed class Purse
         {
             public Transform item,coin,wisp;
-            public int gold,souls;
+            public readonly List<FindArt> finds=new();
+
+            public readonly List<Pickup> drops=new(4);
+            public int coins,wisps;
+
+            public void SyncIcons()
+            {
+                if(coin.gameObject.activeSelf!=(coins>0)) coin.gameObject.SetActive(coins>0);
+                if(wisp.gameObject.activeSelf!=(wisps>0)) wisp.gameObject.SetActive(wisps>0);
+
+            }
         }
+        int pickupCount;
+        const float StackRadius=1.65f;
         readonly List<Purse> loot=new();
         readonly List<Transform> orbs=new();
         readonly Stack<Purse> savedCoins=new();
@@ -88,16 +108,39 @@ namespace Astra
         void Drop(Vector3 position,float roll)=>DropReward(position,roll,rules.reward,rules.souls);
         void DropReward(Vector3 position,float roll,int gold,int souls)
         {
-            var p=savedCoins.Count>0?savedCoins.Pop():NewPurse();
-            p.item.position=position+up*.5f;
-            p.gold=gold;p.souls=souls;
-            p.item.gameObject.SetActive(true);
-            p.wisp.gameObject.SetActive(souls>0);
-            p.coin.gameObject.SetActive(gold>0);
-            loot.Add(p);
+            var origin=position+up*.5f;
+            Purse p=null;
+            float closest=StackRadius*StackRadius;
+            foreach(var candidate in loot)
+            {
+                float distance=(candidate.drops[0].position-origin).sqrMagnitude;
+                if(distance>closest) continue;
+                p=candidate;
+                closest=distance;
+            }
+            if(p==null)
+            {
+                p=savedCoins.Count>0?savedCoins.Pop():NewPurse();
+                p.item.position=origin;
+                p.item.localScale=one;
+                p.item.gameObject.SetActive(true);
+                loot.Add(p);
+            }
+            if(nextAwards!=null)
+            {
+
+                foreach(var award in nextAwards) ShowFind(p,award);
+            }
+            p.drops.Add(new Pickup{position=origin,gold=gold,souls=souls,awards=nextAwards});
+            nextAwards=null;
+            pickupCount++;
+            if(gold>0) p.coins++;
+            if(souls>0) p.wisps++;
+            p.SyncIcons();
             if(roll>=talents.OrbChance) return;
             var orb=savedOrbs.Count>0?savedOrbs.Pop():NewVessel();
             orb.position=position+up*.8f+right*.65f;
+            orb.localScale=one;
             orb.gameObject.SetActive(true);
             orbs.Add(orb);
         }
@@ -107,26 +150,41 @@ namespace Astra
             var cameraRotation=view.transform.rotation;
             HealingBloom(cameraRotation);
             float t=Time.time;
+            // Only scale the art. Credits and attraction use the original root position.
+            Vector3 eye=view.transform.position,focus=hero.position+up*1.12f;
+            var sight=(focus-eye).normalized;
+            float crowd=Mathf.Lerp(1,.64f,Mathf.InverseLerp(6,32,pickupCount));
+            bool protect=hp.Alive && !planning && !match.Finished;
+            float SizeAt(Vector3 position)
+            {
+                if(!protect) return 1;
+                float gap=Cross(position-eye,sight).magnitude;
+                return Mathf.SmoothStep(.32f,1,Mathf.InverseLerp(.62f,1.94f,gap));
+            }
             for(int i=0;i<loot.Count;i++)
             {
                 var p=loot[i];
                 float phase=t*3+i*2.39f;
+                p.item.localScale=one*(crowd*SizeAt(p.item.position+up*.32f));
                 p.coin.localRotation=Quaternion.Euler(0,t*122+i*51,0)*Quaternion.Euler(76,0,0);
                 p.wisp.localPosition=up*(.68f+Mathf.Sin(phase)*.085f);
                 p.wisp.rotation=cameraRotation*Quaternion.Euler(0,0,Mathf.Sin(phase)*12);
+                if(p.finds.Count>0) SpinFinds(p,t,phase);
             }
             for(int i=0;i<orbs.Count;i++)
             {
                 // Animation never changes the logical attraction point.
                 var vessel=orbs[i].GetChild(0);
+                orbs[i].localScale=one*Mathf.Max(.63f,SizeAt(orbs[i].position));
                 vessel.localPosition=up*(.085f*Mathf.Sin(t*3+i));
                 vessel.rotation=cameraRotation;
                 vessel.GetChild(1).localRotation=Quaternion.Euler(0,0,t*48);
             }
         }
 
-        void Credit(Purse p)
+        void Credit(Pickup p)
         {
+            if(p.awards!=null) CollectAwards(p.awards);
             int beforeGold=match.gold,beforeSouls=match.souls;
             talents.Collect(match,p.gold,p.souls);
             if(gainUntil<Time.time){gainCoins=0;gainSouls=0;}
@@ -134,36 +192,69 @@ namespace Astra
             gainSouls+=match.souls-beforeSouls;
             pickupTime=Time.time;
             gainUntil=Time.time+1.05f;
-            sound.Play(Cue.Gold);
-            p.item.gameObject.SetActive(false);
-            savedCoins.Push(p);
         }
 
-        bool Attracted(Transform item,float radius,float dt)
+        static bool Attracted(ref Vector3 position,Vector3 target,float radius,float dt)
         {
-            if(!hp.Alive) return false;
-            Vector3 offset=item.position-hero.position;
+            Vector3 offset=position-target;
             offset.y=0;
             if(offset.sqrMagnitude>radius*radius) return false;
-            item.position=MoveTowards(item.position,hero.position+up,dt*14);
-            return (item.position-hero.position-up).sqrMagnitude<.25f;
+            position=MoveTowards(position,target,dt*14);
+            return (position-target).sqrMagnitude<.25f;
         }
 
         void UpdateLoot(bool clear,float dt)
         {
             float radius=rules.pickup*(1+talents.Bonus(Talent.Magnet));
+            var target=hero.position+up;
+            int previousPickups=pickupCount;
             for(int i=loot.Count-1;i>=0;i--)
             {
-                if(!clear && !Attracted(loot[i].item,radius,dt)) continue;
-                Credit(loot[i]);
+                var pile=loot[i];
+                int count=pile.drops.Count;
+                if(!clear && !hp.Alive) continue;
+                for(int j=count-1;j>=0;j--)
+                {
+                    var drop=pile.drops[j];
+                    if(!clear && !Attracted(ref drop.position,target,radius,dt))
+                    {
+                        pile.drops[j]=drop;
+                        continue;
+                    }
+                    Credit(drop);
+                    if(drop.awards!=null){HideFinds(pile,drop.awards);}
+                    if(drop.gold>0) pile.coins--;
+                    if(drop.souls>0) pile.wisps--;
+                    pickupCount--;
+                    int last=pile.drops.Count-1;
+                    if(j!=last) pile.drops[j]=pile.drops[last];
+                    pile.drops.RemoveAt(last);
+                }
+                if(pile.drops.Count>0)
+                {
+                    if(count!=pile.drops.Count) pile.SyncIcons();
+                    var point=pile.drops[0].position;
+                    if(pile.item.position!=point) pile.item.position=point;
+                    continue;
+                }
+                pile.item.gameObject.SetActive(false);
+                savedCoins.Push(pile);
                 loot.RemoveAt(i);
             }
+            if(previousPickups>pickupCount) sound.Play(Cue.Gold);
+            // PayWave saves the last pickups together with the wave credit.
+            if(lootDirty && !(clear && match.Endless && match.core.Alive) &&
+                (clear || Time.unscaledTime>=checkpointAt)) CheckpointLoot();
             for(int i=orbs.Count-1;i>=0;i--)
             {
                 var orb=orbs[i];
                 if(!clear)
                 {
-                    if(hp.Value>=MaxHp || !Attracted(orb,radius,dt)) continue;
+                    if(!hp.Alive || hp.Value>=MaxHp) continue;
+                    var point=orb.position;
+                    bool taken=Attracted(ref point,target,radius,dt);
+                    if(orb.position!=point) orb.position=point;
+                    if(!taken) continue;
                     float before=hp.Value;
                     hp.Heal(talents.OrbHeal,MaxHp);
                     sound.Play(Cue.Heal);

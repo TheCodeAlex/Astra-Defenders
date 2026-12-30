@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8295ff131ef84aeba7d7a41387adab2e, type: 3}
+  m_Name: GardenBook
+  m_EditorClassIdentifier:
+  seedPrice: 8
+  firstTier: {gold: 75, wood: 6, stone: 3}
+  secondTier: {gold: 140, wood: 9, stone: 6}
+  crops:
+  - resource: 15
+    use: Урон оружия
+    seconds: 180
+    amount: 3
+    seedChance: 35
+  - resource: 16
+    use: Защита героя
+    seconds: 210
+    amount: 3
+    seedChance: 35
+  - resource: 17
+    use: Скорость атаки
+    seconds: 240
+    amount: 3
+    seedChance: 30
+  - resource: 4
+    use: Лечебное зелье
+    seconds: 120
+    amount: 4
+    seedChance: 50
+  - resource: 5
+    use: Эликсир ярости
+    seconds: 150
+    amount: 3
+    seedChance: 40
+  - resource: 18
+    use: Здоровье героя
+    seconds: 300
+    amount: 2
+    seedChance: 25

@@ -17,7 +17,7 @@ namespace Astra
         void AimCrossbow()
         {
             if(menu || !hero || !hp.Alive) return;
-            if(ally && allyWeapon) PoseAllyBow();
+            if(ally && allyWeapon) ReleaseAllyAttack();
             if(owner==3) AlignBow(hero,forge.Crossbow,Time.time-bowStart);
         }
 
@@ -93,15 +93,18 @@ namespace Astra
             animator.CrossFadeInFixedTime("Flinch",.04f,0,0);
         }
 
+        bool portraitCheck;
         int menuHover=-1;
         void PreviewPose(int index)
         {
             if(menuHover==index) return;
+            if(menuHover==1) champions[1].GetComponentInChildren<StaffGrip>(true).raised=false;
             if(menuHover>=0)
-                champions[menuHover].GetComponentInChildren<Animator>().CrossFadeInFixedTime("Idle",.18f,0,0);
+                champions[menuHover].GetComponentInChildren<Animator>(true).CrossFadeInFixedTime("Idle",.18f,0,0);
             menuHover=index;
-            if(index>=0)
-                champions[index].GetComponentInChildren<Animator>().CrossFadeInFixedTime(index%2==0?"Guard":"Salute",.15f,0,0);
+            if(index==1) champions[1].GetComponentInChildren<StaffGrip>(true).raised=true;
+            else if(index>=0)
+                champions[index].GetComponentInChildren<Animator>(true).CrossFadeInFixedTime("Guard",.15f,0,0);
         }
     }
 }

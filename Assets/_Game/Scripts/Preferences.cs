@@ -9,6 +9,7 @@ namespace Astra
         public const string Key="Astra.Preferences.v1";
         public const float Near=8.5f,Far=20f;
         public float master=.8f,music=.5f,effects=.78f,ui=.72f,sensitivity=1,zoom=Near;
+        public float shake;
         public int width,height,quality=2;
         // Zero in existing JSON when overwritten onto a legacy reader.
         [SerializeField] int qualityVersion=1;
@@ -25,6 +26,7 @@ namespace Astra
             ui=Limit(ui,0,1,.72f);
             zoom=Limit(zoom,Near,Far,Near);
             sensitivity=Limit(sensitivity,.25f,2.5f,1);
+            shake=Limit(shake,0,1,0);
             quality=Mathf.Clamp(quality,0,QualitySettings.names.Length-1);
             if(width<640 || height<360 || width>16384 || height>16384) width=height=0;
         }
